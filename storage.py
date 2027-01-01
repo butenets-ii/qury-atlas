@@ -47,7 +47,7 @@ for table in ("events","snapshots"):
                    " BEGIN SELECT RAISE(ABORT,'append only'); END;\n")
 
 
-VERSION = "0.11.0"
+VERSION = "1.0.0-rc.1"
 UPGRADE = """
 CREATE TABLE controls(id INTEGER PRIMARY KEY CHECK(id=1),paused INTEGER NOT NULL);
 INSERT INTO controls VALUES(1,0);
@@ -647,6 +647,21 @@ def api(db,actor,d):
     if op in ("transferPreview","transferZip","inspectTransfer","applyTransfer"):
         from project_transfer import handle
         return handle(db,actor,d)
+    if op in ("firstProject","loadExample"):
+        require(not db.execute("SELECT 1 FROM projects").fetchone(),
+                "Картотека уже заполнена. Обновите страницу / Workspace already initialized",409)
+        if op=="loadExample":
+            marker=AUTHOR.set("Atlas · demo")
+            try:
+                seed(db,"en" if d.get("lang")=="en" else "ru")
+                return dict(ok=True)
+            finally:
+                AUTHOR.reset(marker)
+        # Both rows and their events share the caller's write transaction.
+        p=create_project(db,dict(name=d.get("name"),color="teal"))["p"]
+        return create_task(db,p,dict(title=d.get("title"),goal=d.get("goal",""),role=d.get("role"),
+                                     profile=d.get("profile"),status=STATES[1],model="manual",
+                                     next=d.get("next",""),due=d.get("due","")))
     if op=="newProject":
         return create_project(db,d)
     if op=="pauseAll":
@@ -763,8 +778,8 @@ def api(db,actor,d):
     return revise(db,project,t,d)
 
 
-def seed(db):
-    if os.environ.get("ATLAS_SAMPLE")=="en":
+def seed(db,lang=None):
+    if (lang or os.environ.get("ATLAS_SAMPLE"))=="en":
         create_project(db,dict(name="Northlight Studio",color="blue",favorite=True,
             summary="Demo · Exhibition planning"),"P-STUDIO")
         create_project(db,dict(name="Field Notes",color="teal",

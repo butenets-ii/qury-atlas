@@ -121,12 +121,9 @@ def receipt(m):
                                  "files","decisions","created")}
 
 
-def archive(db,p,t,pid):
-    meta=find_packet(history(db,p,t),pid)
-    row=db.execute("SELECT doc FROM snapshots WHERE p=? AND t=? AND n=?",(p,t,meta["snapshot"])).fetchone()
-    require(row,"Нет исходного снимка / Missing snapshot",409)
-    context=shared_brief(json.loads(row["doc"]))
-    report={k:v for k,v in meta.items() if k!="requestId"}
+def packet_members(report,context):
+    meta=report
+    p,t,pid=meta["p"],meta["t"],meta["packetId"]
     template=dict(format=REPLY,packetId=pid,p=p,t=t,run=meta["run"],rev=meta["replyRev"],
                   version=meta["version"],role=meta["role"],source="",text="")
     english=meta["lang"]=="en"
@@ -156,6 +153,16 @@ def archive(db,p,t,pid):
     members={"ASSIGNMENT.txt":"\n\n".join(lines).encode(),
              "context.json":dump(context).encode(),"report.json":dump(report).encode(),
              "reply.json":dump(template).encode()}
+    return members
+
+
+def archive(db,p,t,pid):
+    meta=find_packet(history(db,p,t),pid)
+    row=db.execute("SELECT doc FROM snapshots WHERE p=? AND t=? AND n=?",(p,t,meta["snapshot"])).fetchone()
+    require(row,"Нет исходного снимка / Missing snapshot",409)
+    context=shared_brief(json.loads(row["doc"]))
+    report={k:v for k,v in meta.items() if k!="requestId"}
+    members=packet_members(report,context)
     for f in meta["files"]:
         r=db.execute("SELECT content FROM attachments WHERE p=? AND t=? AND id=?",(p,t,f["id"])).fetchone()
         require(r and digest(r["content"])==f["sha256"],"Повреждённый материал / Invalid attachment",409)

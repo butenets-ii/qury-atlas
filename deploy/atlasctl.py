@@ -27,7 +27,8 @@ WITH_CHANGES = WITH_CALENDAR + ("project_changes.py",)
 WITH_REQUESTS = WITH_CHANGES + ("owner_requests.py",)
 WITH_MERGE = WITH_REQUESTS + ("reply_merge.py",)
 WITH_TRANSFER = WITH_MERGE + ("project_transfer.py", "transfer_validation.py")
-RUNTIME = WITH_TRANSFER + ("recovery.py",)
+WITH_RECOVERY = WITH_TRANSFER + ("recovery.py",)
+RUNTIME = WITH_RECOVERY + ("received.py",)
 RELEASE_FILES = {
     "0.3.0": BASE,
     "0.4.0": WITH_OFFICE,
@@ -37,10 +38,21 @@ RELEASE_FILES = {
     "0.8.0": WITH_REQUESTS,
     "0.9.0": WITH_MERGE,
     "0.10.0": WITH_TRANSFER,
-    "0.11.0": RUNTIME,
+    "0.11.0": WITH_RECOVERY,
+    "1.0.0-rc.1": RUNTIME,
 }
 FILES = RUNTIME + ("deploy/" + UNIT, "deploy/pilot-admin.sh", "deploy/atlasctl.py")
 MIB = 1024 * 1024
+
+
+def source_version(source):
+    """Read a single supported VERSION literal without importing installed code."""
+    lines = re.findall(rb"^VERSION\b.*$", source, re.MULTILINE)
+    if len(lines) != 1:
+        return ""
+    match = re.fullmatch(rb'VERSION[ \t]*=[ \t]*"([0-9]+\.[0-9]+\.[0-9]+(?:-rc\.[1-9][0-9]*)?)"[ \t]*\r?', lines[0])
+    value = match[1].decode("ascii") if match else ""
+    return value if value in RELEASE_FILES else ""
 
 
 def valid_origin(value):
@@ -97,6 +109,8 @@ def package():
             if sums.get(name) != hashlib.sha256(data).hexdigest():
                 return "mismatch", {}
             content[name] = data  # Stage precisely these verified bytes.
+        if source_version(content["storage.py"]) != "1.0.0-rc.1":
+            return "mismatch", {}
         return "verified", content
     except (OSError, ValueError):
         return "unreadable", {}
@@ -209,8 +223,8 @@ def layout(report, content, free, known):
         if matching:
             # Check the installed release before switching to a new runtime tree.
             with (APP / "storage.py").open("rb") as src:
-                version = re.search(rb'^VERSION\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"\s*$', src.read(8192), re.MULTILINE)
-            installed = version[1].decode("ascii") if version else ""
+                source = src.read(4 * MIB + 1)
+            installed = source_version(source) if len(source) <= 4 * MIB else ""
             expected = RELEASE_FILES.get(installed)
             report["installed_version"] = installed if expected else "unknown"
             matching = expected is not None and all(

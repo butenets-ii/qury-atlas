@@ -1,4 +1,10 @@
-# Qury Atlas 0.11.0 · Копия и восстановление / Backup and restore
+# Qury Atlas 1.0.0-rc.1 · Копия и восстановление / Backup and restore
+
+## 1.0.0-rc.1
+
+**RU** Для восстановления после потери экземпляра см. [первые шаги](START.md). Для отката версии остановите кандидат, отдельно сохраните новые данные и восстановите в пустой каталог резерв до обновления средствами сохранённой 0.11.0. Более поздние записи останутся в отдельной базе кандидата.
+
+**EN** See [first steps](START.md) for a lost installation. To undo the upgrade, stop the candidate, preserve its newer data separately and restore the pre-upgrade backup with 0.11.0 in an empty directory. Later edits remain in the candidate database.
 
 ## 0.11.0 · Проверка резерва / Test restore
 

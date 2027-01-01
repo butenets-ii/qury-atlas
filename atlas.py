@@ -134,11 +134,17 @@ class Handler(BaseHTTPRequestHandler):
         actor=identify(current.value if current else "")
         require(actor=="owner","Только владелец / Owner only",403)
         op=self.headers.get("X-Atlas-Operation")
-        require(op in ("inspectTransfer","applyTransfer"))
+        require(len(self.headers.get_all("X-Atlas-Operation",[]))==1)
+        require(op in ("inspectTransfer","applyTransfer","readPacket"))
+        if op=="readPacket":
+            import received
+            require(size<=received.LIMIT,"Максимум 10 МиБ / Maximum 10 MiB",413)
         require(TRANSFER_SLOT.acquire(blocking=False),"Перенос уже идёт / Transfer busy",409)
         try:
             raw=self.rfile.read(size)
             require(len(raw)==size)
+            if op=="readPacket":
+                return self.respond(received.inspect(raw))
             with transaction(op=="applyTransfer") as db:
                 result=api(db,actor,dict(op=op,binary=raw,seal=self.headers.get("X-Atlas-Seal"),
                                          confirmed=self.headers.get("X-Atlas-Confirm")=="yes"))
@@ -248,6 +254,10 @@ def serve(args,origin):
         server.remote=remote
         server.runtime="pilot" if args.pilot else ("container" if args.container else "local")
         server.cookie="__Host-qa" if remote else "qa_"+str(server.server_port)
+        # New public workspaces start blank. Explicit samples and the
+        # disposable browser fixtures keep their opt-in demo data.
+        if not args.check and os.getenv("ATLAS_SAMPLE") not in ("en","ru"):
+            os.environ.setdefault("ATLAS_EMPTY","1")
         initialize()
         operations.started()
         server.since=time.monotonic()

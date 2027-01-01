@@ -1,5 +1,11 @@
 # A handoff you can check / Проверяемая передача
 
+**1.0.0-rc.1** · [First steps / Первые шаги](START.md)
+
+**Open assignment** on a second trusted Atlas reads a task ZIP in memory. Provide the sender’s SHA-256 separately. Inspect the current and cancelled decisions. Choose **Download reply** to fill the template in the browser. The manual JSON option below is still available.
+
+**Открыть задание** во втором доверенном Atlas проверяет ZIP задачи в памяти. Сверьте SHA-256 с отправителем по отдельному каналу. Проверьте действующие и отменённые решения. **Скачать ответ** заполняет шаблон в браузере. Ниже описан также ручной способ.
+
 ## English
 
 1. Upload each source file to the card. Choose its generated ID when recording the decision. When a new decision voids a prior one, select that decision explicitly. Earlier decisions otherwise remain in force. Atlas never infers cancellation from prose.

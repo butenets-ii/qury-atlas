@@ -1,30 +1,40 @@
 <img src="web/mark.svg" width="52" alt="Qury Atlas mark">
 
-# Qury Atlas · 0.11.0
+# Qury Atlas · 1.0.0-rc.1
 
-**Keep one task across different assistants.** Record a decision, freeze a brief and hand it to the next reviewer. Keep the same ID, artifacts, costs and conversation when you come back.
+**One task, one history, different reviewers.** Keep the original card, decisions and evidence in one primary Atlas. A reviewer can open a single assignment in another Atlas and send back a reply for you to check.
 
-[Русский](README.ru.md) · [Quick start](#quick-start) · [Test restore](docs/RECOVERY.md) · [Transfer a project](docs/TRANSFER.md) · [Reply review](docs/MERGE.md) · [Owner decisions](docs/REQUESTS.md) · [Provider policy](docs/PROVIDERS.md) · [Security](SECURITY.md) · [Release notes](CHANGELOG.md)
-
-![Qury Atlas with two fictional projects](tests/preview-en.png)
+[Русский](README.ru.md) · [First steps](docs/START.md) · [Recovery](docs/RECOVERY.md) · [Transfer a project](docs/TRANSFER.md) · [Security](SECURITY.md) · [Release notes](CHANGELOG.md)
 
 ## Quick start
 
-Python 3.11 or later with SQLite and a current browser. No package installation, account or model is needed. Extract the entire release ZIP into a new directory. Open a terminal there. Do not run the app inside the archive.
+Extract the entire release ZIP to a new folder. You need Python 3.11+ with SQLite and a current browser. No account, model or package installation is required.
 
-**Windows** · Double-click `Start-Atlas.cmd`. If Python is available only through the Windows launcher, use `py -3 -B atlas.py --open`.
+- **Windows** · Double-click `Start-Atlas.cmd`. With only the Python launcher, use `py -3 -B atlas.py --open`.
+- **Linux** · Run `python3 -B atlas.py --open` in the extracted folder as a regular user.
 
-**Linux** · Run the following command as a normal user.
+A new database opens empty. **Create project and task** saves both from one form. To explore first, choose **Load example** while the database is empty. It adds two fictional projects. If someone sent you a task, choose **Open assignment**.
 
-```sh
-python3 -B atlas.py --open
-```
+[Welcome screen](docs/welcome.png) · [Assignment on a narrow screen](docs/assignment-mobile.png) · [Example projects](tests/preview-en.png)
 
-To initialize English examples and default to English in a new browser profile, set `ATLAS_SAMPLE=en` before starting (`$env:ATLAS_SAMPLE='en'` in PowerShell or `export ATLAS_SAMPLE=en` in a POSIX shell). Existing records never change language automatically.
+## Exchange one assignment
+
+1. **Primary Atlas A** · On the original card, choose **Handoff packet**. Review the decisions and selected files. Share the private ZIP with your reviewer through a trusted channel.
+2. **Reviewer’s Atlas B** · On the home page, choose **Open assignment** and select the ZIP (up to 10 MiB). The selected Atlas instance receives and checks it in memory. Use a trusted instance. Check the decisions and files before replying.
+3. Enter the reply source and text. Optionally propose a next step and due date. Select **Download reply** and return the JSON file privately. You can do this without creating a project or editing JSON.
+4. **Back in A** · On the original card, open **Packet reply**, choose the returned file and [review each change](docs/MERGE.md). Check the source independently.
+
+Choose one primary instance for edits. [Project transfer](docs/TRANSFER.md) moves a whole project separately. Neither workflow synchronizes databases.
+
+**Release candidate.** [Acceptance for 1.0](docs/ROADMAP.md) covers local use and recovery. Live models and network deployment are outside its scope. Office exchange is manual.
+
+## Local access
 
 The default listener is `http://127.0.0.1:18861/`. The launcher opens a single-use sign-in link. A bookmark alone will not authenticate you. For a headless start use `python3 -B atlas.py --serve` and then `python3 -B atlas.py --issue` in a second terminal with the same environment. Use the private link locally. Do not forward it. For a remote host use [private HTTPS deployment](docs/DEPLOYMENT.md).
 
 If the port is taken, set `ATLAS_PORT` to a free port between 1024 and 65535 before both commands. Atlas never terminates another application. Close Atlas from the server menu in the local UI or press Ctrl+C in its own terminal. Closing the tab alone does not stop the service.
+
+**Capacity** · Project transfer and automated test restore support up to **500 tasks per project**, including archived tasks. Archiving does not lower the count. Atlas never deletes a 501st task to meet this limit. Keep your full database backup.
 
 ## Check a backup before you need it
 
@@ -55,8 +65,8 @@ For rollback, restore the pre-import database backup into a separate empty data 
 ## Review a late reply without losing your edits
 
 1. On a test card, choose **Handoff packet**. After saving the packet, edit the next step in Atlas, for example “Measure the east entrance”.
-2. In the packet's `reply.json`, fill in `source` and the result in `text`. In the optional `changes` object, set `next` to “Measure the west entrance”. Leave the packet identifiers intact.
-3. Open **Packet reply** on the same card. Compare the original next step, the suggestion and your current value. Keep your edit to decline the suggestion, or accept the replacement with explicit conflict consent. Defer the result if it still needs checking.
+2. In a second Atlas, choose **Open assignment** on the home page. Open the saved ZIP and write a reply. Propose “Measure the west entrance” as the next step. Select **Download reply**.
+3. Return to the original card and choose **Packet reply**. Select the downloaded JSON. Compare the original next step, the suggestion and your current value. Keep your edit to decline the suggestion, or accept the replacement with explicit conflict consent. Defer the result if it still needs checking.
 4. Reopen deferred work from the task, task map, requests queue or changes feed. An exact replay adds no duplicate. You can undo the last merge only while its context is unchanged. Undo leaves the packet closed and does not restore approvals.
 
 The review keeps version, assignment, decisions and evidence intact. Context changes require fresh approval. Older plain replies still work through **Packet reply** under their original rules.
@@ -121,10 +131,10 @@ Atlas saves a local file. Import it manually in a calendar client. Changing a de
 
 **Guide** · [Evidence packets and checked replies](docs/HANDOFF.md) · [Private systemd pilot](docs/PILOT.md) · [Office file import](docs/OFFICE.md)
 
-1. Choose **EN**. Open **Northlight Studio** and task **T-101**. The included sample records are fictional and retain their original text when switching languages.
+1. In an empty test workspace, choose **EN** and **Load example**. Open **Northlight Studio** and task **T-101**. The included sample records are fictional and retain their original text when switching languages.
 2. Add a decision and a version. Attach a short evidence file, then cite its ID in another decision. Save a snapshot.
 3. Hand the task from Astra to Claude. Edit the next step and confirm. This closes the prior assignment. A profile name does not establish a provider connection.
-4. Choose **Handoff packet**, review decisions and select files. Ask the reviewer to fill in `source`, `text` and any optional field proposals in `reply.json`. Open **Packet reply** and [review the proposed edits](docs/MERGE.md). To replace an old decision, choose it in the separate decision form.
+4. Choose **Handoff packet**, review decisions and select files. Ask the reviewer to use **Open assignment** and **Download reply** in their Atlas. Open **Packet reply** and [review the proposed edits](docs/MERGE.md). To replace an old decision, choose it in the separate decision form.
 5. Copy the brief or save the task ZIP. Material URLs omit query strings and fragments in these two outputs. Check paths and free text for confidential content before sharing. Paste the result back using manual import with a source, role and version. Return the same task to Astra. Inspect earlier snapshots and the timeline.
 6. Review the actual result before confirming completion. Project settings control profiles, budget and pauses. The archive is reversible. A project ZIP includes full history and attachments. Keep it private.
 
@@ -132,7 +142,7 @@ Atlas saves a local file. Import it manually in a calendar client. Changing a de
 
 ## Start with your own data
 
-Set `ATLAS_EMPTY=1` before creating a database to skip the two examples. It never erases existing records. The default directory is `state/`. For upgrades and private work choose an owner-only directory outside the code. Use these settings on Linux.
+Keep your working data in a private directory separate from the application. Atlas uses `state/` by default. A fresh database starts empty. To preload [example projects](tests/preview-en.png) on first creation, choose `ATLAS_SAMPLE=en`, `ATLAS_SAMPLE=ru` or `ATLAS_EMPTY=0`. Setting `ATLAS_EMPTY=1` forces an empty start. These settings never clear an existing database or translate saved entries. On Linux, use the following settings for your own data.
 
 ```sh
 export ATLAS_DATA="$HOME/.local/share/qury-atlas"
@@ -163,11 +173,11 @@ There is no autonomous scheduler. A job cannot be submitted twice under the same
 
 ## Back up, upgrade, recover
 
-**0.11.0 keeps SQLite schema 3.** Install the complete release, including `recovery.py` and the matching web files. Allow disk space for the backup, temporary restore and any rollback copy, each including attachments.
+**1.0.0-rc.1 keeps SQLite schema 3.** Install the complete release, including all Python modules and the matching web files. Allow disk space for the backup, temporary restore and any rollback copy, each including attachments.
 
-1. Stop Atlas. Keep 0.10.0 and run `python -B storage.py backup /path/to/new-copy.sqlite3` from that release with the existing data environment. Use a new destination. Store a separate copy on another disk.
-2. Extract 0.11.0 into a new directory. Start with the existing `ATLAS_DATA`. If you used the default `state/`, point `ATLAS_DATA` to that original directory. A 0.10.0 database requires no schema change. Before upgrading a schema 1 or 2 database, Atlas saves a verified `schema1-*.sqlite3` or `schema2-*.sqlite3` copy in the data directory.
-3. To roll back, stop 0.11.0. Keep its database separate. Use **the 0.10.0 restore command** with the pre-upgrade backup and an empty directory. Start 0.10.0 against that restored copy. It represents the moment of backup and excludes later work. The older app does not offer Test restore.
+1. Stop Atlas. Keep 0.11.0 and run `python -B storage.py backup /path/to/new-copy.sqlite3` from that release with the existing data environment. Use a new destination. Store a separate copy on another disk.
+2. Extract 1.0.0-rc.1 into a new directory. Start with the existing `ATLAS_DATA`. If you used the default `state/`, point `ATLAS_DATA` to that original directory. A 0.11.0 database requires no schema change. Before upgrading a schema 1 or 2 database, Atlas saves a verified `schema1-*.sqlite3` or `schema2-*.sqlite3` copy in the data directory.
+3. To roll back, stop 1.0.0-rc.1. Keep its database separate. Use **the 0.11.0 restore command** with the pre-upgrade backup and an empty directory. Start 0.11.0 against that restored copy. It represents the moment of backup and excludes later work. The older app does not include the recipient's Open assignment form.
 
 To check project transfers in a test directory, run `python -B tests/check_transfer.py` and, with a supported browser, `python -B tests/check_browser.py --transfer`.
 

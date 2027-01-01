@@ -44,7 +44,7 @@ def start():
         stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf-8",
         creationflags=subprocess.CREATE_NO_WINDOW)
     line=proc.stdout.readline()
-    assert line.startswith("Qury Atlas 0.11.0 http://127.0.0.1:"),line
+    assert line.startswith("Qury Atlas 1.0.0-rc.1 http://127.0.0.1:"),line
     address=line.split()[-1]
     try:
         yield
@@ -75,6 +75,8 @@ def browser(width,name,expected=None):
                   re.sub("<[^>]+>"," ",out)[-750:],p.stderr.decode("utf8","replace")[-450:])
             raise AssertionError(name)
         print(expected,"viewport",re.search(r'data-width="(.*?)"',out)[1],flush=True)
+        saved=re.search(r'data-saved="(.*?)"',out)
+        return saved[1] if saved else None
     else:
         assert p.returncode==0
 
@@ -93,7 +95,7 @@ def access():
     send("task",403,cookie=viewer,p="P-STUDIO",t="T-101")
     send("zip",403,cookie=viewer,p="P-STUDIO",t="T-101",rev=1)
     send("note",403,cookie=viewer,p="P-FIELD",t="T-201",rev=1,run=1,text="x")
-    for op in ("recoveryList","testRestore","prepareRollback","operations","createBackup","checkDatabase","calendarPreview","calendarExport","officeReport","officeSample","officePreview","officeApply","providerPlan","previewRequest","ownerRequest","previewMerge","mergeReply","undoMerge","transferPreview","transferZip","inspectTransfer","applyTransfer"):
+    for op in ("firstProject","loadExample","recoveryList","testRestore","prepareRollback","operations","createBackup","checkDatabase","calendarPreview","calendarExport","officeReport","officeSample","officePreview","officeApply","providerPlan","previewRequest","ownerRequest","previewMerge","mergeReply","undoMerge","transferPreview","transferZip","inspectTransfer","applyTransfer"):
         send(op,403,cookie=viewer,p="P-FIELD")
     send("task",404,cookie=owner,p="P-FIELD",t="T-101")
     send("newTask",400,cookie=owner,p="P-FIELD",title="test",profile="Astra",role="QA",
@@ -125,10 +127,43 @@ if __name__=="__main__":
         sys.path.insert(0,str(ROOT))
         import atlas
         assert atlas.DATA==work/"state"
-        for f in ["atlas.py","storage.py","adapters.py","execution.py","handoff.py","office.py","operations.py","calendar_export.py","project_changes.py","owner_requests.py","reply_merge.py","project_transfer.py","transfer_validation.py","recovery.py","Start-Atlas.cmd"]:
+        for f in ["atlas.py","storage.py","adapters.py","execution.py","handoff.py","office.py","operations.py","calendar_export.py","project_changes.py","owner_requests.py","reply_merge.py","project_transfer.py","transfer_validation.py","recovery.py","received.py","Start-Atlas.cmd"]:
             shutil.copy2(ROOT/f,work/f)
         shutil.copytree(ROOT/"web",work/"web")
-        if "--recovery" in sys.argv:
+        if "--roundtrip" in sys.argv:
+            import base64,hashlib
+            os.environ["ATLAS_EMPTY"]="1"
+            app=work/"web/app.js"
+            source=app.read_bytes()
+            fixture=(TESTS/"roundtrip.js").read_bytes()
+            primary=atlas.AUTH
+            def prepare(step,content=b""):
+                settings=json.dumps(dict(step=step,content=base64.b64encode(content).decode(),
+                                         sha=hashlib.sha256(content).hexdigest())).encode()
+                app.write_bytes(source+b"\nconst roundTrip="+settings+b";\n"+fixture)
+            with start():
+                if "--preview" in sys.argv:
+                    browser(1440,"welcome")
+                prepare("origin")
+                packet=base64.b64decode(browser(1440,"primary","sent"),validate=True)
+                assert packet.startswith(b"PK")
+            atlas.AUTH=work/"qa-check-reviewer"/"state"/"local-auth.sqlite3"
+            os.environ["ATLAS_DATA"]=str(atlas.AUTH.parent)
+            with start():
+                if "--preview" in sys.argv:
+                    prepare("preview",packet)
+                    browser(500,"assignment-mobile")
+                prepare("reply",packet)
+                reply=base64.b64decode(browser(500,"reviewer","replied"),validate=True)
+                assert json.loads(reply)["source"]=="Lighting review"
+                assert not send("board",cookie=send("login",code=ticket()))["projects"]
+            atlas.AUTH=primary
+            os.environ["ATLAS_DATA"]=str(primary.parent)
+            with start():
+                prepare("return",reply)
+                browser(1440,"primary-return","returned")
+            print("First card, evidence, packet, independent reply and reviewed result OK")
+        elif "--recovery" in sys.argv:
             import hashlib
             app=work/"web/app.js"
             source=app.read_bytes()

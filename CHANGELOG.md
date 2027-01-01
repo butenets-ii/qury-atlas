@@ -1,5 +1,11 @@
 # Changes
 
+## 1.0.0-rc.1
+
+- Start empty by default, save the first project and task in a single transaction and load optional synthetic examples. Existing records and SQLite schema 3 are preserved.
+- Review a bounded task ZIP on a separate Atlas, check decisions and evidence, then return a JSON reply for review without duplicating the project.
+- Add a [first-run and recovery guide](docs/START.md), visible capacity guidance and a two-instance browser exercise. Private hosting and live integrations require separate validation.
+
 ## 0.11.0
 
 - Rehearse managed or detached backups using an isolated offline restore and digest verification. Exercise project records, evidence, decisions and history in the temporary workspace.

@@ -92,7 +92,7 @@ function loginScreen(stopped=false){
   document.title="Qury Atlas";
   root.innerHTML=`<main class="login"><div class="between"><img src="/mark.svg" width="46" alt="">${locale()}</div><h1>Qury Atlas</h1>
     <h2>${stopped?tr("Экземпляр остановлен","Instance stopped"):tr("Вход в картотеку","Sign in to your workspace")}</h2>
-    <p>${tr("Для локального входа запустите","For local access run")} <b>Start-Atlas.cmd</b>. ${tr("Atlas откроется в новой вкладке.","Atlas will open in a new tab.")}</p>
+    <p>${tr("Для входа на Windows запустите","On Windows run")} <b>Start-Atlas.cmd</b>. ${tr("В Linux выполните","On Linux run")} <code>python3 -B atlas.py --open</code>.</p>
     <p>${tr("Для доступа к серверу используйте новую одноразовую ссылку.","Use a fresh one-time link to access the server.")}</p></main>`;
 }
 const projects=()=>B.projects.filter(p=>!p.archived).sort((a,b)=>Number(!!b.favorite)-Number(!!a.favorite));
@@ -151,17 +151,56 @@ function filters(full=false,queue=false){
   return `<div class="filters">${full?select("projectFilter",projects().map(p=>p.p),projectFilter,tr("Все проекты","All projects"),id=>byId(id).name)+select("profileFilter",B.profiles,profileFilter,tr("Все профили","All profiles"),profileName):""}
     ${queue?"":select("filter",B.states,filter,tr("Все статусы","All statuses"),stateName)}</div>`;
 }
+const openLabel=()=>tr("Открыть задание","Open assignment");
+const quickLabel=()=>tr("Создать проект и задачу","Create project and task");
+function welcomeArt(){
+  return `<svg class="atlas-art" viewBox="0 0 380 260" aria-hidden="true" fill="none">
+    <g stroke="#8fc5b5" opacity=".45">${Array.from({length:14},(_,i)=>`<path d="M${165+i*10} -20 C ${108+i*12} 102 421 20 289 ${147+i*8} S 84 ${121+i*11} ${26+i*8} 285"/>`).join("")}</g>
+    <g transform="rotate(11 210 120)"><rect x="122" y="30" width="184" height="164" rx="19" fill="#e7c886"/>
+    <rect x="123" y="26" width="184" height="164" rx="19" fill="#fff2ce" stroke="#ecc675"/></g>
+    <g transform="rotate(-8 151 117)"><rect x="52" y="53" width="214" height="163" rx="19" fill="#194c47" opacity=".12"/>
+    <rect x="51" y="45" width="214" height="163" rx="19" fill="#fff" stroke="#b0d3ca"/>
+    <rect x="69" y="65" width="42" height="40" rx="12" fill="#14665a"/>
+    <path d="m78 94 12-22 12 22-12-8-6 4" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M127 76h94M127 92h53" stroke="#a6bebd" stroke-width="7" stroke-linecap="round"/>
+    <path d="M70 122h174" stroke="#dbe9e5"/>
+    <g stroke-linecap="round" stroke-linejoin="round"><path d="m73 144 4 4 8-9m-12 32 4 4 8-9" stroke="#12806f" stroke-width="3"/>
+    <path d="M99 144h126M99 171h74" stroke="#d3e4e0" stroke-width="7"/></g></g>
+    <path d="M234 175c56-48 112-33 103 10-4 22-30 38-72 38" stroke="#196b60" stroke-width="2" stroke-dasharray="5 6"/>
+    <circle cx="231" cy="185" r="37" fill="#14665a" stroke="#d9f0e9" stroke-width="6"/>
+    <path d="M216 179h29l-8-8m8 20h-29l8 8" stroke="#fff" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="59" cy="32" r="5" fill="#e0ab45"/><circle cx="319" cy="108" r="5" fill="#76bba1"/>
+  </svg>`;
+}
 function welcome(){
-  const steps=[
-    ["grid",tr("Создайте проект","Create a project"),tr("Укажите название и краткую цель. Профили можно выбрать позже.","Give it a name and a short goal. You can choose profiles later.")],
-    ["list",tr("Поставьте задачу","Add a task"),tr("Запишите критерии результата и первое решение.","Record success criteria and your first decision.")],
-    ["swap",tr("Продолжите с другим ИИ","Continue with another AI"),tr("Передайте снимок, скопируйте задание и добавьте полученный ответ.","Hand off a snapshot, copy the brief and import the response.")]
-  ];
-  return `<section class="welcome panel teal">${contours()}<div class="intro"><div class="overline">Qury Atlas · ${esc(B.version)}</div>
-    <h1>${tr("Ваши проекты и решения","Your projects and decisions")}</h1>
-    <p>${tr("Начните вручную. Картотека работает без подключения моделей и не отправляет задания автоматически.","Start manually. No model connection is required, and tasks are never sent automatically.")}</p>
-    <div class="actions">${B.owner?createProject()+importButton():empty(tr("Владелец пока не открыл вам проекты.","No projects have been shared with you yet."))}${link("map",tr("Как это работает","How it works"),"link","book")}</div></div>
-    <div class="steps">${steps.map(([i,title,body])=>`<div>${icon(i,22)}<h2>${title}</h2><p>${body}</p></div>`).join("")}</div></section>`;
+  if(!B.owner)return empty(tr("Владелец пока не открыл вам проекты.","No projects have been shared with you yet."));
+  return `<section class="launch panel">
+    <div><div class="overline">Qury Atlas · ${tr("Первый шаг","Getting started")}</div>
+    <h1>${tr("Начните с одной задачи","Start with one task")}</h1>
+    <p>${tr("Запишите цель и выберите исполнителя. История, решения и ответы останутся в одной карточке, даже если исполнители сменятся.",
+    "Set a goal and choose a profile. Keep decisions, replies and history together, even when the assignee changes.")}</p>
+    <div class="actions">${btn("firstProject",quickLabel(),"plus","primary")}${btn("newProject",tr("Только проект","Project only"))}</div>
+    <small>${icon("check",16)} ${tr("Ручной режим. Подключение к модели не требуется.","Manual mode. No model connection required.")}</small></div>
+    ${welcomeArt()}</section>
+    <div class="starter-paths">
+    ${[["readPacket","send",openLabel(),tr("Прочитайте ZIP одного задания и подготовьте ответ без копирования проекта.","Read a task ZIP and write a reply without copying the project.")],
+    ["inspectTransfer","box",importProjectTitle(),tr("Перенесите целый проект из другого Atlas. Работайте в одном основном экземпляре.","Move a full project from another Atlas. Keep one primary workspace.")],
+    ["loadExample","layers",tr("Открыть пример","Load example"),tr("Добавьте два учебных проекта с задачами и зависимостями в пустую картотеку.","Add two sample projects with tasks and dependencies to this empty workspace.")]]
+    .map(([op,i,name,note])=>`<button data-a="${op}"><span>${icon(i,21)}</span><b>${name} ${icon("arrow",17)}</b><small>${note}</small></button>`).join("")}</div>
+    <div class="launch-foot">${icon("info",17)}<span>${tr("Не публикуйте частные ZIP и ссылки для входа.","Keep private ZIPs and sign-in links out of public places.")}</span>${link("map",tr("Справка","Guide"),"link","book")}</div>`;
+}
+function firstProject(){
+  return present("firstProject",quickLabel(),`<div class="first-form">
+    ${field("name",tr("Проект","Project"),"","input",65,true)}
+    ${field("title",tr("Первая задача","First task"),"","input",140,true)}
+    ${field("goal",tr("Что нужно получить?","What should the outcome be?"),"","area")}
+    ${two(choice("profile",tr("Исполнитель","Assignee"),B.profiles,B.profiles[0],profileName),
+      field("role",tr("Роль","Role"),tr("Аналитик","Analyst"),"input",65,true))}
+    <small>${tr("Это ручное назначение. Atlas не отправляет задание модели и не списывает деньги.","This assigns a profile manually. No model request or charge is made.")}</small>
+    <details><summary>${tr("Добавить следующий шаг и срок","Add a next step and deadline")}</summary>
+      ${field("next",tr("Следующий шаг","Next step"))}
+      <label class="field">${tr("Срок","Due date")}<input type="date" name="due"></label></details></div>`,
+    tr("Открыть карточку","Open task"));
 }
 let horizon="";
 function dateKey(date){
@@ -495,7 +534,7 @@ function overview(page){
   if(!B.projects.length&&!search)return welcome();
   const issues=items.filter(([,t])=>blocked(t)),list=projects().filter(findProjects);
   const caption=search?tr("Результаты поиска","Search results"):tr("Картотека задач, решений и материалов","Tasks, decisions and reference files");
-  return `<div class="title"><div><h1>${home()}</h1><p>${caption}</p></div><div class="actions">${B.owner?importButton()+createProject():""}</div></div>
+  return `<div class="title"><div><h1>${home()}</h1><p>${caption}</p></div><div class="actions">${B.owner?btn("readPacket",openLabel(),"send")+importButton()+createProject():""}</div></div>
     <div class="tiles">${list.map(tile).join("")||empty(tr("Нет активных проектов по этим условиям","No matching active projects"))}</div>
     <div class="overview"><section class="panel"><div class="panelhead"><h2>${tr("Задачи","Tasks")} ${link("all",tr("Все →","All →"),"link")}</h2>${filters()}</div>
       ${rows(search?items:items.slice(0,6))}</section>
@@ -846,6 +885,7 @@ function project(tab){
     content=`<div class="panelhead"><h2>${tr("Дерево задач","Task tree")}</h2>${filters()}</div>${tree()||empty(blank)}`;
   }else content=timeline(D.events.filter(e=>tab==="log"||e.kind==="decision").reverse());
   return `<div class="crumb">${link("home",home())} / ${esc(P.p)}</div>
+    ${P.tasks.length>=450?`<div class="notice">${tr("Задач с архивом","Tasks including archived")} · ${P.tasks.length}. ${tr("Перенос и пробное восстановление рассчитаны на 500 задач в проекте. Для новой работы создайте отдельный проект.","Transfer and test restore support 500 tasks per project. Start another project for new work.")}</div>`:""}
     <div class="title"><div><div class="actions"><h1>${esc(P.name)}</h1>${star(P)}</div><p>${esc(P.summary)}</p></div>
       <div class="actions">${link("changes/"+P.p,inboxTitle(),"link","clock")}${P.office?ext(P.office,"Office"):""}${B.owner?btn("transferPreview",transferTitle(),"swap")+btn("projectZip",tr("Отчёт ZIP","Report ZIP"),"zip","plain"):""}
       ${B.owner?P.archived?btn("archiveProject",tr("Восстановить проект","Restore project"),"box"):btn("editProject",tr("Настройки","Settings"),"edit"):""}
@@ -1040,7 +1080,16 @@ function packetForm(){
     tr("Подтвердить и скачать ZIP","Confirm and download ZIP"),{...ident(),projectRev:D.projectRev,requestId:crypto.randomUUID(),confirmed:true,lang:language});
 }
 async function downloadPacket(p,t,packetId){
-  saveBlob(await api("packetZip",{p,t,packetId}),t+"-"+packetId+".zip");
+  const zip=await api("packetZip",{p,t,packetId});
+  saveBlob(zip,t+"-"+packetId+".zip");
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await zip.arrayBuffer())),v=>v.toString(16).padStart(2,"0")).join("");
+  if(T?.t===t&&P?.p===p&&$(".dispatch")){
+    $("#sent-packet")?.remove();
+    $(".dispatch").insertAdjacentHTML("beforeend",`<div class="move-hash" id="sent-packet"><b>${tr("Передайте частный ZIP исполнителю","Send this private ZIP to the assignee")}</b>
+    <small>${tr("В другом Atlas выберите «Открыть задание». Полученный JSON верните сюда через «Ответ по пакету». Сумму передайте отдельно.",
+             "In another Atlas choose Open assignment. Bring the JSON back here with Packet reply. Share the checksum separately.")}</small>
+    <code>SHA-256 · ${hash}</code></div>`);
+  }
 }
 function previewForm(){
   return present("previewMerge",tr("Ответ по пакету","Packet reply"),
@@ -1339,6 +1388,7 @@ function transferPicker(){
     <p>${tr("Выберите частный ZIP из «Перенести проект». Обычный ZIP отчёта и резерв базы имеют другой формат.","Choose the private ZIP from Transfer project. Report ZIPs and database backups use other formats.")}</p></div>
     <label class="field"><span>ZIP · ${tr("до 37 МиБ","up to 37 MiB")}</span><input type="file" name="file" required accept=".zip,application/zip"></label>
     ${field("checksum",tr("SHA-256 от отправителя · необязательно","Sender’s SHA-256 · optional"),"","input",64)}
+    <small>${tr("Перенос до 500 задач с архивом. Автоматической синхронизации нет.","Move up to 500 tasks including archived ones. There is no automatic sync.")}</small>
     <small>${tr("Контрольные суммы обнаруживают повреждение. Проверяйте источник файла отдельно.","Checksums detect corruption. Verify the sender separately.")}</small>`,
     tr("Проверить пакет","Check archive"));
 }
@@ -1361,7 +1411,7 @@ function transferReview(r,file){
     conflict:tr("Конфликт · импорт заблокирован","Conflict · import blocked"),same:tr("Уже есть в Atlas","Already in Atlas")
   };
   const issues={
-    project:tr("У проекта с этим ID другое содержимое.","The existing project with this ID has different content."),
+    project:tr("Проект с этим ID изменён. Импорт не синхронизирует версии. Сверьте работу в основном Atlas.","This project ID has different content. Import does not sync versions. Review changes in the primary Atlas."),
     tasks:tr("ID задачи уже занят.","A task ID is already in use."),
     attachments:tr("ID материала уже занят.","An attachment ID is already in use."),
     jobs:tr("ID запуска уже занят.","A job ID is already in use."),
@@ -1398,6 +1448,58 @@ function transferReceipt(r){
     <p>${tr("Для отката восстановите эту копию в отдельное пустое хранилище.","For rollback, restore this backup into a separate empty data folder.")}</p>
     <div class="actions">${link("project/"+r.p+"/tasks",tr("Открыть проект","Open project"),"link","arrow")}${btn("close",tr("Закрыть","Close"))}</div>`,"");
 }
+
+function pickPacket(){
+  return present("readPacket",openLabel(),`<div class="move-intro"><b>${tr("Задание из другого Atlas","Assignment from another Atlas")}</b>
+    <p>${tr("Выберите ZIP из кнопки «Пакет передачи». Этот экземпляр проверит его в памяти, без записи в картотеку. Используйте доверенный Atlas.",
+      "Choose the ZIP made with Handoff packet. This Atlas instance checks it in memory without adding records. Use a trusted instance.")}</p></div>
+    <label class="field">${tr("Задание · ZIP до 10 МиБ","Assignment · ZIP up to 10 MiB")}<input type="file" name="file" accept=".zip,application/zip" required></label>
+    ${field("checksum",tr("SHA-256 от отправителя · необязательно","Sender’s SHA-256 · optional"),"","input",64)}
+    <small>${tr("Сверьте источник файла отдельно. Для полного проекта выберите «Импорт проекта».",
+    "Check the sender separately. For a whole project choose Import project.")}</small>`,tr("Проверить и открыть","Check and open"));
+}
+function packetReplyForm(r){
+  const c=r.context;
+  const decision=d=>`<div class="received-decision ${d.state==="cancelled"?"retired":""}"><b>${decisionState(d.state)} · #${d.id} ${esc(d.version)}</b>
+    <p>${esc(d.text)}</p><small>${esc(d.evidence)}${d.evidence?.startsWith("F-")&&!r.files.some(x=>x.id===d.evidence)?tr(" · файл не включён"," · file omitted"):""}</small></div>`;
+  const fields=[["goal","Цель","Goal"],["next","Следующий шаг","Next step"],["due","Срок","Due date"],["criteria","Критерии","Criteria"],["summary","Сводка","Summary"],["facts","Факты","Facts"],["limits","Ограничения","Constraints"],["questions","Вопросы","Questions"],["result","Результат","Result"],["result_source","Источник","Source"],["links","Ссылки","References"],["parent","Родитель","Parent"],["deps","Зависимости","Dependencies"]];
+  const cancelled=r.decisions.filter(x=>x.state==="cancelled"),active=r.decisions.filter(x=>x.state!=="cancelled").reverse();
+  present("composeReply",tr("Ответ на задание","Reply to assignment"),`<div class="received">
+    <section class="received-head"><small>${esc(c.project)} · ${esc(c.t)}</small><h2>${esc(c.title)}</h2>
+    <small>${esc([profileName(c.profile),c.role,c.version,"r"+c.rev].filter(Boolean).join(" · "))}</small>
+    ${fields.slice(0,3).filter(([k])=>c[k]).map(([k,ru,en])=>`<p><b>${tr(ru,en)} </b>${esc(c[k])}</p>`).join("")}</section>
+    ${active.map(decision).join("")}
+    ${cancelled.length?`<details><summary>${tr("Отменённые решения","Cancelled decisions")} · ${cancelled.length}</summary>${cancelled.map(decision).join("")}</details>`:""}
+    <details><summary>${tr("Контекст и проверка ZIP","Context and ZIP verification")}</summary>
+      ${fields.slice(3).filter(([k])=>c[k]?.length).map(([k,ru,en])=>`<p><b>${tr(ru,en)} </b>${esc(c[k])}</p>`).join("")}
+      ${r.office?`<pre>${esc(JSON.stringify(r.office,null,2))}</pre>`:""}
+      <small>${esc(c.p)} · ${esc(r.reply.packetId)} · ${stamp(r.created)}</small><small>SHA-256</small><code>${esc(r.sha256)}</code>
+    </details>
+    ${r.files.length?`<div><small>${tr("Вложения · проверяйте перед открытием","Attachments · inspect before opening")}</small>
+      ${r.files.map((f,i)=>`<div class="file-receive">${btn("evidenceDownload",f.name,"zip","plain",i)}<small>${esc(f.id)} · ${Math.ceil(f.size/1024)} KiB</small></div>`).join("")}</div>`:""}
+    <div class="reply-input">${field("source",tr("Источник ответа","Reply source"),"","input",120,true)}
+    ${field("text",tr("Результат или замечание","Result or feedback"),"","area",6000,true)}
+    <details><summary>${tr("Предложить следующий шаг и срок","Suggest next step and due date")}</summary>
+      ${field("next",tr("Новый шаг","Proposed step"))}
+      <label class="field">${tr("Новый срок","Proposed date")}<input type="date" name="due"></label>
+      <small>${tr("Пустые поля не меняют карточку.","Blank fields suggest no changes.")}</small></details></div>
+    <small>${tr("Верните JSON владельцу через закрытый канал. Текст не сохраняется в этом Atlas и исчезнет при закрытии окна.",
+      "Return the JSON privately. This Atlas does not save the draft. Closing this dialog discards it.")}</small></div>`,
+    tr("Скачать ответ","Download reply"),{reply:r.reply,files:r.files});
+}
+function composeReply(record,f){
+  const source=f.get("source").trim(),text=f.get("text").trim(),next=f.get("next").trim(),due=f.get("due");
+  if(!source||!text)throw Error(tr("Заполните источник и результат.","Enter a source and result."));
+  if(due&&!/^\d{4}-\d{2}-\d{2}$/.test(due))throw Error(tr("Проверьте срок","Check the date"));
+  const changes={...(next?{next}:{}),...(due?{due}:{})};
+  const blob=new Blob([JSON.stringify({...record.reply,source,text,changes},null,2)],{type:"application/json"});
+  if(blob.size>65536)throw Error(tr("Сократите ответ до 64 КиБ","Shorten reply to 64 KiB"));
+  saveBlob(blob,record.reply.t+"-"+record.reply.packetId+"-reply.json");
+  toast(tr("Верните JSON в исходную карточку через «Ответ по пакету».","Return the JSON to the original task using Packet reply."));
+}
+dialog.addEventListener("close",()=>{
+  if(!dialog.open&&["readPacket","composeReply"].includes(formState?.op)){formState=null;dialog.replaceChildren()}
+});
 
 function projectForm(p){
   const c=p?.connection;
@@ -1509,6 +1611,14 @@ async function click(a,k){
       if(B)paint();else loginScreen(stoppedInstance);
       return;
     case "close":dialog.close();return;
+    case "firstProject":return firstProject();
+    case "loadExample":await api(a,{lang:language});return render();
+    case "readPacket":return pickPacket();
+    case "evidenceDownload":{
+      const f=formState.record.files[Number(k)];
+      const bytes=Uint8Array.from(atob(f.content),v=>v.charCodeAt(0));
+      return saveBlob(new Blob([bytes],{type:"application/octet-stream"}),f.name);
+    }
     case "newProject":return projectForm();
     case "editProject":return projectForm(P);
     case "office":return projectForm(byId(k));
@@ -1684,8 +1794,9 @@ function micros(s){
   return value;
 }
 async function dataFor(op,record,f){
-  if(op==="inspectTransfer"){
+  if(op==="inspectTransfer"||op==="readPacket"){
     const file=f.get("file"),checksum=f.get("checksum").trim().toLowerCase();
+    if(op==="readPacket"&&(!file?.size||file.size>10*1024*1024))throw Error(tr("Выберите ZIP до 10 МиБ","Select a ZIP up to 10 MiB"));
     if(!file?.size||file.size>37*1024*1024)throw Error(tr("Выберите ZIP до 37 МиБ","Select a ZIP up to 37 MiB"));
     if(checksum&&!/^[a-f0-9]{64}$/.test(checksum))throw Error(tr("Проверьте формат SHA-256","Check SHA-256 format"));
     return {file,checksum};
@@ -1771,7 +1882,13 @@ document.addEventListener("submit",async e=>{
   if(!op)return;
   busy=true;
   try{
+    if(op==="composeReply")return composeReply(record,f);
     const data=await dataFor(op,record,f);
+    if(op==="readPacket"){
+      const packet=await uploadProject(op,data);
+      if(dialog.open&&form.isConnected)packetReplyForm(packet);
+      return;
+    }
     const res=["inspectTransfer","applyTransfer"].includes(op)?await uploadProject(op,data):await api(op,data);
     if(op==="prepareRollback")return recoveryReport(res,true);
     if(op==="inspectTransfer")return transferReview(res,data.file);
@@ -1802,7 +1919,7 @@ document.addEventListener("submit",async e=>{
     dialog.close();
     if(op==="stop"){loginScreen(true);return}
     search=filter=profileFilter=projectFilter="";
-    const dest=op==="newTask"?"task/"+res.p+"/"+res.t:op==="newProject"?"project/"+res.p+"/tasks":"";
+    const dest=op==="newTask"||op==="firstProject"?"task/"+res.p+"/"+res.t:op==="newProject"?"project/"+res.p+"/tasks":"";
     if(dest)location.hash=dest;else await render();
     if(op==="makePacket")await downloadPacket(record.p,record.t,res.packetId);
     if(op==="officeApply")return toast(res.state==="rejected"?tr("Отказ записан","Rejection recorded"):res.state==="duplicate"?tr("Пакет уже записан","Already recorded"):tr("Пакет Office принят","Office packet accepted"));

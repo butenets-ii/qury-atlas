@@ -1,8 +1,17 @@
-# Release tree · 0.11.0
+# Release tree · 1.0.0-rc.1
 
+- [Start here](START.md) · release candidate for local use
+  - An empty database by default, one **Create project and task** form, **Load example** only while empty
+  - [Welcome screen](welcome.png) and [assignment on a narrow screen](assignment-mobile.png)
+- One private assignment between two installations
+  - A keeps the primary card and creates a **Handoff packet**
+  - B checks the ZIP in memory through **Open assignment** (up to 10 MiB). Review the decisions and files
+  - Source and text, optional next step and due date, **Download reply** without a local project or JSON editing
+  - A opens **Packet reply** for review. Whole-project transfer is separate. No automatic synchronization
 - Workspace
   - Favorites, archive, search, filters, dependency queue and cross-project overview
   - Per-project profile policy, cost limits and pause controls
+  - Project transfer and automated test restore support up to 500 tasks per project, including archived tasks. Excess tasks are never automatically deleted.
 - [Test restore](RECOVERY.md)
   - Owner selects a backup created through **Atlas status**
   - Private temporary copy without a listener, provider connections or writes to the live database
@@ -51,6 +60,7 @@
   - Snapshot, handoff, stale-write protection and explicit acceptance
   - Brief ZIP, [evidence packet and verified re-import](HANDOFF.md), full project export
 - Execution
+  - Acceptance covers local work and recovery. Live providers and network deployment remain outside the run. Office uses manual file exchange
   - Offline-first manual assignment and private provider readiness calculator
   - Loopback test and opt-in HTTPS adapter
   - Reservation, single submission, pause, cancellation and settlement
@@ -63,6 +73,8 @@
   - [Private manual pilot](PILOT.md), Docker deployment template, recovery and clean release packaging
 
 ## Synthetic example
+
+Choose **Load example** on an empty installation. You can also request examples before database creation with `ATLAS_SAMPLE=en`, `ATLAS_SAMPLE=ru` or `ATLAS_EMPTY=0`. `ATLAS_EMPTY=1` forces an empty start.
 
 ```text
 Northlight Studio   P-STUDIO
@@ -77,7 +89,7 @@ A parent controls nesting. A dependency controls readiness. The weekly view link
 
 On the same T-101 card, choose **Request decision**. Compare two entrances for a single exhibition rehearsal. Leave label proofreading as an independent step. Review the request in `#requests`, ask for clarification and check the task history. A later change to the card requires fresh review. The example never calls a provider.
 
-For a separate test on T-101, create a **Handoff packet**. Edit the next step on the card. Return a different `changes.next` in `reply.json`. Open **Packet reply**. Compare the three values, keep your local next step and defer the result. Reopen the review from the task map.
+For a separate test on T-101, create a **Handoff packet**. Edit the next step on the card. In a second Atlas choose **Open assignment**, suggest a different next step and select **Download reply**. In the primary Atlas choose **Packet reply**. Compare the three values, keep your local next step and defer the result. Reopen the review from the task map.
 
 For a transfer trial, choose **Transfer project** in Northlight Studio. Review the contents, confirm and take the private ZIP to a separate empty workspace. Choose **Import project** on its home page, compare the SHA-256 and inspect the preview. After confirmation, check that the studio is paused, T-102 still depends on T-101 and Field Notes stayed behind. A repeat must leave one copy of the studio.
 

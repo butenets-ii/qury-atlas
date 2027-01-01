@@ -1,4 +1,4 @@
-# Проверка резерва / Test restore · 0.11.0
+# Проверка резерва / Test restore · 1.0.0-rc.1
 
 [Русский](#ru) · [English](#en) · [Лимиты / Limits](#limits)
 

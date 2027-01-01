@@ -1,4 +1,8 @@
-# Qury Atlas 0.11.0 — сторонние компоненты и первоисточники
+# Qury Atlas 1.0.0-rc.1 — сторонние компоненты и первоисточники
+
+## 1.0.0-rc.1
+
+The new packet reader, onboarding artwork and example flow are original MIT-licensed Atlas work. Only the Python standard library and browser APIs are used. Screenshots contain synthetic records.
 
 Qury Atlas is original code under the [MIT license](../LICENSE). The references below informed design choices. No code, branding, fonts, enterprise features, bundled runtime or dependencies from these projects are distributed. Python, SQLite and the browser are provided by the operator. The Docker base image is a separate download.
 

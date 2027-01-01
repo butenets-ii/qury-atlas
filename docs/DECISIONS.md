@@ -109,3 +109,15 @@ The [ICS export](CALENDAR.md) is a local download. It needs no account, subscrip
 | Keep schema 3 | Preserve release 0.10.0 and its pre-upgrade backup for a version rollback. |
 
 Проба позволяет оценить пригодность копии без изменения рабочей базы. При изменении данных нужна новая проба. Отдельное подтверждение создаёт проверенную копию на паузе. Рабочая база остаётся активной. Для возврата к версии 0.10.0 сохраните её код и резерв до обновления.
+
+## 1.0.0-rc.1 · start empty and exchange one assignment
+
+| Choice | Consequence |
+| --- | --- |
+| Start [an empty workspace](START.md) by default | One form creates a project and its first task. Examples require an explicit choice and an empty database. |
+| Check a private ZIP of up to 10 MiB in memory on the recipient's Atlas | A recipient can read the assignment and produce a reply without importing the project or editing JSON. The recipient must trust the selected Atlas instance. |
+| Keep one primary card | The owner reviews the returned JSON before applying changes. A manual exchange grants no access to the primary instance. Project transfer is separate. |
+| Count archived tasks toward the 500-task limit per project | Transfer and automated restore rehearsal have a defined capacity. Crossing the limit never deletes an existing task. |
+| Keep schema 3 and restrict acceptance to offline use and recovery | Retain the 0.11.0 code and pre-upgrade backup. Live models and network deployment require separate validation. Office remains a manual exchange. |
+
+Новая база открывается пустой. Владелец может создать проект и задачу в одной форме или загрузить примеры. Для ответа на одно задание достаточно доверенного экземпляра Atlas и ZIP из исходной карточки. Владелец сверяет результат в основном экземпляре. Базы не синхронизируются. Для возврата к 0.11.0 сохраняются прежний код и резерв до обновления.

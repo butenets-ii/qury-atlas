@@ -1,4 +1,4 @@
-# Qury Atlas 0.11.0 · architecture / карта
+# Qury Atlas 1.0.0-rc.1 · architecture / карта
 
 ```text
 Browser   web/           hash routes, forms, project map, two UI languages
@@ -28,7 +28,17 @@ adapters.py              disabled / local test / optional OpenAI Responses
 4. A job is unique by project, task and assignment. Before the worker starts, the server checks the model and profile, project and global pauses, dependencies and conservative reservation. Each job needs a fresh explicit approval. A second request cannot resubmit it. Workers do not have shell or file tools. The web server and adapters are trusted code in one process.
 5. Cancellations interrupt local waiting. An ambiguous charge holds the reservation until the owner reconciles it. On restart, interrupted jobs become unknown and execution pauses. A failed persistence attempt never repeats a model call. No new calls are automatically scheduled.
 6. Files remain in the scoped database. Brief ZIPs contain an assignment and JSON. The owner-only [packet workflow](HANDOFF.md) in handoff.py freezes a snapshot, decision states, selected attachment references and the expected reply revision in a single transaction. Its separate ZIP includes a reply template and selected file contents. Project ZIPs contain project records, event history and binary artifacts keyed by generated IDs. The mapping to original names and hashes is in each card. Database backups include file contents but exclude connection keys, browser sessions and deployment configuration.
-7. New databases start at schema 3. On startup `storage.initialize()` validates an existing schema 1 or 2 database and saves a verified copy in its data directory before migration. Schema 1 first runs `UPGRADE`. Both paths run `UPGRADE3` to add the read markers. Restore checks schema, integrity, foreign keys, attachment hashes and the project of each marker. It requires an empty target and leaves external execution paused. The 0.11.0 release keeps schema 3. To roll back to 0.10.0, use its restore tool and the pre-upgrade backup. Returning to 0.6.0 requires that release's restore tool and a pre-migration copy.
+7. New databases start at schema 3. On startup `storage.initialize()` validates an existing schema 1 or 2 database and saves a verified copy in its data directory before migration. Schema 1 first runs `UPGRADE`. Both paths run `UPGRADE3` to add the read markers. Restore checks schema, integrity, foreign keys, attachment hashes and the project of each marker. It requires an empty target and leaves external execution paused. The 1.0.0-rc.1 release candidate keeps schema 3. To roll back to 0.11.0, use its restore tool and the pre-upgrade backup. Returning to 0.6.0 requires that release's restore tool and a pre-migration copy.
+
+## First run and one assignment between two instances
+
+A [new installation](START.md) opens an empty workspace by default. **Create project and task** is one form. **Load example** adds the two fictional projects only to an empty database. To preload examples, set `ATLAS_SAMPLE=en`, `ATLAS_SAMPLE=ru` or `ATLAS_EMPTY=0` before creating the database. `ATLAS_EMPTY=1` forces an empty start. These initialization choices leave existing records intact.
+
+Keep one primary Atlas for each project. Instance A creates a [handoff packet](HANDOFF.md) from the original card. **Open assignment** on instance B sends the private ZIP to B for in-memory validation. The limit is 10 MiB. The recipient checks the decisions and files and enters a source and reply text, optionally suggesting a next step and due date. **Download reply** generates JSON for [field review](MERGE.md) in A. The recipient needs no local project, access grant on A or JSON editor. Both files need a trusted channel. Source text alone cannot authenticate a reviewer.
+
+The two instances exchange files manually. Transferring an entire project is a separate operation. Neither path synchronizes edits. Project transfer and automated restore rehearsal each support up to **500 tasks per project including archived tasks**. Exceeding that limit cannot cause Atlas to remove an existing task.
+
+The release candidate targets offline acceptance. Model calls and network deployment are outside the acceptance run. Office input remains manual.
 
 ## Test restore and prepare rollback
 
@@ -107,6 +117,10 @@ The [manual pilot](PILOT.md) uses the same code with loopback binding, an origin
 Python и SQLite позволяют начать с одного процесса без установки пакетов. Транзакция связывает смену исполнителя, контрольный снимок и журнал. Браузер можно закрыть после записи. Привязка задачи к проекту проверяется сервером. Каждому проекту соответствует своя политика подключения и свой ключ. Физически это одна база доверенного владельца. Для недоверенных пользователей и кодовых исполнителей нужна отдельная изоляция.
 
 Приложение не читает файлы по ссылкам. Материал добавляется явной загрузкой и выдаётся как данные. Система хранит поля решений и последнее заключение. Старые сведения остаются в истории. При смене провайдера переносится только проверенная сводка.
+
+[Первый запуск](START.md) по умолчанию открывает пустую базу. Проект и первую задачу можно создать в одной форме. Примеры добавляются только в пустую базу. В основном Atlas владелец готовит «Пакет передачи». Получатель открывает ZIP до 10 МиБ в доверенном экземпляре Atlas, где данные проверяются в памяти. Форма создаёт файл ответа без добавления проекта. Владелец вручную сверяет JSON в исходной карточке. Права на исходный проект не передаются.
+
+Для проекта выберите один основной экземпляр. Перенос проекта и обмен заданиями не синхронизируют базы. Перенос и автоматическая проба восстановления поддерживают до 500 задач на проект с учётом архива. Превышение предела не приводит к удалению задач.
 
 [Пробное восстановление](RECOVERY.md) доступно владельцу в панели «Состояние Atlas». Проверка временной копии не открывает порт, не подключается к внешним службам и не меняет рабочую базу. Отчёт показывает результаты проверок и счётчики обеих баз. При изменении рабочей базы пробу нужно повторить. После отдельного подтверждения «Подготовить откат» Atlas снова проверяет данные и создаёт копию на паузе в `ATLAS_DATA/rollback-ready/atlas.sqlite3`. Переключения на неё не происходит.
 

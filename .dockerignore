@@ -12,6 +12,7 @@
 !project_transfer.py
 !transfer_validation.py
 !recovery.py
+!received.py
 !adapters.py
 !execution.py
 !web/
