@@ -25,7 +25,8 @@ WITH_OFFICE = BASE + ("office.py", "operations.py")
 WITH_CALENDAR = WITH_OFFICE + ("calendar_export.py",)
 WITH_CHANGES = WITH_CALENDAR + ("project_changes.py",)
 WITH_REQUESTS = WITH_CHANGES + ("owner_requests.py",)
-RUNTIME = WITH_REQUESTS + ("reply_merge.py",)
+WITH_MERGE = WITH_REQUESTS + ("reply_merge.py",)
+RUNTIME = WITH_MERGE + ("project_transfer.py", "transfer_validation.py")
 RELEASE_FILES = {
     "0.3.0": BASE,
     "0.4.0": WITH_OFFICE,
@@ -33,7 +34,8 @@ RELEASE_FILES = {
     "0.6.0": WITH_CALENDAR,
     "0.7.0": WITH_CHANGES,
     "0.8.0": WITH_REQUESTS,
-    "0.9.0": RUNTIME,
+    "0.9.0": WITH_MERGE,
+    "0.10.0": RUNTIME,
 }
 FILES = RUNTIME + ("deploy/" + UNIT, "deploy/pilot-admin.sh", "deploy/atlasctl.py")
 MIB = 1024 * 1024

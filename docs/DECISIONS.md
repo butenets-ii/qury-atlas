@@ -86,3 +86,14 @@ The [ICS export](CALENDAR.md) is a local download. It needs no account, subscrip
 | Limit undo to the most recent merge in unchanged context | Undo preserves history, leaves the packet closed and cannot revive approvals. |
 
 Ответ можно сверить по полям и отложить часть предложений. Сохранить текущее значение означает отклонить конкретную правку. Принятие конфликтующей замены требует отдельного согласия. После изменения контекста нужно новое согласование. Отмена последнего применения возможна только при неизменном контексте.
+
+## 0.10.0 · transfer a project
+
+| Choice | Consequence |
+| --- | --- |
+| Review content before generating a [private portable ZIP](TRANSFER.md) | The owner checks free text and attachments. Links remain references. Credentials, provider settings, grants and sessions stay on the source installation. |
+| Validate project scope and identifiers, then preview before writing | A new project can join an existing workspace. Exact repeats create no duplicate and ID conflicts cannot replace current work. |
+| Compare SHA-256 with a trusted source | A changed package can be detected. A digest alone does not identify the sender. |
+| Back up the destination, then insert the project atomically | The project starts paused. Restore the whole pre-import database separately for rollback. Schema 3 stays in place. |
+
+Перенос добавляет только новый проект. Предпросмотр позволяет сверить состав до записи. При конфликте идентификаторов существующие карточки сохраняются. Для отката нужна копия всей целевой базы до импорта. Сначала восстановите её в отдельном каталоге и проверьте, какие более поздние изменения потребуется сохранить.

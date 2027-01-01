@@ -1,8 +1,14 @@
-# Release tree · 0.9.0
+# Release tree · 0.10.0
 
 - Workspace
   - Favorites, archive, search, filters, dependency queue and cross-project overview
   - Per-project profile policy, cost limits and pause controls
+- [Transfer one project](TRANSFER.md)
+  - Source overview and consent before creating a private ZIP with free text and attachments
+  - SHA-256 comparison and destination preview, project-scoped identifiers and conflict checks
+  - New projects only, replay detection, pre-import backup and atomic insertion with execution paused
+  - Restore the previous workspace separately to roll back
+  - [Desktop](transfer.png) and [narrow layout](transfer-mobile.png)
 - [Packet reply review](MERGE.md)
   - Compare the original snapshot, returned result and suggested edits with the current card
   - Keep, accept or defer each row separately, with explicit consent for conflicting replacements
@@ -65,3 +71,5 @@ A parent controls nesting. A dependency controls readiness. The weekly view link
 On the same T-101 card, choose **Request decision**. Compare two entrances for a single exhibition rehearsal. Leave label proofreading as an independent step. Review the request in `#requests`, ask for clarification and check the task history. A later change to the card requires fresh review. The example never calls a provider.
 
 For a separate test on T-101, create a **Handoff packet**. Edit the next step on the card. Return a different `changes.next` in `reply.json`. Open **Packet reply**. Compare the three values, keep your local next step and defer the result. Reopen the review from the task map.
+
+For a transfer trial, choose **Transfer project** in Northlight Studio. Review the contents, confirm and take the private ZIP to a separate empty workspace. Choose **Import project** on its home page, compare the SHA-256 and inspect the preview. After confirmation, check that the studio is paused, T-102 still depends on T-101 and Field Notes stayed behind. A repeat must leave one copy of the studio.

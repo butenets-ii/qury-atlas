@@ -47,7 +47,7 @@ for table in ("events","snapshots"):
                    " BEGIN SELECT RAISE(ABORT,'append only'); END;\n")
 
 
-VERSION = "0.9.0"
+VERSION = "0.10.0"
 UPGRADE = """
 CREATE TABLE controls(id INTEGER PRIMARY KEY CHECK(id=1),paused INTEGER NOT NULL);
 INSERT INTO controls VALUES(1,0);
@@ -644,6 +644,9 @@ def api(db,actor,d):
         return acknowledge(db,actor,d)
     if op not in ("project","task","zip","readSnapshot","download"):
         require(actor=="owner","Только владелец",403)
+    if op in ("transferPreview","transferZip","inspectTransfer","applyTransfer"):
+        from project_transfer import handle
+        return handle(db,actor,d)
     if op=="newProject":
         return create_project(db,d)
     if op=="pauseAll":

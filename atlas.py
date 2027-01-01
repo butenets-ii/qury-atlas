@@ -25,7 +25,8 @@ PORT = int(os.environ.get("ATLAS_PORT") or "18861")
 LIMIT = 1450000
 PUBLIC = {"/":("index.html","text/html"),"/app.js":("app.js","text/javascript"),
           "/app.css":("app.css","text/css"),"/mark.svg":("mark.svg","image/svg+xml")}
-READS = {"previewMerge","previewRequest","changes","calendarPreview","board","project","task","readSnapshot","zip","download","projectZip","packetZip","previewReply","officePreview","officeSample","officeReport","providerPlan"}
+TRANSFER_SLOT=threading.BoundedSemaphore(1)
+READS = {"transferPreview","transferZip","inspectTransfer","previewMerge","previewRequest","changes","calendarPreview","board","project","task","readSnapshot","zip","download","projectZip","packetZip","previewReply","officePreview","officeSample","officeReport","providerPlan"}
 
 
 def digest(value):
@@ -121,6 +122,30 @@ class Handler(BaseHTTPRequestHandler):
         return ("Set-Cookie",f"{self.server.cookie}={session}; HttpOnly; SameSite=Strict; "
                 f"Path={'/' if self.server.remote else '/api'}; Max-Age={43200 if session else 0}{secure}")
 
+    def receive_transfer(self):
+        import project_transfer
+        require(self.headers.get("Transfer-Encoding") is None and
+                self.headers.get_all("Content-Type")==["application/zip"],"ZIP",415)
+        lengths=self.headers.get_all("Content-Length",[])
+        require(len(lengths)==1 and re.fullmatch("[0-9]{1,8}",lengths[0]),"Size",411)
+        size=int(lengths[0])
+        require(0<size<=project_transfer.MAX_ZIP,"Максимум 37 МиБ / Maximum 37 MiB",413)
+        current=SimpleCookie(self.headers.get("Cookie","")).get(self.server.cookie)
+        actor=identify(current.value if current else "")
+        require(actor=="owner","Только владелец / Owner only",403)
+        op=self.headers.get("X-Atlas-Operation")
+        require(op in ("inspectTransfer","applyTransfer"))
+        require(TRANSFER_SLOT.acquire(blocking=False),"Перенос уже идёт / Transfer busy",409)
+        try:
+            raw=self.rfile.read(size)
+            require(len(raw)==size)
+            with transaction(op=="applyTransfer") as db:
+                result=api(db,actor,dict(op=op,binary=raw,seal=self.headers.get("X-Atlas-Seal"),
+                                         confirmed=self.headers.get("X-Atlas-Confirm")=="yes"))
+            return self.respond(result)
+        finally:
+            TRANSFER_SLOT.release()
+
     def dispatch(self):
         if self.command=="GET" and self.path=="/healthz":
             return self.respond(dict(ok=True))
@@ -131,6 +156,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond((BASE/"web"/file).read_bytes(),kind=kind)
         require(self.path=="/api","Не найдено",404)
         require(self.headers.get_all("Origin")==[self.server.origin],"Неверный источник",403)
+        if self.headers.get_content_type()=="application/zip":
+            return self.receive_transfer()
         require(self.headers.get_content_type()=="application/json"
                 and "Transfer-Encoding" not in self.headers,"Нужен JSON",415)
         lengths=self.headers.get_all("Content-Length",[])
@@ -165,6 +192,18 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(operations.handle(self.server,actor,data,execution._fault.is_set()))
         if op=="probe":
             return self.respond(execution.probe(actor,data))
+        if op in ("transferPreview","transferZip","inspectTransfer","applyTransfer"):
+            require(actor=="owner","Только владелец / Owner only",403)
+            require(TRANSFER_SLOT.acquire(blocking=False),"Перенос уже идёт / Transfer busy",409)
+            try:
+                with transaction(op not in READS) as db:
+                    result=api(db,actor,data)
+                if op=="transferZip":
+                    return self.respond(result,kind="application/zip",
+                          headers=[("Content-Disposition",'attachment; filename="atlas-transfer.zip"')])
+                return self.respond(result)
+            finally:
+                TRANSFER_SLOT.release()
         with transaction(op not in READS) as db:
             result=api(db,actor,data)
             if op=="board":

@@ -18,3 +18,7 @@ Run `python -B tests/check_requests.py` with synthetic data. On Windows with Edg
 ## Late reply checks
 
 Use `python -B tests/check_merge.py` and, on Windows with Edge, `python -B tests/check_browser.py --merge`. Preserve packet identity, previous decisions and project isolation. Check the receipt after a retry and the original values after undo.
+
+## Project transfer
+
+Run `python -B tests/check_transfer.py` and, on Windows with Edge, `python -B tests/check_browser.py --transfer`. Use synthetic projects and independent data directories. Confirm stale previews, invalid references, duplicate imports and local edits cannot overwrite destination data. Never attach a private transfer archive to a public issue.

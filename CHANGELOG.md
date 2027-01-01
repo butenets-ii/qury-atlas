@@ -1,5 +1,12 @@
 # Changes
 
+## 0.10.0
+
+- Move one project between independent installations with a versioned manifest, stable object IDs, preserved evidence and remapped journal references.
+- Preview project contents, compare SHA-256 and detect local collisions. An unchanged retry adds nothing.
+- Require owner review, a verified full backup and one atomic import. Foreign approvals remain historical. Imports start paused without credentials or grants.
+- Keep SQLite schema 3. See the [transfer guide](docs/TRANSFER.md) and [recovery procedure](docs/BACKUP-RESTORE.md).
+
 ## 0.9.0
 
 - Added three-way handoff review, optional field proposals, conflict acknowledgements and selective acceptance.

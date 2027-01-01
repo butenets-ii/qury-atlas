@@ -1,4 +1,4 @@
-# Qury Atlas 0.9.0 · architecture / карта
+# Qury Atlas 0.10.0 · architecture / карта
 
 ```text
 Browser   web/           hash routes, forms, project map, two UI languages
@@ -10,6 +10,7 @@ storage.py ─── SQLite    projects + grants → tasks → runs, history, sn
     ├── owner_requests.py   scoped requests → owner review → recorded outcome
     ├── project_changes.py   scoped feed from task and Office events
     ├── office.py        review → selected projection + immutable source audit
+    ├── project_transfer.py + transfer_validation.py   portable ZIP → preview → paused project
     ├── handoff.py       frozen packet + checked reply
     ├── reply_merge.py   snapshot + reply + current card → field review
     └── calendar_export.py   single-project preview → confirmed ICS file
@@ -26,7 +27,15 @@ adapters.py              disabled / local test / optional OpenAI Responses
 4. A job is unique by project, task and assignment. Before the worker starts, the server checks the model and profile, project and global pauses, dependencies and conservative reservation. Each job needs a fresh explicit approval. A second request cannot resubmit it. Workers do not have shell or file tools. The web server and adapters are trusted code in one process.
 5. Cancellations interrupt local waiting. An ambiguous charge holds the reservation until the owner reconciles it. On restart, interrupted jobs become unknown and execution pauses. A failed persistence attempt never repeats a model call. No new calls are automatically scheduled.
 6. Files remain in the scoped database. Brief ZIPs contain an assignment and JSON. The owner-only [packet workflow](HANDOFF.md) in handoff.py freezes a snapshot, decision states, selected attachment references and the expected reply revision in a single transaction. Its separate ZIP includes a reply template and selected file contents. Project ZIPs contain project records, event history and binary artifacts keyed by generated IDs. The mapping to original names and hashes is in each card. Database backups include file contents but exclude connection keys, browser sessions and deployment configuration.
-7. New databases start at schema 3. On startup `storage.initialize()` validates an existing schema 1 or 2 database and saves a verified copy in its data directory before migration. Schema 1 first runs `UPGRADE`. Both paths run `UPGRADE3` to add the read markers. Restore checks schema, integrity, foreign keys, attachment hashes and the project of each marker. It requires an empty target and leaves external execution paused. The 0.9.0 release keeps schema 3. To roll back to 0.8.0, use its restore tool and the pre-upgrade backup. Returning to 0.6.0 requires that release's restore tool and a pre-migration copy.
+7. New databases start at schema 3. On startup `storage.initialize()` validates an existing schema 1 or 2 database and saves a verified copy in its data directory before migration. Schema 1 first runs `UPGRADE`. Both paths run `UPGRADE3` to add the read markers. Restore checks schema, integrity, foreign keys, attachment hashes and the project of each marker. It requires an empty target and leaves external execution paused. The 0.10.0 release keeps schema 3. To roll back to 0.9.0, use its restore tool and the pre-upgrade backup. Returning to 0.6.0 requires that release's restore tool and a pre-migration copy.
+
+## Transfer one project
+
+The owner reviews the project contents and explicitly confirms [a portable ZIP](TRANSFER.md). `project_transfer.py` and `transfer_validation.py` handle the transfer and validate project scope, identifiers and integrity. Uploaded file bytes travel with the project. A link remains a reference. Provider configuration, credentials, access grants and browser sessions stay outside the transfer. A user may still have put sensitive material into a field or file. Keep the archive private.
+
+Import starts with a preview. Compare the SHA-256 with the value from a trusted source. The digest identifies content but cannot authenticate the sender. Atlas accepts a new project only. An exact replay adds no copy. Different data under the same project ID or conflicting identifiers block the import. No existing project is merged or replaced.
+
+Before insertion, Atlas backs up the destination database. One SQLite transaction adds the project in a paused state. The database stays at schema 3. For rollback, [restore the backup](BACKUP-RESTORE.md) into an empty, separate data directory and check it before switching over. The backup covers the entire destination workspace. Later edits in other projects remain only in the newer database.
 
 ## Review a packet reply
 
@@ -89,6 +98,8 @@ The [manual pilot](PILOT.md) uses the same code with loopback binding, an origin
 Python и SQLite позволяют начать с одного процесса без установки пакетов. Транзакция связывает смену исполнителя, контрольный снимок и журнал. Браузер можно закрыть после записи. Привязка задачи к проекту проверяется сервером. Каждому проекту соответствует своя политика подключения и свой ключ. Физически это одна база доверенного владельца. Для недоверенных пользователей и кодовых исполнителей нужна отдельная изоляция.
 
 Приложение не читает файлы по ссылкам. Материал добавляется явной загрузкой и выдаётся как данные. Система хранит поля решений и последнее заключение. Старые сведения остаются в истории. При смене провайдера переносится только проверенная сводка.
+
+[Перенос проекта](TRANSFER.md) начинается с проверки состава и согласия владельца. В архив входят тексты и загруженные файлы. Права, подключения и сеансы не переносятся. При импорте сначала видна сводка. Сверьте SHA-256 с доверенным источником. Повтор не создаёт дубликата, конфликт ID блокирует запись. После резервирования базы Atlas одной транзакцией добавляет новый проект на паузе. Для отката восстановите прежнюю базу отдельно. Восстановление охватывает все проекты на момент резервирования.
 
 [Сверка ответа](MERGE.md) показывает исходный снимок, предложение исполнителя и текущую карточку. Владелец отдельно выбирает, какие поля сохранить, принять или отложить. Для замены конфликтующего значения нужно явное согласие. Версия, назначение, решения и доказательства защищены от записи из ответа. Журнал хранит выбор и отложенные поля. Пока контекст не изменился, можно отменить последнее применение правок. Отмена не открывает пакет повторно и не возвращает прежних разрешений.
 

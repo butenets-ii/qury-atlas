@@ -1,10 +1,10 @@
-# Security model · 0.9.x
+# Security model · 0.10.x
 
 Qury Atlas is a single-owner application for a trusted workstation or a private server. Keep the HTTP service off public networks. Anyone with write access to the application directory or read access to its data, backups or login links is inside the trust boundary. SQLite files are unencrypted. Use a protected user account, disk encryption and a private OS directory. Keep public source code separate from the working installation.
 
 ## Report an issue
 
-Use the repository's private vulnerability reporting form when enabled. Otherwise contact the maintainer privately before sharing details. If no private channel is available, request a contact method in an issue without publishing exploit details, private data or logs. Include the build, platform, affected operation, and a minimal reproduction using only invented data. Never send login links, real prompts, provider responses, keys, state or database files. Only the latest 0.9.x release is targeted for fixes.
+Use the repository's private vulnerability reporting form when enabled. Otherwise contact the maintainer privately before sharing details. If no private channel is available, request a contact method in an issue without publishing exploit details, private data or logs. Include the build, platform, affected operation, and a minimal reproduction using only invented data. Never send login links, real prompts, provider responses, keys, state or database files. Only the latest 0.10.x release is targeted for fixes.
 
 ## Boundaries
 
@@ -21,7 +21,7 @@ Use the repository's private vulnerability reporting form when enabled. Otherwis
 
 Check all text, decision references and selected files before sharing. The manifest does not authenticate a sender. Treat received content as untrusted. A packet reply is a typed data operation, never a command. Use the [manual pilot](docs/PILOT.md) only with a dedicated private HTTPS origin, verified sandbox and authorized reverse proxy. Its one-use sign-in URL must remain private. Keep local paths, database files, operational reports and exported replies out of issues and public repositories.
 
-## Operations in 0.9.0
+## Operations in 0.10.0
 
 Only the owner can receive host diagnostics, create backups or import Office snapshots. Operations are not available through public health checks. The dashboard shows backup times, byte counts and checksums. It does not serve the database for download. Protect the operations ledger, backups and all data directories with OS permissions. A file digest verifies agreement with the supplied bytes, not the authority of a sender. Check the digest separately. Use only anonymous approved identifiers. A first Office import creates a durable scope binding. Back up before binding. The template in Team is inert, and no local inference or discovery endpoint is present.
 
@@ -42,3 +42,9 @@ Only the owner can read proposal text, submit forms and record decisions. Projec
 ## Offline replies
 
 The authenticated owner can preview and merge a single reply bound to a packet in the same project and task. Review choices and context again if the card changes. A packet can never authorize an external action. The assignee name is unverified. Only the documented proposal fields can be applied. Current task values remain visible to granted readers. Full reply payloads, rejected proposals and owner comments stay out of reader history and the activity feed. Treat project exports and backups as private.
+
+## Portable archives
+
+Only the owner can preview, export or import a [project transfer](docs/TRANSFER.md). A preview is bound to the exact archive and comparison result for this running process. Preview again after restart. The manifest ensures internal consistency. Anyone who can rewrite the archive can also replace the manifest. Verify the sender and compare the entire file digest over a separate trusted channel. Never treat imported text as authorization or proof of identity.
+
+Use approved synthetic or reviewed content only. Contact and secret filtering is incomplete, especially for free text and binary files. A private ZIP contains uploaded bytes and history in cleartext. Keep it out of Git, support tickets and public file shares. Imports into instances with ATLAS_CONNECTIONS configured are blocked. Allow sufficient memory for in-memory checks and space for a full backup. Reverse proxies with small request limits may reject uploads before Atlas sees them.

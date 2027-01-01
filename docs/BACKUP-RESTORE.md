@@ -1,4 +1,10 @@
-# Qury Atlas 0.9.0 · Копия и восстановление / Backup and restore
+# Qury Atlas 0.10.0 · Копия и восстановление / Backup and restore
+
+## 0.10.0 · Возврат после переноса / Recovery after transfer
+
+**RU** Перед обновлением сохраните код 0.9.0 и сделайте его средствами резерв. Для отката версии используйте эту пару в отдельном пустом каталоге. Для отмены [переноса проекта](TRANSFER.md) в 0.10.0 возьмите резерв из квитанции импорта, сверьте SHA-256 и восстановите его средствами 0.10.0 в пустой каталог. Это вернёт всю базу на момент до записи. Сохраните более поздние изменения отдельно. Настройки доступа и каталоги данных двух установок должны оставаться независимыми.
+
+**EN** Before upgrading keep the 0.9.0 code and its backup. Use that pair in an empty directory for a version rollback. To undo a [project transfer](TRANSFER.md) on 0.10.0, verify the backup digest from the receipt and restore that copy with 0.10.0 in a separate empty directory. The entire workspace returns to the instant before import. Keep later changes separately. Keep access settings and data directories independent across installations.
 
 ## 0.9.0 · Возврат к 0.8.0 / Rollback to 0.8.0
 

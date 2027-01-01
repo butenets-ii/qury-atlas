@@ -56,7 +56,7 @@ const modelName=m=>!m||m==="manual"?manual():m;
 const usd=n=>"$"+((Number(n)||0)/1e6).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:6});
 const spare=p=>(p.budget||0)-(p.spent||0)-(p.held||0);
 const eventName=k=>({
-  replyMerge:tr("Сверка ответа","Reply review"),replyUndo:tr("Откат правок","Review rollback"),
+  transfer:tr("Перенос проекта","Project transfer"),replyMerge:tr("Сверка ответа","Reply review"),replyUndo:tr("Откат правок","Review rollback"),
   ownerRequest:tr("Запрос решения","Decision request"),
   calendar:tr("Файл календаря","Calendar file"),officeRejected:tr("Снимок отклонён","Snapshot declined"),officeBinding:tr("Источник Office","Office source"),officeImport:tr("Снимок Office","Office snapshot"),officeStatus:tr("Статус Office","Office status"),
   packet:tr("Пакет передачи","Handoff packet"),project:tr("Проект","Project"),create:tr("Назначение","Assignment"),handoff:tr("Передача","Handoff"),
@@ -75,7 +75,7 @@ function toast(message){
 }
 async function api(op,params={}){
   const r=await fetch("/api",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...params,op})});
-  if(r.ok&&["projectZip","zip","packetZip"].includes(op))return r.blob();
+  if(r.ok&&["projectZip","zip","packetZip","transferZip"].includes(op))return r.blob();
   if(r.status===401)loginScreen();
   const d=await r.json();
   if(!r.ok){
@@ -160,7 +160,7 @@ function welcome(){
   return `<section class="welcome panel teal">${contours()}<div class="intro"><div class="overline">Qury Atlas · ${esc(B.version)}</div>
     <h1>${tr("Ваши проекты и решения","Your projects and decisions")}</h1>
     <p>${tr("Начните вручную. Картотека работает без подключения моделей и не отправляет задания автоматически.","Start manually. No model connection is required, and tasks are never sent automatically.")}</p>
-    <div class="actions">${B.owner?createProject():empty(tr("Владелец пока не открыл вам проекты.","No projects have been shared with you yet."))}${link("map",tr("Как это работает","How it works"),"link","book")}</div></div>
+    <div class="actions">${B.owner?createProject()+importButton():empty(tr("Владелец пока не открыл вам проекты.","No projects have been shared with you yet."))}${link("map",tr("Как это работает","How it works"),"link","book")}</div></div>
     <div class="steps">${steps.map(([i,title,body])=>`<div>${icon(i,22)}<h2>${title}</h2><p>${body}</p></div>`).join("")}</div></section>`;
 }
 let horizon="";
@@ -495,7 +495,7 @@ function overview(page){
   if(!B.projects.length&&!search)return welcome();
   const issues=items.filter(([,t])=>blocked(t)),list=projects().filter(findProjects);
   const caption=search?tr("Результаты поиска","Search results"):tr("Картотека задач, решений и материалов","Tasks, decisions and reference files");
-  return `<div class="title"><div><h1>${home()}</h1><p>${caption}</p></div>${B.owner?createProject():""}</div>
+  return `<div class="title"><div><h1>${home()}</h1><p>${caption}</p></div><div class="actions">${B.owner?importButton()+createProject():""}</div></div>
     <div class="tiles">${list.map(tile).join("")||empty(tr("Нет активных проектов по этим условиям","No matching active projects"))}</div>
     <div class="overview"><section class="panel"><div class="panelhead"><h2>${tr("Задачи","Tasks")} ${link("all",tr("Все →","All →"),"link")}</h2>${filters()}</div>
       ${rows(search?items:items.slice(0,6))}</section>
@@ -518,6 +518,7 @@ function eventBody(e){
   if(language!=="en")return e.body;
   const m=e.meta||{};
   switch(e.kind){
+    case "transfer":return "Project imported · runs paused";
     case "replyMerge":return "Reply reviewed";
     case "replyUndo":return "Reply changes undone";
     case "calendar":return "Calendar event prepared";
@@ -777,7 +778,7 @@ function project(tab){
   }else content=timeline(D.events.filter(e=>tab==="log"||e.kind==="decision").reverse());
   return `<div class="crumb">${link("home",home())} / ${esc(P.p)}</div>
     <div class="title"><div><div class="actions"><h1>${esc(P.name)}</h1>${star(P)}</div><p>${esc(P.summary)}</p></div>
-      <div class="actions">${link("changes/"+P.p,inboxTitle(),"link","clock")}${P.office?ext(P.office,"Office"):""}${B.owner?btn("projectZip",tr("ZIP проекта","Project ZIP"),"zip"):""}
+      <div class="actions">${link("changes/"+P.p,inboxTitle(),"link","clock")}${P.office?ext(P.office,"Office"):""}${B.owner?btn("transferPreview",transferTitle(),"swap")+btn("projectZip",tr("Отчёт ZIP","Report ZIP"),"zip","plain"):""}
       ${B.owner?P.archived?btn("archiveProject",tr("Восстановить проект","Restore project"),"box"):btn("editProject",tr("Настройки","Settings"),"edit"):""}
       ${P.archived?"":createTask()}</div></div>
     ${P.archived||P.paused?`<div class="notice">${P.archived?tr("Проект в архиве","Project archived"):tr("Запуски проекта приостановлены","Project runs paused")}</div>`:""}
@@ -1259,6 +1260,76 @@ function present(op,title,body,submit=tr("Сохранить","Save"),record={})
   $("#editor").setAttribute("autocomplete","off");
   dialog.scrollTop=0;
 }
+// Only an explicit owner action can move a complete project. Never fetch external paths.
+const transferTitle=()=>tr("Перенести проект","Transfer project");
+const importProjectTitle=()=>tr("Импорт проекта","Import project");
+const importButton=()=>btn("inspectTransfer",importProjectTitle(),"box");
+function transferPicker(){
+  present("inspectTransfer",importProjectTitle(),`<div class="move-intro">
+    <h3>${tr("Проверка без записи","Preview without saving")}</h3>
+    <p>${tr("Выберите частный ZIP из «Перенести проект». Обычный ZIP отчёта и резерв базы имеют другой формат.","Choose the private ZIP from Transfer project. Report ZIPs and database backups use other formats.")}</p></div>
+    <label class="field"><span>ZIP · ${tr("до 37 МиБ","up to 37 MiB")}</span><input type="file" name="file" required accept=".zip,application/zip"></label>
+    ${field("checksum",tr("SHA-256 от отправителя · необязательно","Sender’s SHA-256 · optional"),"","input",64)}
+    <small>${tr("Контрольные суммы обнаруживают повреждение. Проверяйте источник файла отдельно.","Checksums detect corruption. Verify the sender separately.")}</small>`,
+    tr("Проверить пакет","Check archive"));
+}
+async function uploadProject(op,data){
+  const headers={"Content-Type":"application/zip","X-Atlas-Operation":op};
+  if(op==="applyTransfer"){
+    headers["X-Atlas-Confirm"]="yes";headers["X-Atlas-Seal"]=data.seal;
+  }
+  const response=await fetch("/api",{method:"POST",headers,body:data.file});
+  if(response.status===401)loginScreen();
+  const res=await response.json();
+  if(!response.ok)throw Error(res.error||tr("Не удалось проверить архив","Review failed"));
+  if(data.checksum&&data.checksum!==res.sha256)throw Error(tr("SHA-256 не совпадает с указанным. Проверьте источник.","Supplied SHA-256 does not match. Verify the source."));
+  return res;
+}
+function transferReview(r,file){
+  const exp=r.state==="export",fresh=r.state==="new",available=exp||fresh;
+  const states={
+    export:tr("Частный пакет","Private archive"),new:tr("Новый проект","New project"),
+    conflict:tr("Конфликт · импорт заблокирован","Conflict · import blocked"),same:tr("Уже есть в Atlas","Already in Atlas")
+  };
+  const issues={
+    project:tr("У проекта с этим ID другое содержимое.","The existing project with this ID has different content."),
+    tasks:tr("ID задачи уже занят.","A task ID is already in use."),
+    attachments:tr("ID материала уже занят.","An attachment ID is already in use."),
+    jobs:tr("ID запуска уже занят.","A job ID is already in use."),
+    office:tr("Этот источник Office связан с другим проектом.","This Office source belongs to another project."),
+    connection:tr("Для переноса нужен экземпляр без конфигурации провайдеров.","Import requires an instance without provider configuration.")
+  };
+  const stats=[[r.tasks,tr("Задачи","Tasks")],[r.events,tr("События","Events")],[r.decisions,tr("Решения","Decisions")],
+    [r.dated,tr("Со сроком","Dated tasks")],[r.files,tr("Вложения","Attachments")],[r.sources,tr("Снимки Office","Office snapshots")]];
+  const explain=exp?tr("Включены история, тексты, решения и сами вложения. Проверьте их перед передачей. Пакет не зашифрован.","Includes history, free text, decisions and attachment bytes. Check them before sharing. This ZIP is not encrypted."):
+    fresh?tr("Идентификаторы свободны. Перед добавлением Atlas создаст резерв всей целевой базы. Проект начнёт работу на паузе, без прав других пользователей.","IDs are available. Atlas will back up the whole destination before adding this project. It starts paused with owner-only access."):
+    r.state==="same"?tr("Содержимое совпадает. Новая копия не нужна.","Content matches. No new copy is needed."):(issues[r.reason]||"")+" "+tr("Ничего не изменено.","Nothing changed.");
+  const next=available?exp?tr("Скачать частный ZIP","Download private ZIP"):tr("Создать резерв и перенести","Back up and import"):"";
+  present(available?exp?"transferZip":"applyTransfer":"",exp?transferTitle():importProjectTitle(),`<div class="move-review" data-state="${esc(r.state)}">
+    <div class="move-head"><div>${icon("box",22)}</div><div><h3>${esc(r.name)}</h3><small>${esc(r.p)} · r${r.rev}</small></div>
+    <span>${esc(states[r.state])}</span></div>
+    <div class="move-stats">${stats.map(([n,k])=>`<div><b>${n}</b><small>${k}</small></div>`).join("")}</div>
+    <p class="move-impact">${esc(explain)}</p>
+    ${r.files?`<details><summary>${tr("Список вложений","Attachment list")} · ${r.files}</summary><ul>${r.names.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></details>`:""}
+    <small>${tr("Ссылок в карточках","Card links")} · ${r.links}. ${tr("Внешние пути и ссылки остаются текстом. Файлы по ним не копируются.","External paths and links stay as references. Their files are not copied.")}</small>
+    <small>${tr("Без сеансов, ключей, настроек провайдеров и адреса Office.","Excludes sessions, keys, provider settings and the Office URL.")}</small>
+    <div class="move-hash"><small>SHA-256 · ${Math.ceil(r.size/1024)} KiB · ${esc(r.format)}</small><code>${esc(r.sha256)}</code></div>
+    ${available?`<label class="tick"><input type="checkbox" name="consent" required>${exp?
+      tr("Проверил тексты и файлы. В пакете нет личных данных или секретов.","I checked the text and files for personal data and secrets."):
+      tr("Я проверил источник и состав. Разрешаю добавить этот проект.","I verified the source and contents and authorize this import.")}</label>`:
+      `<div class="actions">${byId(r.p)?link(projectURL(byId(r.p)),tr("Открыть существующий проект","Open existing project"),"link","arrow"):""}${btn("close",tr("Закрыть","Close"))}</div>`}
+    </div>`,next,{p:r.p,seal:r.seal,file});
+}
+function transferReceipt(r){
+  const b=r.backup;
+  present("",tr("Проект добавлен","Project imported"),`<div class="move-intro"><h3>${esc(r.name)}</h3>
+    <p>${tr("Импорт завершён. Запуски на паузе. Сохранены ID проекта, карточек и вложений.","Import complete. Runs are paused. Project, task and attachment IDs retained.")}</p></div>
+    <small>${tr("Перенумеровано событий","Events remapped")} · ${r.remapped}</small>
+    <div class="move-hash"><small>${tr("Резерв до переноса","Pre-import backup")} · ${esc(b.name)}</small><code>${esc(b.sha256)}</code></div>
+    <p>${tr("Для отката восстановите эту копию в отдельное пустое хранилище.","For rollback, restore this backup into a separate empty data folder.")}</p>
+    <div class="actions">${link("project/"+r.p+"/tasks",tr("Открыть проект","Open project"),"link","arrow")}${btn("close",tr("Закрыть","Close"))}</div>`,"");
+}
+
 function projectForm(p){
   const c=p?.connection;
   const controls=`<fieldset><legend>${tr("Разрешённые профили","Allowed profiles")}</legend><div class="checks">${B.profiles.map(x=>tick("allowed",profileName(x),x,!p||allowed(p).includes(x))).join("")}</div></fieldset>
@@ -1435,7 +1506,14 @@ async function click(a,k){
       try{await navigator.clipboard.writeText(assignment());toast(tr("Задание скопировано","Brief copied"))}
       catch{present("",tr("Текст задания","Task brief"),field("copy",tr("Выделите и скопируйте","Select and copy"),assignment(),"area",50000),"");dialog.querySelector("textarea").select()}
       return;
+    case "inspectTransfer":return transferPicker();
+    case "transferPreview":{
+      const id=P.p,res=await api("transferPreview",{p:id});
+      if(P?.p===id)return transferReview(res);
+      return;
+    }
     case "projectZip":{
+      if(!confirm(tr("Частный отчёт включает историю и вложения. Сохранить его для просмотра? Для переноса используйте «Перенести проект».","This private report contains history and files. Save for viewing? Use Transfer project for migration.")))return;
       const id=P.p;
       saveBlob(await api(a,{p:id,rev:P.rev,lang:language}),id+"-project.zip");
       toast(tr("ZIP проекта собран. Храните его в защищённом месте.","Project ZIP ready. Keep it in a safe place."));return;
@@ -1525,6 +1603,16 @@ function micros(s){
   return value;
 }
 async function dataFor(op,record,f){
+  if(op==="inspectTransfer"){
+    const file=f.get("file"),checksum=f.get("checksum").trim().toLowerCase();
+    if(!file?.size||file.size>37*1024*1024)throw Error(tr("Выберите ZIP до 37 МиБ","Select a ZIP up to 37 MiB"));
+    if(checksum&&!/^[a-f0-9]{64}$/.test(checksum))throw Error(tr("Проверьте формат SHA-256","Check SHA-256 format"));
+    return {file,checksum};
+  }
+  if(op==="transferZip"||op==="applyTransfer"){
+    if(!f.has("consent"))throw Error(tr("Нужно подтверждение","Confirmation required"));
+    return {...record,confirmed:true};
+  }
   if(op==="ownerRequest")return requestData(record,f);
   if(op==="calendarPreview"){
     const picked=new Set(f.getAll("pick"));
@@ -1602,7 +1690,16 @@ document.addEventListener("submit",async e=>{
   busy=true;
   try{
     const data=await dataFor(op,record,f);
-    const res=await api(op,data);
+    const res=["inspectTransfer","applyTransfer"].includes(op)?await uploadProject(op,data):await api(op,data);
+    if(op==="inspectTransfer")return transferReview(res,data.file);
+    if(op==="applyTransfer"){
+      dialog.close();await render();
+      return res.state==="imported"?transferReceipt(res):transferReview(res);
+    }
+    if(op==="transferZip"){
+      saveBlob(res,record.p+"-atlas-transfer.zip");dialog.close();
+      return toast(tr("Частный пакет готов","Private archive ready"));
+    }
     if(op==="calendarPreview")return calendarReview(data,res);
     if(op==="calendarExport"){
       saveBlob(new Blob([res.ics],{type:"text/calendar;charset=utf-8"}),"atlas.ics");

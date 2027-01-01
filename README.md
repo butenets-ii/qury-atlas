@@ -1,10 +1,10 @@
 <img src="web/mark.svg" width="52" alt="Qury Atlas mark">
 
-# Qury Atlas · 0.9.0
+# Qury Atlas · 0.10.0
 
 **Keep one task across different assistants.** Record a decision, freeze a brief and hand it to the next reviewer. Keep the same ID, artifacts, costs and conversation when you come back.
 
-[Русский](README.ru.md) · [Quick start](#quick-start) · [Reply review](docs/MERGE.md) · [Owner decisions](docs/REQUESTS.md) · [Provider policy](docs/PROVIDERS.md) · [Security](SECURITY.md) · [Release notes](CHANGELOG.md)
+[Русский](README.ru.md) · [Quick start](#quick-start) · [Transfer a project](docs/TRANSFER.md) · [Reply review](docs/MERGE.md) · [Owner decisions](docs/REQUESTS.md) · [Provider policy](docs/PROVIDERS.md) · [Security](SECURITY.md) · [Release notes](CHANGELOG.md)
 
 ![Qury Atlas with two fictional projects](tests/preview-en.png)
 
@@ -25,6 +25,17 @@ To initialize English examples and default to English in a new browser profile, 
 The default listener is `http://127.0.0.1:18861/`. The launcher opens a single-use sign-in link. A bookmark alone will not authenticate you. For a headless start use `python3 -B atlas.py --serve` and then `python3 -B atlas.py --issue` in a second terminal with the same environment. Use the private link locally. Do not forward it. For a remote host use [private HTTPS deployment](docs/DEPLOYMENT.md).
 
 If the port is taken, set `ATLAS_PORT` to a free port between 1024 and 65535 before both commands. Atlas never terminates another application. Close Atlas from the server menu in the local UI or press Ctrl+C in its own terminal. Closing the tab alone does not stop the service.
+
+## Move one project to another Atlas
+
+1. In the source project, select **Transfer project**. Review the contents before confirming. The portable ZIP includes free text and uploaded attachments. Check them for confidential material. Atlas never fetches files from links.
+2. Keep the ZIP private. Compare its SHA-256 with the value from the source over a trusted channel. Provider settings, credentials, access grants and sessions stay on the source installation. Text and attachments may still contain secrets you entered yourself.
+3. On the destination home page, choose **Import project**. Select the portable ZIP and inspect the preview before confirming. For a first trial, use an isolated workspace with `ATLAS_EMPTY=1` set before creating its database.
+4. Atlas backs up the destination database first. It then adds the new project in one transaction. Verify the imported project is paused and inspect a card and an attachment. Repeating the same transfer creates no duplicate. Different contents under the same project ID or other ID conflicts block import.
+
+For rollback, restore the pre-import database backup into a separate empty data directory. This returns the whole workspace to the time of the backup. Keep the current database for comparison.
+
+[Transfer and rollback](docs/TRANSFER.md) · [Desktop in Russian](docs/transfer.png) · [Narrow view in English](docs/transfer-mobile.png)
 
 ## Review a late reply without losing your edits
 
@@ -137,13 +148,13 @@ There is no autonomous scheduler. A job cannot be submitted twice under the same
 
 ## Back up, upgrade, recover
 
-**0.9.0 keeps SQLite schema 3.** Install the complete release, including `reply_merge.py`, `owner_requests.py`, `project_changes.py` and the matching web files. Leave space for a full database copy with attachments.
+**0.10.0 keeps SQLite schema 3.** Install the complete release, including `project_transfer.py`, `transfer_validation.py` and the matching web files. Leave space for a full database copy with attachments.
 
-1. Stop Atlas. Keep 0.8.0 and run `python -B storage.py backup /path/to/new-copy.sqlite3` from that release with the existing data environment. Use a new destination. Store a separate copy on another disk.
-2. Extract 0.9.0 into a new directory. Start with the existing `ATLAS_DATA`. If you used the default `state/`, point `ATLAS_DATA` to that original directory. A 0.8.0 database requires no schema change. Before upgrading a schema 1 or 2 database, Atlas saves a verified `schema1-*.sqlite3` or `schema2-*.sqlite3` copy in the data directory.
-3. To roll back, stop 0.9.0. Keep its database separate. Use **the 0.8.0 restore command** with the pre-upgrade backup and an empty directory. Start 0.8.0 against that restored copy. It represents the moment of backup and excludes later work. The older app cannot reopen deferred packet reviews.
+1. Stop Atlas. Keep 0.9.0 and run `python -B storage.py backup /path/to/new-copy.sqlite3` from that release with the existing data environment. Use a new destination. Store a separate copy on another disk.
+2. Extract 0.10.0 into a new directory. Start with the existing `ATLAS_DATA`. If you used the default `state/`, point `ATLAS_DATA` to that original directory. A 0.9.0 database requires no schema change. Before upgrading a schema 1 or 2 database, Atlas saves a verified `schema1-*.sqlite3` or `schema2-*.sqlite3` copy in the data directory.
+3. To roll back, stop 0.10.0. Keep its database separate. Use **the 0.9.0 restore command** with the pre-upgrade backup and an empty directory. Start 0.9.0 against that restored copy. It represents the moment of backup and excludes later work. The older app cannot import the new portable ZIP.
 
-To check the release in a test directory, run `python -B tests/check_merge.py` and, with a supported browser, `python -B tests/check_browser.py --merge`.
+To check the release in a test directory, run `python -B tests/check_transfer.py` and, with a supported browser, `python -B tests/check_browser.py --transfer`.
 
 [Recovery procedure](docs/BACKUP-RESTORE.md) · [Private deployment and Docker](docs/DEPLOYMENT.md) · [Contributing and tests](CONTRIBUTING.md)
 
