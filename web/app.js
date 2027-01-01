@@ -55,7 +55,7 @@ const modelName=m=>!m||m==="manual"?manual():m;
 const usd=n=>"$"+((Number(n)||0)/1e6).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:6});
 const spare=p=>(p.budget||0)-(p.spent||0)-(p.held||0);
 const eventName=k=>({
-  officeBinding:tr("Источник Office","Office source"),officeImport:tr("Снимок Office","Office snapshot"),officeStatus:tr("Статус Office","Office status"),
+  officeRejected:tr("Снимок отклонён","Snapshot declined"),officeBinding:tr("Источник Office","Office source"),officeImport:tr("Снимок Office","Office snapshot"),officeStatus:tr("Статус Office","Office status"),
   packet:tr("Пакет передачи","Handoff packet"),project:tr("Проект","Project"),create:tr("Назначение","Assignment"),handoff:tr("Передача","Handoff"),
   decision:tr("Решение","Decision"),snapshot:tr("Снимок","Snapshot"),note:tr("Сообщение","Message"),
   edit:tr("Правка","Edit"),import:tr("Ручной импорт","Manual import"),confirm:tr("Подтверждение","Confirmation"),
@@ -100,7 +100,7 @@ function shell(page){
   const pin=favorites.length?favorites:activeProjects.slice(0,6);
   return `<aside>
     <a class="brand" href="#home"><img src="/mark.svg" alt="" width="37">Qury Atlas</a>
-    <nav aria-label="${tr("Навигация","Navigation")}">${nav("home",home(),"grid")}${nav("all",tr("Все задачи","All tasks"),"list")}${nav("queue",tr("Очередь","Queue"),"layers")}${nav("archive",tr("Архив","Archive"),"box")}${nav("map",tr("Карта Atlas","Atlas guide"),"map")}</nav>
+    <nav aria-label="${tr("Навигация","Navigation")}">${nav("home",home(),"grid")}${nav("plan",tr("Карта задач","Task map"),"layers")}${nav("all",tr("Все задачи","All tasks"),"list")}${nav("queue",tr("Очередь","Queue"),"layers")}${nav("archive",tr("Архив","Archive"),"box")}${nav("map",tr("Справка","Guide"),"book")}</nav>
     ${pin.length?`<section class="sideprojects"><h4>${favorites.length?tr("Избранное","Favorites"):tr("Мои проекты","My projects")}</h4>${pin.map(p=>`<a class="nav ${P?.p===p.p?"active":""}" href="#${projectURL(p)}">${letter(p,true)}<span>${esc(p.name)}</span></a>`).join("")}</section>`:""}
     <div class="foot">${btn("system",B.local?tr("На компьютере","Local"):tr("На сервере","Server"),"server","plain")}<small>Qury Atlas · ${esc(B.version)}</small></div>
   </aside><div class="body">
@@ -129,7 +129,7 @@ function tile(p){
   </article>`;
 }
 const all=()=>B.projects.flatMap(p=>p.tasks.map(t=>[p,t]));
-const matches=(p,t)=>[p.p,p.name,p.summary,t?.t,t?.title,t?.role,t?.profile,t?.model,t?.version,t?.next,t?.questions,t?.goal,t?.decision].join(" ").toLowerCase().includes(search.trim().toLowerCase());
+const matches=(p,t)=>[p.p,p.name,p.summary,t?.t,t?.title,t?.role,t?.profile,t?.model,t?.version,t?.next,t?.questions,t?.goal,t?.decision,t?.due,t?.office?.source,t?.office?.id].join(" ").toLowerCase().includes(search.trim().toLowerCase());
 const passes=(p,t)=>matches(p,t)&&(!filter||t.status===filter)&&(!profileFilter||t.profile===profileFilter)&&(!projectFilter||p.p===projectFilter);
 const findProjects=p=>matches(p)||p.tasks.some(t=>matches(p,t));
 function row(p,t,sub=false,tree=false){
@@ -160,7 +160,52 @@ function welcome(){
     <div class="actions">${B.owner?createProject():empty(tr("Владелец пока не открыл вам проекты.","No projects have been shared with you yet."))}${link("map",tr("Как это работает","How it works"),"link","book")}</div></div>
     <div class="steps">${steps.map(([i,title,body])=>`<div>${icon(i,22)}<h2>${title}</h2><p>${body}</p></div>`).join("")}</div></section>`;
 }
+let horizon="";
+function dateKey(date){
+  return [date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
+}
+function shortDate(day){
+  return day?new Date(day+"T12:00:00").toLocaleDateString(language==="ru"?"ru-RU":"en-GB",{day:"numeric",month:"short",year:"numeric"}):tr("Без срока","No deadline");
+}
+function decisionNeedsReview(t){
+  return t.decisionRef?.version&&t.decisionRef.version!==t.version;
+}
+function commitment(p,t,today){
+  const late=active(t)&&t.due&&t.due<today,ref=t.office;
+  const dep=[...new Set([t.parent,...t.deps].filter(Boolean))];
+  return `<article class="commitment"><div class="when ${late?"late":""}">
+    <b>${esc(shortDate(t.due))}</b><small>${late?tr("Просрочено","Overdue"):t.due===today&&active(t)?tr("Сегодня","Today"):esc(p.name)}</small></div>
+    <div class="assignment"><div class="actions">${dot(t.status)}<small>${esc(p.name)} · ${esc(t.t)}</small></div>
+    ${link(taskURL(p,t),t.title,"task-link")}
+    ${t.next?`<div class="line-next">${esc(t.next)}</div>`:""}
+    <div class="relations">${ref?link(projectURL(p,"office"),ref.source+" / "+ref.id+" · r"+ref.revision,"link","book"):""}
+    ${dep.map(id=>link("task/"+p.p+"/"+id,(t.parent===id?tr("Родитель ","Parent "):tr("Зависит от ","Depends on "))+id,"link")).join("")}</div>
+    ${t.decision?`<details><summary>${decisionNeedsReview(t)?tr("Сверить решение с версией","Check decision version"):tr("Решение","Decision")} #${esc(t.decisionRef?.id||"—")}</summary>
+     <p>${esc(t.decision)}</p>${link(projectURL(p,"decisions"),tr("История решений","Decision history"),"link")}</details>`:""}</div>
+    <div class="assignee">${person(t.profile)}<small>${esc(t.role)}</small></div></article>`;
+}
+function taskMap(){
+  const now=new Date(),today=dateKey(now),week=dateKey(new Date(now.getFullYear(),now.getMonth(),now.getDate()+6));
+  const entries=all().filter(([p,t])=>!p.archived&&!t.archived&&passes(p,t));
+  const choices=[
+    ["",tr("Все","All"),()=>true],
+    ["late",tr("Просрочены","Overdue"),t=>active(t)&&t.due&&t.due<today],
+    ["week",tr("Ближайшие 7 дней","Next 7 days"),t=>active(t)&&t.due>=today&&t.due<=week],
+    ["open",tr("Без срока","Undated"),t=>active(t)&&!t.due],
+    ["check",tr("Сверить решение","Check decision"),t=>decisionNeedsReview(t)]
+  ];
+  const test=choices.find(([id])=>id===horizon)[2];
+  const items=entries.filter(([,t])=>test(t)).sort(([,a],[,b])=>Number(closed(a))-Number(closed(b))||
+    (a.due||"9999-12-31").localeCompare(b.due||"9999-12-31")||a.t.localeCompare(b.t));
+  return `<div class="title"><div><h1>${tr("Карта задач","Task map")}</h1>
+    <p>${tr("Обязательства по срокам · календарь этого устройства","Commitments by due date · device calendar")} · ${shortDate(today)}</p></div>${projects().length?createTask():""}</div>
+    <div class="horizons">${choices.map(([id,label,pick])=>`<button data-a="horizon" data-k="${id}" aria-pressed="${horizon===id}">${label}<b>${entries.filter(([,t])=>pick(t)).length}</b></button>`).join("")}</div>
+    <section class="panel map-results"><div class="panelhead"><h2>${tr("Задачи","Tasks")} · ${items.length}</h2>${filters(true)}${btn("resetMap",tr("Сбросить","Reset"),"close","plain")}</div>
+    ${items.map(([p,t])=>commitment(p,t,today)).join("")||empty(noItems())}</section>`;
+}
+
 function overview(page){
+  if(page==="plan")return taskMap();
   if(page==="archive"){
     const archived=B.projects.filter(p=>p.archived&&findProjects(p));
     const tasks=all().filter(([p,t])=>!p.archived&&t.archived&&matches(p,t));
@@ -228,7 +273,8 @@ function timeline(items){
     if(e.kind==="decision"){
       const by=replaced.get(e.id);
       const state=by?tr("Отменено решением #","Cancelled by #")+by:m.supersedes?tr("Заменяет #","Replaces #")+m.supersedes:"";
-      details=`<div class="verdict ${by?"void":""}">#${esc(e.id)} ${esc(state)}</div>`;
+      const older=!by&&m.version&&task?.version!==m.version;
+      details=`<div class="verdict ${by||older?"void":""}">#${esc(e.id)} ${esc(state)} ${older?tr("Другая версия · нужна сверка","Different version · review"):by?"":tr("Действует","In force")}</div>`;
     }
     if(m.packetId)details=`<small>${esc(m.packetId)}</small>`;
     if(T&&m.snapshot&&["snapshot","handoff"].includes(e.kind))details=btn("readSnapshot",tr("Открыть снимок","View snapshot"),"book","plain",m.snapshot);
@@ -255,25 +301,71 @@ function officeReference(x){
     <span>${esc(x.title)}</span><code>${esc(x.evidence)}</code></div>`;
 }
 function officeView(x,preview=false){
-  return `<div class="office-intro"><span class="pill ${x.health==="ready"?"green":""}">${esc(officeLabel(x.health))}</span>
+  return `<div class="office-intro"><span class="pill ${x.health==="ready"?"green":""}">${esc(officeLabel(x.health)||"—")}</span>
     <h3>${esc(x.source)} / ${esc(x.scope)}</h3>
-    <small>${tr("Сборка","Build")} ${esc(x.build)} · r${x.revision} · ${tr("На момент","As of")} ${stamp(x.checkedAt)}</small>
+    <small>${tr("Сборка","Build")} ${esc(x.build||"—")} · r${x.revision} · ${tr("На момент","As of")} ${stamp(x.checkedAt)}</small>
     <details><summary>${esc(x.schema)} · SHA-256</summary><code>${esc(x.sha256)}</code></details></div>
     <div class="office-list">${x.items.map(i=>`<div class="office-row"><div><small>${esc(i.id)} · ${esc(officeLabel(i.status))}</small>
     <strong>${esc(i.title)}</strong><details><summary>${tr("Основание","Evidence")} · ${esc(i.evidence.split("@")[0])}</summary><code>${esc(i.evidence)}</code></details></div>
     ${preview?`<b>${esc(officeLabel(i.action))}${i.t?" · "+esc(i.t):""}</b>`:link(taskURL(P,i),i.t+" →","link")}</div>`).join("")||empty(tr("Только технический статус","Health information only"))}</div>`;
 }
+const changeName=key=>({
+  health:tr("Состояние источника","Source health"),build:tr("Сборка","Build"),
+  title:tr("Название в Office","Office title"),evidence:tr("Основание","Evidence"),
+  status:tr("Статус в Office","Office status"),create:tr("Новая карточка","New task"),
+  missing:tr("Нет в новом снимке","Absent from snapshot")
+})[key]||key;
+function changeView(c,first){
+  const fmt=x=>!x?"—":["status","health"].includes(c.field)?officeLabel(x):x;
+  const local=c.local?`<small>${tr("У вас","Local")} · ${esc(c.field==="status"?stateName(c.local):c.local)}</small>`:"";
+  const warn=c.conflict?`<span class="conflict">${c.selectable?tr("Конфликт · локальное значение сохранится","Conflict · local value will be kept"):tr("Удаление исключено","Deletion blocked")}</span>`:"";
+  return `<label class="office-row delta ${c.conflict?"conflicted":""}"><input type="checkbox" name="accepted" value="${esc(c.key)}"
+     ${c.selectable?"":"disabled"} ${first&&c.selectable&&!c.conflict?"checked":""}>
+    <span><b>${esc([c.id,changeName(c.field)].filter(Boolean).join(" · "))}</b>${warn}
+    <span class="delta-values"><span>${esc(fmt(c.before))}</span><i aria-label="${tr("на","to")}">→</i><strong>${esc(fmt(c.after))}</strong></span>${local}</span></label>`;
+}
+function reviewCount(){
+  const form=$("#editor"),output=$("#review-count");
+  if(!output)return;
+  const total=form.querySelectorAll("[name=accepted]").length,n=form.querySelectorAll("[name=accepted]:checked").length;
+  output.textContent=tr("Принять ","Accept ")+n+tr(" · отклонить "," · decline ")+(total-n);
+  form.querySelector("[type=submit]").textContent=n?tr("Принять выбранное","Accept selection"):tr("Зафиксировать отказ","Record rejection");
+}
+function totalsView(){
+  const rows=D.reviews||[];
+  if(!B.owner||!rows.length)return "";
+  const n=k=>rows.reduce((acc,r)=>acc+r[k],0);
+  return `<div class="totals"><div><strong>${tr("Итоги сверки","Review totals")} · ${rows.length}</strong>
+    <div class="receipt-counts"><span>${tr("Принято","Accepted")} <b>${n("accepted")}</b></span><span>${tr("Отклонено","Declined")} <b>${n("rejected")}</b></span><span>${tr("Конфликты","Conflicts")} <b>${n("conflicts")}</b></span></div>
+    <small>${tr("Конфликты уже учтены в решениях. В отчёте только счётчики.","Conflicts overlap the two outcomes. The receipt contains counts only.")}</small></div>
+    ${btn("officeReport",tr("Скачать отчёт","Download receipt"),"zip")}</div>`;
+}
+function reviewHistory(){
+  const events=(D.events||[]).filter(e=>["officeImport","officeRejected"].includes(e.kind)).reverse();
+  if(!events.length)return "";
+  const current=events.find(e=>e.kind==="officeImport");
+  return `<details class="office-history"><summary>${tr("Предыдущие снимки и решения","Snapshot history")} · ${events.length}</summary>
+  ${events.map(e=>{
+    const x=e.meta,a=x.audit,label=e.kind==="officeRejected"?tr("Отклонено","Declined"):e===current?tr("Текущее","Current"):tr("Предыдущее","Superseded");
+    return `<details><summary>${esc(x.source)} · r${x.revision} · ${label} · ${stamp(e.at)}</summary>
+      ${a?["accepted","rejected","conflicts"].map((k,i)=>`<p>${[tr("Принято","Accepted"),tr("Отклонено","Declined"),tr("Конфликты","Conflicts")][i]} · ${esc(a[k].join(", ")||"—")}</p>`).join(""):""}
+      <small>${tr("Хеш входного файла","Input digest")} · ${esc(x.sha256)}</small>
+      ${e.kind==="officeImport"?x.items.map(item=>`<p>${esc(item.id+" · "+item.title+" · "+officeLabel(item.status))}<code>${esc(item.evidence)}</code></p>`).join(""):""}</details>`;
+  }).join("")}</details>`;
+}
+
 function officeTab(){
   const x=D.office,write=B.owner&&!P.archived;
   return `<div class="panelhead"><h2>Office · ${tr("Импорт из файла","File import")}</h2>
     ${write?btn("officeFile",tr("Выбрать пакет","Select packet"),"attach","primary"):""}</div>
     <div class="pad"><p>${tr("Здесь виден последний принятый снимок. Живого подключения нет. Статус источника хранится отдельно от статуса вашей задачи.",
     "This is the last accepted snapshot. No live connection. External status is separate from your own workflow.")}</p>
-    ${x?officeView(x):`<div class="office-empty"><h3>${tr("Источник пока не привязан","No source linked yet")}</h3>
+    ${write&&x?.source==="office-a"&&x?.scope==="demo-scope-a"&&x.revision===1?btn("officeDemo",tr("Сравнить с примером А · r2","Compare sample A · r2"),"layers","","3"):""}
+    ${totalsView()}${x?officeView(x):`<div class="office-empty"><h3>${tr("Источник пока не привязан","No source linked yet")}</h3>
     <p>${tr("Нужны JSON и SHA-256, полученный отдельно. Просмотр ничего не записывает. Для примеров используйте два отдельных учебных проекта.",
     "Use JSON and a separately supplied SHA-256. Preview makes no changes. Try each sample in its own sandbox project.")}</p>
     ${write?`<div class="actions">${btn("officeDemo",tr("Пример А","Sample A"),"book","","1")}${btn("officeDemo",tr("Пример Б","Sample B"),"book","","2")}</div>`:""}</div>`}
-    </div>`;
+    ${reviewHistory()}</div>`;
 }
 function officeUpload(){
   return present("officePreview",tr("Проверить пакет Office","Check Office packet"),
@@ -285,16 +377,22 @@ function officeUpload(){
 function officeReview(data,x,demo=false){
   if(P?.p!==data.p)return;
   if(x.state==="duplicate"){
-    dialog.close();toast(tr("Этот пакет уже принят. Повторной записи нет.","Already accepted. No changes."));return;
+    dialog.close();toast(tr("Этот пакет уже рассмотрен. Повторной записи нет.","Already reviewed. No changes."));return;
   }
-  const label=D.office?tr("Сведения обновятся. Правки в ваших карточках сохранятся.","References will update. Your edits will be kept."):
-    tr("Первый импорт закрепит источник за проектом. Выберите отдельный проект для каждой организации.","The first import binds this source to the project. Use a separate project for each organization.");
-  return present("officeApply",tr("Проверить импорт","Review import"),
-    `<b>${esc(P.name)} · ${esc(P.p)}</b><p>${label}</p>
-    ${demo?`<div class="notice paused">${tr("Учебный пример. Подтверждайте только в учебном проекте.","Sample only. Accept in a sandbox project only.")}</div>`:""}
-    ${officeView(x,true)}<small>${tr("Будут сохранены ссылки на доказательства и контрольные суммы. Содержимое документов не загружается.",
-    "Only evidence IDs and digests are recorded. Documents are not fetched.")}</small>`,
-    tr("Подтвердить импорт","Confirm import"),{...data,preview:x.preview,confirmed:true});
+  const first=!D.office;
+  const label=first?tr("Принятие закрепит этот источник за проектом. Для примера нужен учебный проект.","Accepting binds this source to the project. Use samples in a sandbox project."):
+    tr("Выберите изменения источника. Ваши правки и сроки сохранятся.","Choose source changes. Local edits and dates stay intact.");
+  present("officeApply",tr("Сверка Office","Review Office changes"),
+    `<div class="diff-caption"><small>${demo?tr("Учебный пример","Demo sample"):"JSON"} · ${esc(P.name)} · ${esc(P.p)}</small>
+      <h3>${esc(x.source+" / "+x.scope)} · r${x.revision}</h3>
+      <small>${stamp(x.checkedAt)}</small><p>${label}</p><details><summary>SHA-256</summary><code>${esc(x.sha256)}</code></details></div>
+    <div class="between"><b>${tr("Было → Пришло","Previous → Incoming")}</b>
+    <div class="actions">${btn("pickClean",tr("Без конфликтов","Non-conflicting"),"check","plain")}${btn("pickNone",tr("Снять выбор","Clear"),"close","plain")}</div></div>
+    <div class="deltas">${x.changes.map(c=>changeView(c,first)).join("")}</div>
+    <small>${tr("Подтверждение записывает выбор и отклоняет остальные поля этой ревизии. «Отмена» оставляет всё без изменений.",
+      "Confirming records your selection and declines the remaining fields for this revision. Cancel makes no changes.")}</small>
+    <b id="review-count" role="status"></b>`,tr("Принять выбранное","Accept selection"),{...data,preview:x.preview,confirmed:true});
+  reviewCount();
 }
 
 function runtimeName(){
@@ -498,7 +596,7 @@ function task(){
     btn("edit",tr("Изменить","Edit"),"edit")+btn("handoff",tr("Передать другому ИИ","Hand off to another AI"),"swap","primary");
   const archive=B.owner&&!P.archived&&!locked(T)?btn("archive",T.archived?tr("Восстановить","Restore"):tr("В архив","Archive"),"box","plain"):"";
   const related=[T.parent,...T.deps].filter(Boolean);
-  const rows=[[tr("Цель","Goal"),T.goal],[tr("Критерии результата","Success criteria"),T.criteria],[tr("Сводка","Summary"),T.summary],
+  const rows=[[tr("Срок","Due date"),shortDate(T.due)],[tr("Цель","Goal"),T.goal],[tr("Критерии результата","Success criteria"),T.criteria],[tr("Сводка","Summary"),T.summary],
     [tr("Факты","Facts"),T.facts],[tr("Ограничения","Constraints"),T.limits],[tr("Последнее решение","Last decision"),T.decision],
     [tr("Последний результат","Latest result"),[T.result,T.result_source].filter(Boolean).join("\n")],
     [tr("Открытые вопросы","Open questions"),T.questions],[tr("Следующий шаг","Next step"),T.next]];
@@ -645,6 +743,7 @@ function taskForm(t){
     (t?`<p>${esc(profileName(t.profile)+" · "+t.role)}. ${tr("Роль и профиль меняются при передаче.","Change the profile or role during handoff.")}</p>`:
       `<div id="profiles">${profiles(p)}</div>`+field("role",tr("Роль","Role"),tr("Аналитик","Analyst"),"input",65,true))+
     two(choice("status",tr("Статус","Status"),B.states.slice(0,4),a.status,stateName),field("version",tr("Версия кода или хэш","Version or hash"),a.version,"input",100))+
+    `<label class="field"><span>${tr("Срок · необязательно","Due date · optional")}</span><input type="date" name="due" value="${esc(a.due||"")}" min="0001-01-01" max="9999-12-31"></label>`+
     field("goal",tr("Цель","Goal"),a.goal,"area")+field("criteria",tr("Критерии результата","Success criteria"),a.criteria,"area")+
     field("summary",tr("Сводка","Summary"),a.summary,"area")+field("facts",tr("Подтверждённые факты","Verified facts"),a.facts,"area")+
     field("limits",tr("Ограничения","Constraints"),a.limits,"area")+field("questions",tr("Открытые вопросы или блокер","Open questions or blocker"),a.questions,"area")+
@@ -784,6 +883,16 @@ async function click(a,k){
     }
     case "planOpenAI":return planForm();
     case "planLocal":return showPlan(await api("providerPlan",{p:P.p,kind:"local"}));
+    case "horizon":horizon=k||"";draw();return;
+    case "resetMap":horizon=filter=search=profileFilter=projectFilter="";$("#search").value="";draw();return;
+    case "pickClean":case "pickNone":
+      for(const el of dialog.querySelectorAll("[name=accepted]"))el.checked=a==="pickClean"&&!el.disabled&&!el.closest(".conflicted");
+      reviewCount();return;
+    case "officeReport":{
+      const payload=await api("officeReport",{p:P.p});
+      saveBlob(new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),"atlas-office-receipt.json");
+      return;
+    }
     case "officeFile":return officeUpload();
     case "officeDemo":{
       const p=P.p;
@@ -838,6 +947,10 @@ async function dataFor(op,record,f){
   }
   if(op==="makePacket"){
     data.files=f.getAll("files");data.includeOffice=f.has("includeOffice");
+  }
+  if(op==="officeApply"){
+    data.accepted=f.getAll("accepted");
+    if(!data.accepted.length&&!confirm(tr("Отклонить весь снимок? Решение сохранится в журнале. Для исправления потребуется новая ревизия.","Decline this snapshot? This is recorded. Reconsideration requires a new revision.")))throw Error(tr("Отказ не записан","Rejection cancelled"));
   }
   if(op==="officePreview"){
     const file=f.get("file");
@@ -902,13 +1015,14 @@ document.addEventListener("submit",async e=>{
     const dest=op==="newTask"?"task/"+res.p+"/"+res.t:op==="newProject"?"project/"+res.p+"/tasks":"";
     if(dest)location.hash=dest;else await render();
     if(op==="makePacket")await downloadPacket(record.p,record.t,res.packetId);
-    if(op==="officeApply")return toast(res.state==="duplicate"?tr("Пакет уже записан","Already recorded"):tr("Пакет Office принят","Office packet accepted"));
+    if(op==="officeApply")return toast(res.state==="rejected"?tr("Отказ записан","Rejection recorded"):res.state==="duplicate"?tr("Пакет уже записан","Already recorded"):tr("Пакет Office принят","Office packet accepted"));
     if(res.state==="duplicate")return toast(tr("Этот ответ уже записан","This reply was already saved"));
     toast(op==="handoff"?tr("Передача записана · контекст сохранён","Handoff recorded · context saved"):tr("Сохранено","Saved"));
   }catch(e){fail(e)}finally{busy=false}
 });
 document.addEventListener("change",e=>{
   const el=e.target;
+  if(el.name==="accepted")reviewCount();
   if(el.id==="filter"){filter=el.value;draw()}
   if(el.id==="profileFilter"){profileFilter=el.value;draw()}
   if(el.id==="projectFilter"){projectFilter=el.value;draw()}
@@ -931,7 +1045,7 @@ document.addEventListener("keydown",e=>{
   if(e.key==="/"&&!dialog.open&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&$("#search")){e.preventDefault();$("#search").focus()}
 });
 window.addEventListener("hashchange",async()=>{
-  dialog.close();filter=profileFilter=projectFilter="";
+  dialog.close();horizon=filter=profileFilter=projectFilter="";
   if(location.hash!=="#all")search="";
   window.scrollTo(0,0);
   try{await render();if(search&&$("#search")){$("#search").focus();$("#search").setSelectionRange(search.length,search.length)}}

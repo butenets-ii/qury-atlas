@@ -1,5 +1,11 @@
 # Changes
 
+## 0.5.0
+
+- Added field selection, conflict markers and durable rejection history for Office snapshots. Older imports remain readable. Count-only review receipts are available to the owner.
+- Added a cross-project task map with date filters, dependencies, decision version checks and source links. Existing tasks start without a deadline.
+- Kept SQLite schema 2. Roll back with the matching earlier code and pre-upgrade backup.
+
 ## 0.4.0
 
 - Added offline Office snapshot import, stable bindings, review, conflict detection and optional reference transfer.

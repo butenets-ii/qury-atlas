@@ -1,4 +1,4 @@
-# Qury Atlas 0.4.0 · Развёртывание / Deployment
+# Qury Atlas 0.5.0 · Развёртывание / Deployment
 
 ## Локальный запуск / Local use
 

@@ -21,7 +21,8 @@
     if(phone){await action("lang");await wait(()=>document.documentElement.lang==="en","English")}
     location.hash="project/P-STUDIO/office";
     await wait(()=>P?.p==="P-STUDIO"&&!!$(".tabs"),"source");
-    if(!phone){
+    const first=!D.office;
+    if(first&&!phone){
       await action("officeDemo");
       await wait(()=>formState?.op==="officeApply"&&!!$("#editor .office-row"),"preview");
       check(P.tasks.length===2,"preview must not write");
@@ -31,21 +32,37 @@
     }
     check(D.office.items.length===2&&P.tasks.length===4&&D.office.source==="office-a","restart state");
     fits();
-    if(!phone){
+    const id=D.office.items[0].t,title="Резерв · сверить контрольную сумму";
+    if(first){
       await click(".office-row a");
-      await wait(()=>!!T&&D?.office?.id==="TASK-101","card");
-      check(!!$(".office-ref")&&T.model==="manual","card source");
-      await action("makePacket");
-      await wait(()=>!!$('#editor [name=includeOffice]'),"opt in");
-      check(!$('#editor [name=includeOffice]').checked,"metadata default");
-      await action("close");
-      location.hash="project/P-STUDIO/team";
-      await wait(()=>!!$(".plan"),"provider planner");
-      await action("planLocal");
-      await wait(()=>!!$("#editor pre"),"local contract");
-      check($("#editor pre").textContent.includes("atlas-local-plan/1"),"contract");
-      await action("close");
+      await wait(()=>T?.t===id&&D?.office?.id==="TASK-101","card");
+      await action("edit");
+      await wait(()=>!!$('#editor [name=due]'),"due");
+      $('#editor [name=title]').value=title;
+      $('#editor [name=due]').value=dateKey(new Date());
+      await submit();
+      await wait(()=>!dialog.open&&T.title===title&&T.due,"local change");
+      document.body.dataset.test="prepared";return;
     }
+    if(!phone){
+      await click('[data-a=officeDemo][data-k="3"]');
+      await wait(()=>formState?.op==="officeApply"&&!!$(".conflicted"),"review");
+      check(!$(".delta input:checked")&&$(".conflicted").textContent.includes(title),"opt in");fits();
+      await action("pickClean");
+      await click('[name=accepted][value="TASK-101.evidence"]');
+      check(document.querySelectorAll(".delta input:checked").length===3,"selection");
+      await submit();
+      await wait(()=>!dialog.open&&D.office?.revision===2,"decision");
+    }
+    const receipt=await api("officeReport",{p:P.p});
+    check(receipt.reviews===2&&receipt.accepted===7&&receipt.rejected===2&&receipt.conflicts===1,"receipt");
+    check(D.office.items[0].t===id&&D.office.items[0].evidence.startsWith("TEST-101@"),"identity & proof");
+    location.hash="plan";
+    await wait(()=>!!$(".horizons"),"map");
+    await click('[data-a=horizon][data-k=week]');
+    const sel=$("#projectFilter");sel.value="P-STUDIO";sel.dispatchEvent(new Event("change",{bubbles:true}));
+    check($(".commitment .task-link")?.textContent===title&&$(".commitment").textContent.includes(id),"commitment");
+    fits();
     if(phone){
       location.hash="project/P-FIELD/office";
       await wait(()=>P?.p==="P-FIELD"&&!!$(".office-empty"),"second office");

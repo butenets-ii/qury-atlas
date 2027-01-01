@@ -1,4 +1,4 @@
-# Atlas 0.4.0 · Закрытый пилот Linux / Private Linux pilot
+# Atlas 0.5.0 · Закрытый пилот Linux / Private Linux pilot
 
 **RU** Для одного владельца и синтетических проектов. Нужны Python 3.11+ с SQLite, systemd 255+, cgroup v2 и права оператора на отдельную службу. Проверьте, что ядро применяет seccomp и сетевые фильтры systemd. При сомнении остановитесь на проверке. Действующую локальную установку и её данные оставьте отдельно.
 
@@ -16,15 +16,15 @@
 
 ```bash
 umask 077
-zip=Qury-Atlas-0.4.0.zip
+zip=Qury-Atlas-0.5.0.zip
 read -r -p 'Trusted ZIP SHA-256 > ' digest
 (
   set -eu
   [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
   printf '%s  %s\n' "$digest" "$zip" | sha256sum --strict -c -
-  mkdir review04
-  /usr/bin/python3 -I -B -m zipfile -e "$zip" review04
-  cd review04/QuryAtlas
+  mkdir review05
+  /usr/bin/python3 -I -B -m zipfile -e "$zip" review05
+  cd review05/QuryAtlas
   sha256sum --strict -c SHA256SUMS.txt
   sh -n deploy/pilot-admin.sh
   systemd-analyze verify --man=no --generators=no deploy/qury-atlas-pilot.service
@@ -40,6 +40,7 @@ read -r -p 'Trusted ZIP SHA-256 > ' digest
 |---|---|---|
 | `fresh` | Установку можно рассмотреть после проверки прав и приватного доступа. | Candidate for staging after permission and private access checks. |
 | `update` | Распознан пилот. Сверьте `installed_version` и перейдите к разделу 4. Установка поверх заблокирована. | Existing pilot detected. Verify `installed_version` and follow section 4. First install refuses reuse. |
+| `listener_identity` | PID может быть скрыт. Оператор должен повторить проверку из раздела 2 и подтвердить `pilot_listener_verified=true` до остановки службы. | The PID may be hidden. Repeat preflight as the operator in section 2 and require `pilot_listener_verified=true` before stopping the service. |
 | `blocked` | Разберите `blockers`. Не освобождайте чужой порт, имя службы или каталог. | Resolve `blockers`. Leave other listeners, units and paths alone. |
 | `operator=required`, `private_state=operator_check` | Нужен повторный запуск оператором для проверки закрытых путей. | An operator must repeat the check to inspect protected paths. |
 | `package=verified` | Хеши файлов установки совпали. Остальной архив проверяет `sha256sum`. | All installation inputs match the manifest. Use `sha256sum` for the full archive. |
@@ -56,7 +57,7 @@ read -r -p 'Trusted ZIP SHA-256 > ' digest
 
 ```bash
 read -r -p 'Dedicated private HTTPS origin > ' origin
-python3 -B review04/QuryAtlas/deploy/atlasctl.py install --origin "$origin" --dry-run
+python3 -B review05/QuryAtlas/deploy/atlasctl.py install --origin "$origin" --dry-run
 ```
 
 **RU** Подготовка архива одинакова для первой установки и обновления. Используйте новый каталог под управлением root. Если имя занято, остановитесь и выберите новый каталог. Сверьте повторно полученные `status`, `operator=root`, `root_owned_release=true`, `package=verified`.
@@ -64,7 +65,7 @@ python3 -B review04/QuryAtlas/deploy/atlasctl.py install --origin "$origin" --dr
 **EN** Both installation paths require a fresh root-controlled staging directory. Stop if it exists and choose a new one. Recheck `status`, `operator=root`, `root_owned_release=true` and `package=verified`.
 
 ```bash
-work=/root/qury-atlas-04
+work=/root/qury-atlas-05
 src="$work/QuryAtlas"
 unit=qury-atlas-pilot.service
 app=/opt/qury-atlas-pilot
@@ -110,9 +111,9 @@ sudo ss -ltnp 'sport = :18861'
 curl --noproxy '*' --max-time 4 --fail --silent --show-error -i http://127.0.0.1:18861/healthz
 ```
 
-**RU** Сопоставьте PID, адрес прослушивания и заголовок `Server: QuryAtlas/0.4.0`. Ответ 200 сам по себе недостаточен. Одноразовую ссылку выпускайте только в закрытом терминале. Не сохраняйте её в журнале, истории команд, отчётах или снимках экрана.
+**RU** Сопоставьте PID, адрес прослушивания и заголовок `Server: QuryAtlas/0.5.0`. Ответ 200 сам по себе недостаточен. Одноразовую ссылку выпускайте только в закрытом терминале. Не сохраняйте её в журнале, истории команд, отчётах или снимках экрана.
 
-**EN** Match the listener address and PID to the unit and check `Server: QuryAtlas/0.4.0`. HTTP 200 alone is insufficient. Issue the single-use URL in a private terminal. Keep it out of shell history, logs, screenshots and reports.
+**EN** Match the listener address and PID to the unit and check `Server: QuryAtlas/0.5.0`. HTTP 200 alone is insufficient. Issue the single-use URL in a private terminal. Keep it out of shell history, logs, screenshots and reports.
 
 ```bash
 sudo /etc/qury-atlas-pilot/pilot-admin.sh issue
@@ -124,27 +125,27 @@ sudo /etc/qury-atlas-pilot/pilot-admin.sh issue
 
 ## 4. Резерв и обновление / Backup and update
 
-**RU** В панели 0.4.0 владелец может создать проверенную копию в `ATLAS_DATA/backups`. Предел — пять копий, автоматической перезаписи нет. Вынесите проверенный файл на отдельный защищённый носитель и сопоставьте SHA-256. Копия содержит данные всех проектов и загруженные вложения. Внешние файлы по ссылкам, сеансы, журнал диагностики и настройки в неё не входят.
+**RU** В панели 0.4.0 и 0.5.0 владелец может создать проверенную копию в `ATLAS_DATA/backups`. Предел — пять копий, автоматической перезаписи нет. Вынесите проверенный файл на отдельный защищённый носитель и сопоставьте SHA-256. Копия содержит данные всех проектов и загруженные вложения. Внешние файлы по ссылкам, сеансы, журнал диагностики и настройки в неё не входят.
 
-**EN** The 0.4.0 owner dashboard can create a verified copy in `ATLAS_DATA/backups`. It allows five copies and never overwrites them automatically. Move a verified copy to separate protected storage and check SHA-256. It covers every project and uploaded attachment. Linked external files, sessions, diagnostics history and configuration are separate.
+**EN** The owner dashboard in 0.4.0 and 0.5.0 can create a verified copy in `ATLAS_DATA/backups`. It allows five copies and never overwrites them automatically. Move a verified copy to separate protected storage and check SHA-256. It covers every project and uploaded attachment. Linked external files, sessions, diagnostics history and configuration are separate.
 
-**RU** Для обновления работающего пилота используйте раздел 1 и подготовку архива из раздела 2. Сверьте установленный код с прежним доверенным релизом. Проверка распознаёт обе исходные версии по файлам, версии и unit. При нестандартной конфигурации остановитесь. Блок установки `install` при обновлении запрещён.
+**RU** Для обновления работающего пилота используйте раздел 1 и подготовку архива из раздела 2. Сверьте установленный код с прежним доверенным релизом. Проверка распознаёт поддерживаемые версии по файлам, версии и unit. При нестандартной конфигурации остановитесь. Блок установки `install` при обновлении запрещён.
 
-**EN** For an existing running pilot use section 1 and the release staging block in section 2. Compare installed code with the trusted previous release. Preflight recognizes both source versions by files, version and unit. Stop for a customized setup. The `install` command rejects updates.
+**EN** For an existing running pilot use section 1 and the release staging block in section 2. Compare installed code with the trusted previous release. Preflight recognizes supported versions by files, version and unit. Stop for a customized setup. The `install` command rejects updates.
 
 | Исходная версия / Source | Python | Назначение / Target |
 |---|---|---|
-| 0.3.0 | `atlas storage handoff execution adapters` | 0.4.0 · Добавить два модуля / Add both modules |
-| 0.4.0 | `atlas storage handoff execution adapters office operations` | 0.4.0 · Замена полного комплекта / Replace the complete set |
+| 0.3.0 | `atlas storage handoff execution adapters` | 0.5.0 · Добавить два модуля / Add both modules |
+| 0.4.0 / 0.5.0 | `atlas storage handoff execution adapters office operations` | 0.5.0 · Замена полного комплекта / Replace the complete set |
 
-**RU** Оба варианта заменяют весь код вместе с четырьмя файлами web. Unit, вспомогательный скрипт, origin и данные остаются на месте. Приостановите доступ через выделенный прокси и завершите все записи. Подготовьте отдельный доверенный носитель с ограниченным доступом. Пример использует уникальные имена для одного окна обслуживания. При повторении выберите новые имена для всех связанных файлов.
+**RU** Версия 0.5.0 сохраняет схему SQLite 2. Оба варианта заменяют весь код вместе с четырьмя файлами web. Unit, вспомогательный скрипт, origin и данные остаются на месте. Приостановите доступ через выделенный прокси и завершите все записи. Подготовьте отдельный доверенный носитель с ограниченным доступом. Пример использует уникальные имена для одного окна обслуживания. При повторении выберите новые имена для всех связанных файлов.
 
-**EN** Both paths replace the entire code tree including four web assets. Keep the unit, helper, origin and data in place. Suspend access through the dedicated proxy and quiesce all writes. Prepare a separate trusted, access-controlled mounted volume. The example uses unique names for one maintenance window. Use new names throughout for another run.
+**EN** Release 0.5.0 keeps SQLite schema 2. Both paths replace the entire code tree including four web assets. Keep the unit, helper, origin and data in place. Suspend access through the dedicated proxy and quiesce all writes. Prepare a separate trusted, access-controlled mounted volume. The example uses unique names for one maintenance window. Use new names throughout for another run.
 
 ```bash
 read -r -p 'Absolute path to protected mount > ' vault
-save="$vault/atlas-before04"
-change=/opt/qury-atlas-change04
+save="$vault/atlas-before05"
+change=/opt/qury-atlas-change05
 (
   set -eu
   [[ "$vault" = /* ]]
@@ -152,17 +153,17 @@ change=/opt/qury-atlas-change04
   sudo mkdir -m 0700 "$save"
   sudo cmp "$src/deploy/$unit" "/etc/systemd/system/$unit"
   sudo cmp "$src/deploy/pilot-admin.sh" /etc/qury-atlas-pilot/pilot-admin.sh
-  sudo /etc/qury-atlas-pilot/pilot-admin.sh backup before04
+  sudo /etc/qury-atlas-pilot/pilot-admin.sh backup before05
   sudo systemctl disable --now "$unit"
   test "$(systemctl show "$unit" -p ActiveState --value)" = inactive
-  for file in backup-before04.sqlite3 .atlas-pilot
+  for file in backup-before05.sqlite3 .atlas-pilot
   do
     sudo test -f "$data/$file"
     sudo test ! -L "$data/$file"
     sudo install -m 0600 "$data/$file" "$save/$file"
     sudo cmp "$data/$file" "$save/$file"
   done
-  sudo sha256sum "$save/backup-before04.sqlite3" "$save/.atlas-pilot"
+  sudo sha256sum "$save/backup-before05.sqlite3" "$save/.atlas-pilot"
   sudo /usr/bin/python3 -I -B "$src/deploy/atlasctl.py" preflight
 )
 ```
@@ -205,14 +206,14 @@ change=/opt/qury-atlas-change04
 **EN** Roll back code and database from the same maintenance window. Freeze writes first. Newer changes remain in the retained directory for manual reconciliation. Use the original variables and origin. Compare both digests with the saved values. This procedure requires the standard DynamicUser link and a verified SQLite backup produced by the previous release.
 
 ```bash
-sudo sha256sum "$save/backup-before04.sqlite3" "$save/.atlas-pilot"
+sudo sha256sum "$save/backup-before05.sqlite3" "$save/.atlas-pilot"
 ```
 
 ```bash
 (
   set -eu
   private=/var/lib/private/qury-atlas-pilot
-  hold=/var/lib/private/qury-atlas-hold04
+  hold=/var/lib/private/qury-atlas-hold05
   sudo systemctl disable --now "$unit"
   test "$(systemctl show "$unit" -p ActiveState --value)" = inactive
   sudo test -d "$change/previous"
@@ -222,9 +223,9 @@ sudo sha256sum "$save/backup-before04.sqlite3" "$save/.atlas-pilot"
   sudo cmp "$private/.atlas-pilot" "$save/.atlas-pilot"
   sudo mkdir -m 0700 "$hold"
   sudo mkdir -m 0700 "$hold/restored"
-  sudo install -m 0600 "$save/backup-before04.sqlite3" "$hold/restored/atlas.sqlite3"
+  sudo install -m 0600 "$save/backup-before05.sqlite3" "$hold/restored/atlas.sqlite3"
   sudo install -m 0600 "$save/.atlas-pilot" "$hold/restored/.atlas-pilot"
-  sudo cmp "$save/backup-before04.sqlite3" "$hold/restored/atlas.sqlite3"
+  sudo cmp "$save/backup-before05.sqlite3" "$hold/restored/atlas.sqlite3"
   sudo mv -T "$private" "$hold/after-update"
   sudo mv -T "$hold/restored" "$private"
   sudo mv -T "$app" "$change/after-update"
@@ -233,6 +234,6 @@ sudo sha256sum "$save/backup-before04.sqlite3" "$save/.atlas-pilot"
 )
 ```
 
-**RU** Systemd назначает права службе при старте. Повторите приёмку с прежней версией, получите новую ссылку и проверьте ID карточки, историю и вложение. Не возвращайте сеансы и не подменяйте отдельные файлы открытой базы. При прерывании сначала разберите состояние обоих каталогов. Не повторяйте переносы вслепую.
+**RU** Systemd назначает права службе при старте. Повторите приёмку с исходной версией (0.3.0, 0.4.0 или 0.5.0), получите новую ссылку и проверьте ID карточки, историю и вложение. Не возвращайте сеансы и не подменяйте отдельные файлы открытой базы. При прерывании сначала разберите состояние обоих каталогов. Не повторяйте переносы вслепую.
 
-**EN** Systemd assigns directory ownership at startup. Repeat acceptance against the prior version, issue a fresh URL and inspect a task ID, history and attachment. Keep sessions out of the restore. Never replace individual files of an open database. If interrupted, inspect both directory trees before resuming.
+**EN** Systemd assigns directory ownership at startup. Repeat acceptance against the original version (0.3.0, 0.4.0 or 0.5.0), issue a fresh URL and inspect a task ID, history and attachment. Keep sessions out of the restore. Never replace individual files of an open database. If interrupted, inspect both directory trees before resuming.

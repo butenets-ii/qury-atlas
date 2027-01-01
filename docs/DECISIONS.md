@@ -20,3 +20,15 @@ Keep decisions append-only. Explicit supersession makes cancellation traceable. 
 ## 0.4.0 · operations and Office
 
 Keep the maintenance ledger local to the installation. Publish backup filenames only after a validated SQLite copy and never prune by default. Restore pilot data with a separately approved origin marker and start it paused. Bind a single authorized Office scope per project. Keep each new observation in the event stream, preserve owner edits and include technical metadata in handoff only by opt-in. Separate cost planning from credentials and network dispatch. Leave TLS, ACLs and service activation in operator hands.
+
+## 0.5.0 · dates and selective review
+
+| Choice | Consequence |
+| --- | --- |
+| Store a calendar date on the card | The device determines today. A different server time zone cannot shift a deadline. |
+| Show version drift as a warning | The owner can inspect the decision and its history before superseding it. |
+| Separate raw Office input from accepted values | Local edits, deadlines and missing cards survive review. The source digest covers the original bytes. |
+| Record explicit rejections and keep preview read-only | A first refusal claims no scope. Replaying the same decision makes no new entry. |
+| Export aggregate counts separately | A conflict also counts as accepted or rejected. The private archive retains the underlying input. |
+
+Схема SQLite 2 сохранена. Срок принадлежит владельцу карточки. Подтверждение выбирает поля внешней сводки, а отказ сохраняет прежние значения.

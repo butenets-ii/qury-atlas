@@ -76,7 +76,7 @@ def check():
     global ids
     ids=dict(p="P-STUDIO",t="T-101")
     with serve():
-        assert send("board")["version"]=="0.4.0"
+        assert send("board")["version"]=="0.5.0"
         send("probe",p="P-FIELD",status=409)
         assert send("probe",p="P-STUDIO")["kind"]=="test"
         send("attach",400,**revision(),name="../x.txt",content="YQ==")

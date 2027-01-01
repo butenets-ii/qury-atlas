@@ -44,7 +44,7 @@ def start():
         stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf-8",
         creationflags=subprocess.CREATE_NO_WINDOW)
     line=proc.stdout.readline()
-    assert line.startswith("Qury Atlas 0.4.0 http://127.0.0.1:"),line
+    assert line.startswith("Qury Atlas 0.5.0 http://127.0.0.1:"),line
     address=line.split()[-1]
     try:
         yield
@@ -93,7 +93,7 @@ def access():
     send("task",403,cookie=viewer,p="P-STUDIO",t="T-101")
     send("zip",403,cookie=viewer,p="P-STUDIO",t="T-101",rev=1)
     send("note",403,cookie=viewer,p="P-FIELD",t="T-201",rev=1,run=1,text="x")
-    for op in ("operations","createBackup","checkDatabase","officeSample","officePreview","officeApply","providerPlan"):
+    for op in ("operations","createBackup","checkDatabase","officeReport","officeSample","officePreview","officeApply","providerPlan"):
         send(op,403,cookie=viewer,p="P-FIELD")
     send("task",404,cookie=owner,p="P-FIELD",t="T-101")
     send("newTask",400,cookie=owner,p="P-FIELD",title="test",profile="Astra",role="QA",
@@ -133,14 +133,30 @@ if __name__=="__main__":
                 f.write((TESTS/"ops.js").read_bytes())
             with start():
                 old=access()
-                browser(1440,"operations","ops-ok")
+                browser(1440,"initial","prepared")
             shutil.copyfile(ROOT/"web/app.js",work/"web/app.js")
             with (work/"web/app.js").open("ab") as f:
                 f.write(b'\nsetTimeout(()=>location.hash="project/P-STUDIO/office",850);\n')
             with start():
                 send("board",401,cookie=old)
                 if "--preview" in sys.argv:
+                    with (work/"web/app.js").open("ab") as f:
+                        f.write(b'\nsetTimeout(()=>document.querySelector(\'[data-a=officeDemo][data-k="3"]\').click(),1600);\n')
+                    browser(1360,"diff")
+                shutil.copyfile(ROOT/"web/app.js",work/"web/app.js")
+                with (work/"web/app.js").open("ab") as f:
+                    f.write((TESTS/"ops.js").read_bytes())
+                browser(1440,"operations","ops-ok")
+            with start():
+                if "--preview" in sys.argv:
+                    shutil.copyfile(ROOT/"web/app.js",work/"web/app.js")
+                    with (work/"web/app.js").open("ab") as f:
+                        f.write(b'\nsetTimeout(()=>location.hash="project/P-STUDIO/office",850);\n')
                     browser(1400,"office")
+                    shutil.copyfile(ROOT/"web/app.js",work/"web/app.js")
+                    with (work/"web/app.js").open("ab") as f:
+                        f.write(b'\nsetTimeout(()=>location.hash="plan",850);\n')
+                    browser(1420,"plan")
                 shutil.copyfile(ROOT/"web/app.js",work/"web/app.js")
                 with (work/"web/app.js").open("ab") as f:
                     f.write((TESTS/"ops.js").read_bytes())

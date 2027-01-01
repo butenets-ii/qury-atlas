@@ -1,10 +1,10 @@
-# Security model · 0.4.x
+# Security model · 0.5.x
 
 Qury Atlas is a single-owner application for a trusted workstation or a private server. Keep the HTTP service off public networks. Anyone with write access to the application directory or read access to its data, backups or login links is inside the trust boundary. SQLite files are unencrypted. Use a protected user account, disk encryption and a private OS directory. Keep public source code separate from the working installation.
 
 ## Report an issue
 
-Use the repository's private vulnerability reporting form when enabled. Otherwise contact the maintainer privately before sharing details. If no private channel is available, request a contact method in an issue without publishing exploit details, private data or logs. Include the build, platform, affected operation, and a minimal reproduction using only invented data. Never send login links, real prompts, provider responses, keys, state or database files. Only the latest 0.4.x release is targeted for fixes.
+Use the repository's private vulnerability reporting form when enabled. Otherwise contact the maintainer privately before sharing details. If no private channel is available, request a contact method in an issue without publishing exploit details, private data or logs. Include the build, platform, affected operation, and a minimal reproduction using only invented data. Never send login links, real prompts, provider responses, keys, state or database files. Only the latest 0.5.x release is targeted for fixes.
 
 ## Boundaries
 
@@ -21,6 +21,8 @@ Use the repository's private vulnerability reporting form when enabled. Otherwis
 
 Check all text, decision references and selected files before sharing. The manifest does not authenticate a sender. Treat received content as untrusted. A packet reply is a typed data operation, never a command. Use the [manual pilot](docs/PILOT.md) only with a dedicated private HTTPS origin, verified sandbox and authorized reverse proxy. Its one-use sign-in URL must remain private. Keep local paths, database files, operational reports and exported replies out of issues and public repositories.
 
-## Operations in 0.4.0
+## Operations in 0.5.0
 
 Only the owner can receive host diagnostics, create backups or import Office snapshots. Operations are not available through public health checks. The dashboard shows backup times, byte counts and checksums. It does not serve the database for download. Protect the operations ledger, backups and all data directories with OS permissions. A file digest verifies agreement with the supplied bytes, not the authority of a sender. Check the digest separately. Use only anonymous approved identifiers. A first Office import creates a durable scope binding. Back up before binding. The template in Team is inert, and no local inference or discovery endpoint is present.
+
+Project history keeps source values, including rejected proposals, for audit. Protect backups and the original JSON. The owner-only receipt omits names, values, identifiers, timestamps and addresses. Counts can still reveal activity. Never treat local preview as permission to publish a snapshot.

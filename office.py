@@ -23,7 +23,14 @@ def digest(text):
 
 
 def sample(index):
-    require(type(index) is int and index in (1, 2))
+    require(type(index) is int and index in (1, 2, 3))
+    if index == 3:
+        data = json.loads(sample(1))
+        data.update(revision=2, build="1.1.1", health="ready", checkedAt="2026-01-02T12:00:00Z")
+        proof = digest("synthetic a CHECK-201\n")
+        data["items"][0].update(title="Verify restore", evidence="CHECK-201@" + proof)
+        data["items"][1]["status"] = "review"
+        return json.dumps(data, indent=2)
     suffix = "a" if index == 1 else "b"
     checks = [("Verify backup", "queued"), ("Review deployment", "blocked")] if index == 1 else [
         ("Check export", "review")]
@@ -65,7 +72,7 @@ def parse(raw, expected):
     except (ValueError, RecursionError):
         raise Problem("Некорректный JSON или дата Office / Invalid Office JSON or date") from None
     items = data["items"]
-    require(type(items) is list and len(items) <= 64, INVALID)
+    require(type(items) is list and 1 <= len(items) <= 64, INVALID)
     seen, proofs = set(), set()
     for item in items:
         require(type(item) is dict and item.keys() == FIELDS
@@ -80,10 +87,19 @@ def parse(raw, expected):
     return dict(data, sha256=expected.lower())
 
 
+HEADER_FIELDS = ("health", "build")
+ITEM_FIELDS = ("title", "status", "evidence")
+REVISION = "Конфликт версии Office / Office revision conflict"
+
+
 def summary(db, p):
+    """Only the last accepted projection. The exact submitted bytes stay in audit history."""
     row = db.execute("""SELECT at,meta FROM events WHERE p=? AND t IS NULL AND kind='officeImport'
                         ORDER BY id DESC LIMIT 1""", (p,)).fetchone()
-    return dict(json.loads(row["meta"]), at=row["at"]) if row else None
+    if row:
+        data = json.loads(row["meta"])
+        data.pop("audit", None)
+        return dict(data, at=row["at"])
 
 
 def reference(db, p, t):
@@ -93,77 +109,188 @@ def reference(db, p, t):
     return json.loads(row["meta"]) if row else None
 
 
-def plan(db, project, data, previous):
-    p = project["p"]
-    old = {}
+def reports(db, p):
+    """Counts only. For 0.4 imports reconstruct full acceptance from consecutive projections."""
+    results, prior = [], {}
+    for row in db.execute("""SELECT kind,meta FROM events WHERE p=? AND t IS NULL
+                          AND kind IN ('officeImport','officeRejected') ORDER BY id""", (p,)):
+        data = json.loads(row["meta"])
+        if "audit" in data:
+            results.append({k: len(data["audit"][k]) for k in ("accepted", "rejected", "conflicts")})
+        else:
+            old = {i["id"]: i for i in prior.get("items", [])}
+            count = sum(data[k] != prior.get(k) for k in HEADER_FIELDS)
+            for item in data["items"]:
+                prev = old.get(item["id"])
+                count += sum(item[k] != prev[k] for k in ITEM_FIELDS) if prev else 1
+            results.append(dict(accepted=count, rejected=0, conflicts=0))
+        if row["kind"] == "officeImport":
+            prior = data
+    return results
+
+
+def last_review(db, p, data, previous):
     if previous:
         require(all(data[k] == previous[k] for k in ("source", "scope")), CONFLICT, 409)
-        require(data["revision"] > previous["revision"] and data["checkedAt"] >= previous["checkedAt"],
-                "Конфликт версии Office / Office revision conflict", 409)
-        old = {i["id"]: i for i in previous["items"]}
-        require(old.keys() <= {i["id"] for i in data["items"]},
-                "Нужен полный набор ID Office / Missing previously bound IDs", 409)
     else:
-        # A scope alias is unique across this installation, even under a different source name.
+        # A rejection does not claim a scope or block a different source.
         for row in db.execute("SELECT meta FROM events WHERE kind='officeBinding' AND t IS NULL"):
             require(json.loads(row["meta"])["scope"] != data["scope"], CONFLICT, 409)
+    for row in db.execute("""SELECT meta FROM events WHERE p=? AND t IS NULL
+                          AND kind IN ('officeImport','officeRejected') ORDER BY id DESC""", (p,)):
+        prior = json.loads(row["meta"])
+        if all(data[k] == prior[k] for k in ("source", "scope")):
+            return prior
 
-    versions = []
+
+def plan(db, project, data, previous):
+    p = project["p"]
+    old = {i["id"]: i for i in previous.get("items", [])}
+    cards = {key: get_task(db, p, i["t"]) for key, i in old.items()}
+    changes = []
+
+    def add(key, field, before, after, local="", conflict=False):
+        token = f"{key}.{field}" if key else field
+        changes.append(dict(key=token, id=key, field=field, before=before, after=after,
+                            local=local, conflict=conflict, selectable=field != "missing"))
+
+    def details(item):
+        return " · ".join(item[k] for k in ITEM_FIELDS)
+
+    for field in HEADER_FIELDS:
+        if previous.get(field) != data[field]:
+            add("", field, previous.get(field, ""), data[field])
     for item in data["items"]:
-        prior = old.get(item["id"])
-        if not prior:
-            require(project["allowed"], "Разрешите профиль для новых задач / Enable a profile", 409)
+        key = item["id"]
+        if key not in old:
+            add(key, "create", "", details(item))
             item.update(action="create", t="")
             continue
-        card = get_task(db, p, prior["t"])
-        versions.append([card["t"], card["rev"]])
-        changed = data["build"] != previous["build"] or any(item[k] != prior[k] for k in FIELDS)
-        if changed:
+        prior = old[key]
+        changed = data["build"] != previous["build"]
+        for field in ITEM_FIELDS:
+            if item[field] != prior[field]:
+                local = cards[key].get(field, "")
+                conflict = field == "title" and local not in (prior[field], item[field])
+                add(key, field, prior[field], item[field], local, conflict)
+                changed = True
+        item.update(action="update" if changed else "unchanged", t=prior["t"])
+    present = {i["id"] for i in data["items"]}
+    for key, prior in old.items():
+        if key not in present:
+            add(key, "missing", details(prior), "", cards[key]["title"], True)
+
+    require(changes, "Нет изменений Office / No Office changes", 409)
+    versions = [(card["t"], card["rev"]) for card in cards.values()]
+    last = db.execute("SELECT max(id) FROM events WHERE p=?", (p,)).fetchone()[0]
+    preview = digest(json.dumps([SCHEMA, p, project["rev"], last, versions, previous.get("sha256"),
+                                 data["sha256"], changes]))
+    return dict(data, state="ready", changes=changes, preview=preview)
+
+
+def project_changes(data, previous, accepted):
+    """Merge only reviewed values. An absent record is never a delete operation."""
+    projection = {k: data[k] for k in ("schema", "source", "scope", "revision", "checkedAt", "sha256", "preview")}
+    for field in HEADER_FIELDS:
+        projection[field] = data[field] if field in accepted else previous.get(field, "")
+    items = {i["id"]: dict(i, action="unchanged") for i in previous.get("items", [])}
+    for incoming in data["items"]:
+        key = incoming["id"]
+        if key not in items:
+            if f"{key}.create" in accepted:
+                items[key] = incoming
+            continue
+        target = items[key]
+        if "build" in accepted:
+            target["action"] = "update"
+        for field in ITEM_FIELDS:
+            if f"{key}.{field}" in accepted:
+                target[field] = incoming[field]
+                target["action"] = "update"
+    proofs = {i["evidence"].split("@")[0] for i in items.values()}
+    require(len(proofs) == len(items) <= 64,
+            "Конфликт доказательств или лимит задач / Evidence conflict or task limit", 409)
+    return dict(projection, state="applied", items=list(items.values()))
+
+
+def save(db, project, data, previous, audit, label):
+    p = project["p"]
+    if not previous:
+        event(db, p, None, "officeBinding", f"Office · {data['source']} / {data['scope']}",
+              dict(schema=SCHEMA, source=data["source"], scope=data["scope"]))
+    for item in data["items"]:
+        if item["action"] == "unchanged":
+            continue
+        if item["action"] == "create":
+            require(project["allowed"], "Разрешите профиль для новых задач / Enable a profile", 409)
+            fields = dict(title=item["title"], profile=project["allowed"][0],
+                          role="Review", model="manual", status=STATES[0])
+            item["t"] = create_task(db, p, fields)["t"]
+        else:
+            card = get_task(db, p, item["t"])
             current = job(db, p, card["t"], card["run"])
             require(not current or current["state"] not in BUSY,
                     "Сначала сверьте запуск / Reconcile active job first", 409)
-        item.update(action="update" if changed else "unchanged", t=card["t"])
-    last = db.execute("SELECT max(id) FROM events WHERE p=?", (p,)).fetchone()[0]
-    return digest(json.dumps([SCHEMA, p, project["rev"], last, versions, data["sha256"]]))
+            # Invalidate pending handoff replies without rewriting any owner-managed fields.
+            db.execute("UPDATE tasks SET rev=rev+1 WHERE p=? AND t=?", (p, item["t"]))
+        ref = {k: data[k] for k in ("source", "scope", "revision", "build")}
+        ref.update({k: item[k] for k in sorted(FIELDS)})
+        event(db, p, item["t"], "officeStatus", f"{label} · {item['id']} · {item['status']}", ref)
+    event(db, p, None, "officeImport", label, dict(data, audit=audit))
+    return summary(db, p)
 
 
 def handle(db, project, d):
     """Called after owner + project ACL checks. Apply runs inside BEGIN IMMEDIATE."""
     apply = d.get("op") == "officeApply"
     fields = {"op", "p", "raw", "sha256"}
+    selected = None
     if apply:
         fields.update(("confirmed", "preview"))
         require(d.get("confirmed") is True and matches("[0-9a-f]{64}", d.get("preview")), STALE, 409)
         require(db.in_transaction, "Office requires a write transaction", 409)
+        if "accepted" in d:
+            fields.add("accepted")
+            keys = d["accepted"]
+            require(type(keys) is list and len(keys) <= 194 and all(type(k) is str for k in keys)
+                    and len(keys) == len(set(keys)), INVALID)
+            selected = set(keys)
     p = project["p"]
     require(d.get("op") in ("officePreview", "officeApply") and d.keys() == fields and d["p"] == p, INVALID)
     require(not project["archived"], "Проект в архиве / Archived project", 409)
     data = parse(d["raw"], d["sha256"])
-    previous = summary(db, p)
-    if previous and data["sha256"] == previous["sha256"]:
-        return dict(previous, state="duplicate", items=[dict(i, action="unchanged") for i in previous["items"]])
-    preview = plan(db, project, data, previous)
+    previous = summary(db, p) or {}
+    prior = last_review(db, p, data, previous)
+    if prior and data["sha256"] == prior["sha256"]:
+        audit = prior.get("audit")
+        if apply:
+            require(d["preview"] == prior["preview"], STALE, 409)
+            if audit:
+                require((selected is None and audit["initial"] and not audit["rejected"])
+                        or selected == set(audit["accepted"]), REVISION, 409)
+        result = previous if previous.get("sha256") == data["sha256"] else data
+        ids = {i["id"]: i["t"] for i in previous.get("items", [])}
+        return dict(result, state="duplicate", preview=prior["preview"], changes=[],
+                    items=[dict(i, action="unchanged", t=ids.get(i["id"], "")) for i in result["items"]])
+    if prior:
+        require(data["revision"] > prior["revision"] and data["checkedAt"] >= prior["checkedAt"], REVISION, 409)
+    planned = plan(db, project, data, previous)
     if not apply:
-        return dict(data, state="ready", preview=preview)
-    require(d["preview"] == preview, STALE, 409)
-    source, scope = data["source"], data["scope"]
-    if not previous:
-        event(db, p, None, "officeBinding", f"Office · {source} / {scope}",
-              dict(schema=SCHEMA, source=source, scope=scope))
-    label = f"Office · {source} / {scope} · r{data['revision']}"
-    for item in data["items"]:
-        if item["action"] == "unchanged":
-            continue
-        if item["action"] == "create":
-            # No provider invocation, evidence, aliases or source IDs in the model-facing brief.
-            fields = dict(title=item["title"], profile=project["allowed"][0],
-                          role="Review", model="manual", status=STATES[0])
-            item["t"] = create_task(db, p, fields)["t"]
-        else:
-            # Invalidate pending handoff replies without rewriting any owner-managed fields.
-            db.execute("UPDATE tasks SET rev=rev+1 WHERE p=? AND t=?", (p, item["t"]))
-        ref = {k: data[k] for k in ("source", "scope", "revision", "build")}
-        ref.update({k: item[k] for k in sorted(FIELDS)})
-        event(db, p, item["t"], "officeStatus", f"{label} · {item['id']} · {item['status']}", ref)
-    event(db, p, None, "officeImport", label, dict(data, state="applied", preview=preview))
-    return summary(db, p)
+        return planned
+    require(d["preview"] == planned["preview"], STALE, 409)
+    changes = planned["changes"]
+    choices = {c["key"] for c in changes if c["selectable"]}
+    if selected is None:
+        require(not previous and not prior, "Выберите изменения / Select Office changes", 409)
+        selected = choices  # Compatibility with a 0.4 client confirming its first snapshot.
+    require(selected <= choices, INVALID)
+    audit = dict(raw=d["raw"], initial=not previous and not prior, accepted=sorted(selected),
+                 rejected=[c["key"] for c in changes if c["key"] not in selected],
+                 conflicts=[c["key"] for c in changes if c["conflict"]])
+    label = f"Office · {data['source']} / {data['scope']} · r{data['revision']}"
+    if not selected:
+        meta = {k: planned[k] for k in ("schema", "source", "scope", "revision", "checkedAt", "sha256", "preview")}
+        event(db, p, None, "officeRejected", label + " · Отклонено / Rejected", dict(meta, audit=audit))
+        return dict(planned, state="rejected")
+    projection = project_changes(planned, previous, selected)
+    return save(db, project, projection, previous, audit, label)

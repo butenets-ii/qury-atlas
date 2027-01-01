@@ -25,7 +25,7 @@ PORT = int(os.environ.get("ATLAS_PORT") or "18861")
 LIMIT = 1450000
 PUBLIC = {"/":("index.html","text/html"),"/app.js":("app.js","text/javascript"),
           "/app.css":("app.css","text/css"),"/mark.svg":("mark.svg","image/svg+xml")}
-READS = {"board","project","task","readSnapshot","zip","download","projectZip","packetZip","previewReply","officePreview","officeSample","providerPlan"}
+READS = {"board","project","task","readSnapshot","zip","download","projectZip","packetZip","previewReply","officePreview","officeSample","officeReport","providerPlan"}
 
 
 def digest(value):

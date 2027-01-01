@@ -1,6 +1,6 @@
 <img src="web/mark.svg" width="52" alt="Qury Atlas mark">
 
-# Qury Atlas
+# Qury Atlas · 0.5.0
 
 **Keep one task across different assistants.** Record a decision, freeze a brief and hand it to the next reviewer. Keep the same ID, artifacts, costs and conversation when you come back.
 
@@ -26,10 +26,21 @@ The default listener is `http://127.0.0.1:18861/`. The launcher opens a single-u
 
 If the port is taken, set `ATLAS_PORT` to a free port between 1024 and 65535 before both commands. Atlas never terminates another application. Close Atlas from the server menu in the local UI or press Ctrl+C in its own terminal. Closing the tab alone does not stop the service.
 
-## Operations and Office in 0.4.0
+## Try a selective Office review
+
+1. In a disposable project choose **Office → Sample A**. Accept all four rows. The first acceptance binds the source to this project. Use a different test project for Sample B.
+2. Open **Verify backup** (source ID `TASK-101`). Change its title and set **Due date** to tomorrow. Save. Open **Task map** (`#plan`) and select **Next 7 days**. Follow the source link back to **Office**.
+3. Choose **Compare sample A · r2**. Select only health, the title of `TASK-101` and the status of `TASK-102`. Confirm with **Accept selection**. The source title changes in the Office summary. The card keeps your own title and deadline. The previous build and proof digest remain in the summary.
+4. Choose **Download receipt**. For this example in a new project the JSON shows 2 reviews, 7 accepted rows, 2 rejected rows and 1 conflict. Conflicts overlap the other counts. The receipt omits names, IDs, dates and source details. Keep the full project export private, including declined input.
+
+[Task map preview](tests/preview-plan.png) · [Field comparison](tests/preview-diff.png) · [Office format and safeguards](docs/OFFICE.md)
+
+The map uses the device's local calendar. **Next 7 days** includes today and the following six days. Combine **Overdue**, **Undated** or **Check decision** with project, profile and status filters. Open a parent, dependency, Office source or decision history directly from the map. A warning flags a recorded decision version that differs from the current task version. Review the decision before relying on it.
+
+## Operations
 
 - Open **Status and sign out** in the header. Check SQLite, create a verified backup and inspect the latest success or error. Move a copy off the application disk. [Backup and restore](docs/BACKUP-RESTORE.md)
-- In a disposable project open **Office**. Preview sample A and confirm. Use another project for B. The same source task ID maps to independent cards. To import your own approved metadata, supply an exact JSON file and an independently obtained SHA-256. Evidence references are IDs and digests. No live connection, source documents or business records. [Packet specification](docs/OFFICE.md)
+- For an approved offline import, provide the exact JSON file and an independently obtained SHA-256. Proof references consist of IDs and digests. Atlas never fetches source documents or writes back to Office.
 - **Team** offers an offline cost calculator and a local runtime contract preview. Neither enables execution.
 - Private Linux operators can run `python3 -B deploy/atlasctl.py preflight` from a verified release. Read [the deployment procedure](docs/PILOT.md) before installing. A fresh layout still requires separate operator rights and a dedicated private HTTPS origin.
 
@@ -50,7 +61,7 @@ If the port is taken, set `ATLAS_PORT` to a free port between 1024 and 65535 bef
 
 ## Start with your own data
 
-Set `ATLAS_EMPTY=1` before creating a database to skip the two examples. It never erases existing records. The default directory is `state/`. For upgrades and private work choose an owner-only directory outside the code. Example for Linux:
+Set `ATLAS_EMPTY=1` before creating a database to skip the two examples. It never erases existing records. The default directory is `state/`. For upgrades and private work choose an owner-only directory outside the code. Use these settings on Linux.
 
 ```sh
 export ATLAS_DATA="$HOME/.local/share/qury-atlas"
@@ -81,7 +92,7 @@ There is no autonomous scheduler. A job cannot be submitted twice under the same
 
 ## Back up, upgrade, recover
 
-Version 0.4.0 retains SQLite schema 2 from 0.2.0 and 0.3.0. New event types and reply checks require the updated code. Roll back using both the old release and its pre-update database copy.
+Version 0.5.0 retains SQLite schema 2 from versions 0.2.0 through 0.4.0. New event types and reply checks require the updated code. Roll back using both the old release and its pre-update database copy.
 
 Use `python -B storage.py backup /path/to/new-copy.sqlite3` with a new destination. This covers the database and file contents. The archive for a chat is not a backup. Before upgrading, stop Atlas, preserve the previous code and make a backup. Start the new release with the same `ATLAS_DATA`. Schema 1 is migrated on first start and a pre-migration copy retained. Restore only into a fresh, empty directory. Never downgrade a live database in place.
 

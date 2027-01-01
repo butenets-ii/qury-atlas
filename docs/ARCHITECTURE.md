@@ -1,4 +1,4 @@
-# Qury Atlas 0.4.0 · architecture / карта
+# Qury Atlas 0.5.0 · architecture / карта
 
 ```text
 Browser   web/           hash routes, forms, project map, two UI languages
@@ -7,6 +7,8 @@ atlas.py                 HTTP, access boundary, CLI, instance lock
     │
 storage.py ─── SQLite    projects + grants → tasks → runs, history, snapshots
     │                    attachments (BLOB), jobs, global pause
+    ├── office.py        review → selected projection + immutable source audit
+    ├── handoff.py       frozen packet + checked reply
 execution.py             explicit approval → reservation → one submission
     │
 adapters.py              disabled / local test / optional OpenAI Responses
@@ -22,6 +24,14 @@ adapters.py              disabled / local test / optional OpenAI Responses
 6. Files remain in the scoped database. Brief ZIPs contain an assignment and JSON. The owner-only [packet workflow](HANDOFF.md) in handoff.py freezes a snapshot, decision states, selected attachment references and the expected reply revision in a single transaction. Its separate ZIP includes a reply template and selected file contents. Project ZIPs contain project records, event history and binary artifacts keyed by generated IDs. The mapping to original names and hashes is in each card. Database backups include file contents but exclude connection keys, browser sessions and deployment configuration.
 7. Schema 1 receives a validated backup before migration to schema 2. Restoring a trusted backup requires an empty directory. SQLite schema, integrity, foreign keys and attachment hashes are checked. External execution is paused after restore.
 
+## Task map and review boundary
+
+The browser builds **Task map** (`#plan`) from authorized, unarchived projects and cards. An optional `due` is a validated calendar date (`YYYY-MM-DD`). The client calculates today through day six in the device's local calendar. Empty dates remain unscheduled. No clock job is involved. Links resolve the parent, prerequisites, source and decision history. A nonempty latest decision version unequal to the card version raises a review prompt without invalidating the decision.
+
+`office.py` compares validated input with the last accepted project summary. Apply rechecks the preview fingerprint and selected keys in a write transaction. The first accepted row binds the scope. A rejected first offer keeps it free. The exact input and selection remain in private history. Accepted values update only the Office projection. A missing item preserves its card. Changed technical references advance linked task revisions so an old reply cannot overwrite newer work.
+
+The owner can download an `atlas-office-receipt/1` JSON summary. Only the format, number of reviews and counts of accepted, rejected and conflicting rows leave this route. The full project archive and backups retain raw inputs.
+
 ## Deployment boundary
 
 The [manual pilot](PILOT.md) uses the same code with loopback binding, an origin marker and a separate service identity. No privileged container interface or Office connection is needed. [Office metadata](OFFICE.md) enters through a bounded, owner-approved JSON import. Project bindings and projections use immutable events. An import never calls the source or dispatches an agent. The private operations.sqlite3 sidecar tracks maintenance without putting storage paths or host diagnostics into project history. It is disposable and excluded from database backups.
@@ -31,5 +41,7 @@ The [manual pilot](PILOT.md) uses the same code with loopback binding, an origin
 Python и SQLite позволяют начать с одного процесса без установки пакетов. Транзакция связывает смену исполнителя, контрольный снимок и журнал. Браузер можно закрыть после записи. Привязка задачи к проекту проверяется сервером. Каждому проекту соответствует своя политика подключения и свой ключ. Физически это одна база доверенного владельца. Для недоверенных пользователей и кодовых исполнителей нужна отдельная изоляция.
 
 Приложение не читает файлы по ссылкам. Материал добавляется явной загрузкой и выдаётся как данные. Система хранит поля решений и последнее заключение. Старые сведения остаются в истории. При смене провайдера переносится только проверенная сводка.
+
+На карте срок сравнивается с календарной датой устройства. Несовпадение версий решения и карточки требует проверки владельцем. Выборочная сверка Office сохраняет исходный пакет в закрытом журнале. Скачать для обзора можно отдельный отчёт с одними счётчиками.
 
 [Contract](ADAPTERS.md) · [Operations](DEPLOYMENT.md) · [Recovery](BACKUP-RESTORE.md) · [Security boundary](../SECURITY.md)

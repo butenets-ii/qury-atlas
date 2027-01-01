@@ -1,28 +1,48 @@
-# Office · ручной импорт / offline import
+# Office · выборочный импорт / selective offline import
 
 ## По-русски
 
-Владелец может перенести техническую сводку в один выбранный проект. Источник готовит полный JSON по схеме ниже. Atlas не опрашивает Office, не скачивает доказательства и не пишет в исходную систему. Предметные записи остаются у источника. Протокол сетевого обмена в [ADAPTERS.md](ADAPTERS.md) потребует отдельного согласования.
+Atlas сравнивает технический JSON с последней принятой сводкой одного проекта. Владелец решает, какие сведения сохранить. Atlas не опрашивает Office, не скачивает доказательства и не пишет в исходную систему. Предметные записи остаются у источника. Будущая [сетевая интеграция](ADAPTERS.md) потребует отдельного согласования.
 
-1. Для знакомства откройте два **отдельных тестовых проекта**. Загрузите первый встроенный пример в один проект, второй в другой. В примерах совпадает `TASK-101`, но карточки и доказательства независимы. Первый подтверждённый импорт навсегда закрепляет в этой базе пару `source` и `scope` за проектом. Не проверяйте примеры на нужном рабочем проекте.
-2. Для своего пакета получите ожидаемый SHA-256 отдельно по доверенному каналу. Сверьте исходный файл, укажите ожидаемый хеш и откройте предпросмотр. Смена кодировки, пробела или перевода строки меняет хеш. Если редактор изменил текст, вернитесь к исходному файлу. Хеш сверяет байты, личность отправителя он не подтверждает.
-3. Проверьте **проект, источник, область, время наблюдения, версию и каждую строку**. Предпросмотр ничего не записывает. После подтверждения Atlas сохраняет весь пакет атомарно. При конфликте сравните последнюю сводку с источником и повторите предпросмотр. Если выбрали неверную привязку, её нельзя заменить другим пакетом. Для возврата к прежнему состоянию используйте [отдельное восстановление](BACKUP-RESTORE.md) из копии до импорта.
+### Попробовать на примерах
 
-Новая задача попадает в очередь с первым разрешённым профилем, ролью `Review` и моделью `manual`. Состояние `done` у источника не закрывает задачу Atlas. При обновлении меняются только сведения Office в журнале. Заголовок карточки, локальный статус, заметки и исполнитель остаются у владельца. Изменение элемента или номера сборки повышает ревизию связанной задачи. Прежний ответ на пакет передачи требует сверки. Ревизия у карточки отражает последнее изменение этого элемента, в сводке проекта — последний принятый пакет.
+1. Возьмите два **отдельных тестовых проекта**. Предпросмотр ничего не записывает. Примите первый пример целиком в одном проекте, второй — в другом. У них совпадает `TASK-101`, но карточки и доказательства независимы.
+2. В первом проекте переименуйте локальную карточку `TASK-101`. Откройте третий пример, обновление первого источника до второй ревизии. Сравните пять строк. Изменение названия конфликтует с вашей правкой.
+3. Выберите состояние источника, название `TASK-101` и статус `TASK-102`. Подтвердите выбор. В принятой сводке появятся `ready`, `Verify restore` и `review`. Сборка и доказательство останутся прежними. Ваш заголовок сохранится в карточке.
+4. Повторите тот же импорт. Новых задач и записей журнала не появится. Для пересмотра отклонённых значений нужен пакет с большей ревизией.
 
-Принимайте только разрешённые обезличенные метаданные. Не используйте в псевдонимах имена, адреса, секреты или номера дел. Проверка формата не определяет смысл идентификаторов. Журнал, резервные копии и экспорт проекта содержат эти сведения. Для ручной передачи ZIP отметьте включение сведений Office, если получателю разрешено их видеть. По умолчанию эти сведения в отчёт не входят. Atlas не добавляет идентификаторы Office и хеши в запрос к модели. Ссылка на доказательство содержит только ID и заявленный хеш. Сам материал и его достоверность проверяют отдельно.
+### Свой пакет
+
+Получите ожидаемый SHA-256 отдельно по доверенному каналу. Укажите его при загрузке. Любой пробел, смена кодировки или перевода строки меняет хеш. Сверка подтверждает совпадение байтов, но не личность отправителя. Проверьте проект, источник, область, время наблюдения и каждую строку.
+
+- Первый принятый выбор, даже одно поле, закрепляет `source` и `scope` за проектом. Другим пакетом их не сменить. До первого импорта сделайте [резервную копию](BACKUP-RESTORE.md). Полный отказ записывается в журнал без привязки и без изменения рабочей сводки. Закрытие предпросмотра ничего не сохраняет.
+- Выбирайте `health` и `build` отдельно. До первого принятия их значения пусты. Новая задача выбирается целиком и попадает в очередь с первым разрешённым профилем, ролью `Review` и моделью `manual`.
+- Для существующей задачи отдельно выбираются `title`, `status` и `evidence`. Рабочая сводка объединяет выбранные значения с прежними. Локальный заголовок, статус, заметки и исполнитель сохраняются. Значение `done` у источника не закрывает задачу Atlas. Пропавший ID отмечается как конфликт без возможности удаления.
+- Изменение принятых сведений карточки или сборки у присутствующей в пакете задачи повышает её ревизию. Старый ответ на передачу потребует сверки. У карточки отображается ревизия последнего изменения её технических сведений. В сводке указаны ревизия и SHA-256 последнего частично или полностью принятого **входного файла**. Его хеш не описывает объединённую сводку.
+
+Принимайте только разрешённые обезличенные данные. Не кодируйте в псевдонимах имена, адреса, секреты и номера дел. В журнале, экспорте проекта и резервных копиях сохраняется исходный файл, включая отклонённые сведения. В ручной ZIP данные Office входят только при явном выборе. Atlas не добавляет служебные ID и хеши в запрос модели. Доказательство содержит ID и заявленный хеш. Сам материал и его достоверность проверяют отдельно.
 
 ## English
 
-The owner imports one complete technical snapshot into the selected project. Office keeps its own records. Atlas never polls the source, downloads evidence or writes back. A live connection would require separate authorization under the proposed [adapter contract](ADAPTERS.md).
+Atlas compares a technical JSON snapshot with the selected project's last accepted summary. The owner chooses what to keep. Office retains its business records. Atlas never polls the source, downloads proof files or writes back. A future [live adapter](ADAPTERS.md) would require separate approval.
 
-1. Try the two built-in samples in **two disposable projects**. Both use `TASK-101` with independent task identities and evidence. Confirming the first import permanently binds that project to a source and scope in this database. Use a fresh test project for each sample.
-2. Obtain the expected SHA-256 separately through a trusted channel. Check the original file, enter the expected digest and preview. Changes to encoding, whitespace or line endings affect the digest. Return to the original file if an editor changed the text. A checksum verifies bytes and cannot authenticate the sender.
-3. Check **project, source, scope, observation time, revision and each item** before confirming. Preview writes nothing. Apply commits the entire snapshot in one transaction. On conflict, reconcile the latest summary with the source and preview again. Imports cannot replace an existing binding. Recovery uses a [separate restore](BACKUP-RESTORE.md) from a pre-import backup.
+### Try the samples
 
-New tasks enter the local queue with the first allowed profile, the `Review` role and `manual` model. External `done` never confirms local completion. Updates preserve the owner's title, notes, status and assignment. A changed item or build advances the linked card revision, invalidating outstanding handoff replies. Each card records the last revision that changed that item. The project summary reflects the latest accepted package.
+1. Use **two disposable projects**. Preview writes nothing. Accept all of sample one in one project and sample two in the other. Their `TASK-101` IDs refer to independent cards and evidence.
+2. Rename the local `TASK-101` card in the first project. Preview sample three, an update of the first source to revision two. Compare the five changes. The external title conflicts with your edit.
+3. Select source health, the title of `TASK-101` and the status of `TASK-102`. Confirm. The summary should show `ready`, `Verify restore` and `review`. The previous build and evidence remain. The local card keeps your title.
+4. Repeat the same import. Atlas creates no additional tasks or events. To reconsider declined values, request a higher revision from the source.
 
-Use approved, anonymous technical aliases only. Never encode names, addresses, case numbers or secrets in IDs. Validation cannot infer their meaning. History, backups and project exports contain the metadata. For manual ZIP handoff, opt in to include Office metadata only if the recipient is authorized. The default report omits it. Atlas does not add source IDs or proof digests to provider prompts. Evidence consists of an ID and claimed digest only. Verify the actual material independently.
+### Review a package
+
+Obtain the expected SHA-256 separately through a trusted channel. Enter it when loading the file. Changes to encoding, whitespace or line endings affect the digest. A checksum verifies bytes and cannot authenticate the sender. Check the project, source, scope, observation time and each row.
+
+- Accepting even one field permanently binds that project to its `source` and `scope`. Make a [backup](BACKUP-RESTORE.md) before the first import. Rejecting everything records a decision without claiming a scope or changing the summary. Closing preview writes nothing.
+- Select `health` and `build` independently. Their values stay blank until first accepted. Each new task is a single choice. It enters the local queue with the first allowed profile, the `Review` role and `manual` model.
+- For existing tasks choose `title`, `status` and `evidence` separately. The working summary merges selected values with the previous ones. Updates preserve the local title, status, notes and assignment. External `done` never confirms local completion. A missing ID raises a conflict and preserves the card. Deletion is unavailable.
+- Accepting changes to an item or to the build for items present advances their card revision and invalidates outstanding handoff replies. Each card records the last revision that changed its technical details. The project summary shows the revision and digest of the latest fully or partly accepted **input file**. This digest does not describe the merged summary.
+
+Use approved anonymous aliases. Never encode names, addresses, case numbers or secrets in IDs. History, backups and project exports contain the original file, including declined data. Manual ZIP handoffs omit Office metadata unless you opt in. Atlas does not add technical IDs and hashes to provider prompts. Evidence consists of an ID and claimed digest. Verify the actual material independently.
 
 ## Формат / Format · `atlas-office-meta/2`
 
@@ -55,7 +75,7 @@ Use approved, anonymous technical aliases only. Never encode names, addresses, c
 | `build` | Три группы по 1–6 цифр / three groups of 1–6 ASCII digits separated by dots |
 | `health` | `ready`, `degraded`, `unavailable` |
 | `checkedAt` | UTC, `YYYY-MM-DDTHH:MM:SSZ`, без возврата назад / non-decreasing |
-| `items` | 0…64, полный список / all previously bound IDs required |
+| `items` | 1…64, пропущенные ID сохраняются / omitted IDs are retained |
 | `id` | `TASK-[1-9][0-9]{0,8}`, уникален в области / unique in scope |
 | `title` | Только словарь ниже / exact vocabulary below |
 | `status` | `queued`, `active`, `blocked`, `review`, `done` |
@@ -76,6 +96,20 @@ sha256sum office.json
 python3 -B tests/check_office.py
 ```
 
-Операция `officePreview` принимает `p`, `raw` и `sha256`. Операции `officeApply` дополнительно нужны `confirmed: true` и точное значение `preview` из ответа сервера. Сервер повторно проверяет хеш, привязку, состояние проекта и ревизии задач. Точный повтор последнего пакета возвращает `duplicate` без записи. Старая ревизия, новые байты той же ревизии, потеря ID, смена привязки или устаревший просмотр дают HTTP 409. Журнал хранит неизменяемые события `officeBinding`, `officeImport` и `officeStatus`.
+### API · совместимость / compatibility
 
-`officePreview` takes `p`, `raw` and `sha256`. `officeApply` also requires `confirmed: true` and the exact `preview` fingerprint returned by the server. The server rechecks the digest, binding, project state and linked card revisions. An exact replay of the latest package returns `duplicate` without writing. An older revision, changed bytes at the same revision, missing IDs, a binding mismatch or a stale preview returns HTTP 409. The append-only log records `officeBinding`, `officeImport` and `officeStatus`.
+`officePreview` принимает `p`, `raw` и `sha256`. В ответе `changes` каждая строка содержит `key, id, field, before, after, local, conflict, selectable`. Для `officeApply` добавьте `confirmed: true`, точное значение `preview` и массив уникальных ключей `accepted`. Разрешены только строки с `selectable: true`. Пустой массив означает явный отказ. Клиент 0.4 может опустить массив только при первом импорте, когда подтверждает всё.
+
+`officePreview` takes `p`, `raw` and `sha256`. Each entry in `changes` contains `key, id, field, before, after, local, conflict, selectable`. For `officeApply` add `confirmed: true`, the exact `preview` fingerprint and unique `accepted` keys from selectable rows. An empty array explicitly rejects all. A 0.4 client may omit this array only to confirm the entire first import.
+
+```json
+{"accepted": ["health", "TASK-101.title", "TASK-102.status"], "confirmed": true}
+```
+
+Сервер повторно проверяет состояние проекта и задач. Отсчёт ревизий и времени `checkedAt` идёт от последнего рассмотренного пакета той же пары в проекте, включая отказ. Календарного срока годности нет. Точный повтор возвращает `duplicate` без записи. Старая ревизия, смена решения для уже рассмотренной ревизии, конфликт привязки, устаревший просмотр и повтор ID доказательства после объединения дают HTTP 409.
+
+The server rechecks project and task state. Revision and `checkedAt` are compared against the last review of that source and scope in the project, including rejections. There is no wall-clock expiry. Exact replay returns `duplicate` without writing. Stale revisions, changing a recorded decision, binding conflicts, stale previews and duplicate evidence IDs after merging return HTTP 409.
+
+Журнал хранит `officeBinding`, `officeImport`, `officeRejected` и `officeStatus`. Схема БД 2 и JSON версии 2 сохранены. Отчёт считает выбранные и отклонённые строки. Конфликты учитываются отдельно и могут входить в любую из двух групп. Для событий 0.4 число принятых строк восстанавливается сравнением сводок. Отказы и конфликты в старых записях не фиксировались.
+
+The log records `officeBinding`, `officeImport`, `officeRejected` and `officeStatus`. Database schema 2 and version 2 JSON are unchanged. Reports count accepted and rejected rows. Conflicts can overlap either group. For 0.4 events the accepted count is reconstructed from consecutive summaries. Earlier events had no rejection or conflict counters.

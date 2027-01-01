@@ -13,7 +13,7 @@ deploy/Dockerfile deploy/compose.yaml deploy/qury-atlas-pilot.service deploy/pil
 docs/PILOT.md docs/HANDOFF.md docs/OFFICE.md docs/ADAPTERS.md docs/ARCHITECTURE.md docs/BACKUP-RESTORE.md docs/DECISIONS.md
 docs/DEPLOYMENT.md docs/PROVIDERS.md docs/ROADMAP.md docs/SOURCES-2.md docs/TASK-TREE.md docs/THIRD_PARTY_NOTICES.md
 web/app.css web/app.js web/index.html web/mark.svg
-tests/build_release.py tests/check_handoff.py tests/check_office.py tests/check_operations.py tests/ops.js tests/preview-office.png tests/check_browser.py tests/check_storage.py tests/check_adapter.py
+tests/build_release.py tests/check_handoff.py tests/check_office.py tests/check_operations.py tests/ops.js tests/preview-office.png tests/preview-plan.png tests/preview-diff.png tests/check_browser.py tests/check_storage.py tests/check_adapter.py
 tests/check_backup.py tests/scenario.js tests/preview-card.png tests/preview-desktop.png tests/preview-phone.png tests/preview-en.png
 """.split()
 
@@ -21,7 +21,7 @@ tests/check_backup.py tests/scenario.js tests/preview-card.png tests/preview-des
 def build():
     if not __debug__:
         raise SystemExit("Run without optimization to enable verification")
-    target=ROOT/"Qury-Atlas-0.4.0.zip"
+    target=ROOT/"Qury-Atlas-0.5.0.zip"
     content={}
     for name in FILES:
         path=ROOT/name

@@ -1,4 +1,4 @@
-# Qury Atlas 0.4.0 · Копия и восстановление / Backup and restore
+# Qury Atlas 0.5.0 · Копия и восстановление / Backup and restore
 
 **RU** · Одна копия SQLite охватывает все проекты, права, задачи, журнал, снимки и сами вложения. Файлы за внешними ссылками, служебные сеансы, код приложения и отдельный каталог `ATLAS_CONNECTIONS` в неё не входят. Храните копию, её контрольную сумму и номер релиза отдельно от репозитория. База не шифруется приложением. Краткий ZIP хранит контекст. Пакет передачи включает отмеченные файлы. Полный резерв выполняйте отдельно.
 
@@ -82,7 +82,7 @@ mkdir -m 700 "$trial" && ATLAS_DATA="$trial" python3 -B storage.py restore "$cop
 
 **EN** Use the server icon as owner to check SQLite and save a verified copy under `ATLAS_DATA/backups`. No automatic pruning. At five copies move an independently verified one off the application disk. A present flag checks file location and size only. Backup completion checks SQLite integrity, foreign keys and attachment hashes. The operations ledger and sessions stay on the original host. Use a local filesystem with atomic rename on Windows or hard-link support on Linux. An interrupted copy can leave a hidden partial file. Do not use it for recovery.
 
-**Pilot rehearsal on 0.4.0** · Use the original approved dedicated origin, an empty private destination, no provider configuration and a matching trusted backup. The origin marker is created before publishing the recovered database. Verify the paused state. Follow [the service procedure](PILOT.md) for the actual cutover.
+**Pilot rehearsal on 0.5.0** · Use the original approved dedicated origin, an empty private destination, no provider configuration and a matching trusted backup. The origin marker is created before publishing the recovered database. Verify the paused state. Follow [the service procedure](PILOT.md) for the actual cutover.
 
 ```sh
 export ATLAS_DATA="$HOME/atlas-pilot-rehearsal"

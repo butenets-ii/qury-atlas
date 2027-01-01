@@ -190,12 +190,12 @@ def layout(report, content, free, known):
                     and SERVICE.read_bytes() == content["deploy/" + UNIT]
                     and all(trusted(APP / name) for name in BASE))
         if matching:
-            # Recognize the original pilot and its two additional 0.4 modules.
+            # Recognize the original pilot and the two extra modules in 0.4 and 0.5.
             with (APP / "storage.py").open("rb") as src:
-                version = re.search(rb'^VERSION\s*=\s*"(0\.[34]\.0)"\s*$', src.read(8192), re.MULTILINE)
+                version = re.search(rb'^VERSION\s*=\s*"(0\.[345]\.0)"\s*$', src.read(8192), re.MULTILINE)
             report["installed_version"] = version[1].decode("ascii") if version else "unknown"
             matching = version is not None and all(
-                trusted(APP / name) if version[1] == b"0.4.0" else not present(APP / name)
+                trusted(APP / name) if version[1] in (b"0.4.0", b"0.5.0") else not present(APP / name)
                 for name in RUNTIME[len(BASE):])
         if matching and report["operator"] == "root":
             matching = (trusted(CONF / "runtime.env") and trusted(CONF / "pilot-admin.sh")

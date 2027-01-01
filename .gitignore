@@ -51,9 +51,11 @@
 !/tests/ops.js
 !/tests/preview-card.png
 !/tests/preview-desktop.png
+!/tests/preview-diff.png
 !/tests/preview-en.png
 !/tests/preview-office.png
 !/tests/preview-phone.png
+!/tests/preview-plan.png
 !/tests/scenario.js
 !/web/app.css
 !/web/app.js
