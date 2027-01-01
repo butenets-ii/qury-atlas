@@ -61,3 +61,16 @@ The [ICS export](CALENDAR.md) is a local download. It needs no account, subscrip
 `UPGRADE3` adds the `reviews` table. Startup saves a verified copy of schema 1 or 2 before upgrading. Keep the previous release with that copy for rollback.
 
 Отметка о прочтении принадлежит пользователю и проекту. Она не меняет решений, не подтверждает выполнение и не удаляет историю. Сводка на сегодня помогает выбрать следующее действие. Запуск остаётся за владельцем.
+
+## 0.8.0 · requests for the owner
+
+| Choice | Consequence |
+| --- | --- |
+| Keep a request on the assigned card and show it in [one owner queue](REQUESTS.md) | The task keeps its identity and assignment throughout the review. Project access still applies. |
+| Support manual entry and an offline form | The owner can record a performer's proposal without a provider connection. The owner must verify the source independently. |
+| Bind the proposed action and its scope to the reviewed context | A later edit can invalidate a choice even when the version label is unchanged. Earlier answers remain visible. |
+| Recheck the request and record the response in a transaction | A competing answer, retry or restart cannot apply a choice twice. Clarification leaves a trace for the next review. |
+| Reuse append-only events in schema 3 | Backups retain the record. Restore the pre-upgrade backup when returning to 0.7.0. |
+| Keep choices separate from execution | Reading the feed cannot approve a request. Approval cannot launch an agent, create a charge or grant access. |
+
+Владелец выбирает конкретный вариант в пределах записанного действия. Уточнения, отказ, отзыв запроса и принятый ответ остаются в журнале. Назначение сохраняется. После изменения контекста прежнего согласия недостаточно.

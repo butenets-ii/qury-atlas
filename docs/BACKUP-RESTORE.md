@@ -1,4 +1,10 @@
-# Qury Atlas 0.7.0 · Копия и восстановление / Backup and restore
+# Qury Atlas 0.8.0 · Копия и восстановление / Backup and restore
+
+## 0.8.0 · Решения владельца / Owner decisions
+
+**RU** Перед переходом с 0.7.0 сохраните её исходники и резерв базы. Схема 3 сохраняется. В резерве есть частные вопросы, основания и комментарии. После восстановления проверьте «Запросы», последний ответ и его статус. Восстановление возвращает состояние на момент копии. Сверьте более поздние решения вручную. Для отката используйте 0.7.0 с её резервом в отдельном чистом каталоге.
+
+**EN** Keep the 0.7.0 code and pre-upgrade backup. Schema 3 is unchanged. Backups contain private proposals, evidence and comments. After restoring, inspect Requests and verify the most recent answer and its state. Check for subsequent changes outside the backup before relying on it. Roll back with 0.7.0 and its own backup in an empty directory.
 
 ## 0.7.0 · Переход на схему 3 / Upgrade to schema 3
 

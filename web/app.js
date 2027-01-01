@@ -56,6 +56,7 @@ const modelName=m=>!m||m==="manual"?manual():m;
 const usd=n=>"$"+((Number(n)||0)/1e6).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:6});
 const spare=p=>(p.budget||0)-(p.spent||0)-(p.held||0);
 const eventName=k=>({
+  ownerRequest:tr("Запрос решения","Decision request"),
   calendar:tr("Файл календаря","Calendar file"),officeRejected:tr("Снимок отклонён","Snapshot declined"),officeBinding:tr("Источник Office","Office source"),officeImport:tr("Снимок Office","Office snapshot"),officeStatus:tr("Статус Office","Office status"),
   packet:tr("Пакет передачи","Handoff packet"),project:tr("Проект","Project"),create:tr("Назначение","Assignment"),handoff:tr("Передача","Handoff"),
   decision:tr("Решение","Decision"),snapshot:tr("Снимок","Snapshot"),note:tr("Сообщение","Message"),
@@ -101,11 +102,11 @@ function shell(page){
   const pin=favorites.length?favorites:activeProjects.slice(0,6);
   return `<aside>
     <a class="brand" href="#home"><img src="/mark.svg" alt="" width="37">Qury Atlas</a>
-    <nav aria-label="${tr("Навигация","Navigation")}">${nav("home",home(),"grid")}${nav("plan",tr("Карта задач","Task map"),"layers")}${nav("changes",inboxTitle(),"clock")}${nav("all",tr("Все задачи","All tasks"),"list")}${nav("queue",tr("Очередь","Queue"),"layers")}${nav("archive",tr("Архив","Archive"),"box")}${nav("map",tr("Справка","Guide"),"book")}</nav>
+    <nav aria-label="${tr("Навигация","Navigation")}">${nav("home",home(),"grid")}${nav("plan",tr("Карта задач","Task map"),"layers")}${B.owner?nav("requests",reqNav(),"flag"):""}${nav("changes",inboxTitle(),"clock")}${nav("all",tr("Все задачи","All tasks"),"list")}${nav("queue",tr("Очередь","Queue"),"layers")}${nav("archive",tr("Архив","Archive"),"box")}${nav("map",tr("Справка","Guide"),"book")}</nav>
     ${pin.length?`<section class="sideprojects"><h4>${favorites.length?tr("Избранное","Favorites"):tr("Мои проекты","My projects")}</h4>${pin.map(p=>`<a class="nav ${P?.p===p.p?"active":""}" href="#${projectURL(p)}">${letter(p,true)}<span>${esc(p.name)}</span></a>`).join("")}</section>`:""}
     <div class="foot">${btn("system",B.local?tr("На компьютере","Local"):tr("На сервере","Server"),"server","plain")}<small>Qury Atlas · ${esc(B.version)}</small></div>
   </aside><div class="body">
-  <header><label class="search">${icon("search")}<input id="search" type="search" placeholder="${tr("Найти проект или задачу","Find a project or task")}" aria-label="${tr("Поиск","Search")}" value="${esc(search)}"><kbd>/</kbd></label>
+  <header><label class="search">${icon("search")}<input id="search" type="search" placeholder="${page==="requests"?tr("Вопрос, действие, проект или ID","Question, action, project or ID"):tr("Найти проект или задачу","Find a project or task")}" aria-label="${tr("Поиск","Search")}" value="${esc(search)}"><kbd>/</kbd></label>
     <div class="tools">${pauseButton()}${locale()}<button data-a="system" class="user" title="${tr("Состояние и выход","Status and sign out")}" aria-label="${tr("Состояние и выход","Status and sign out")}">${icon("server")}</button></div>
   </header><main>${B.paused?`<div class="notice paused">${icon("pause")}${tr("Запуски на паузе во всех проектах. Картотека доступна.","Runs are paused across all projects. Your records remain available.")}</div>`:""}<div id="view"></div></main></div>`;
 }
@@ -134,7 +135,7 @@ const matches=(p,t)=>[p.p,p.name,p.summary,t?.t,t?.title,t?.role,t?.profile,t?.m
 const passes=(p,t)=>matches(p,t)&&(!filter||t.status===filter)&&(!profileFilter||t.profile===profileFilter)&&(!projectFilter||p.p===projectFilter);
 const findProjects=p=>matches(p)||p.tasks.some(t=>matches(p,t));
 function row(p,t,sub=false,tree=false){
-  const badge=locked(t)?`<small class="jobmark">${esc(jobName(t.job))}</small>`:"";
+  const badge=locked(t)?`<small class="jobmark">${esc(jobName(t.job))}</small>`:reqWaiting(t)?reqBadge(reqCurrent(t).status):"";
   return `<a class="taskrow ${sub?"child":""}" href="#${taskURL(p,t)}">
     <div><small>${esc(t.t)} ${tree?"":" · "+esc(p.name)}</small><strong>${sub?"↳ ":""}${esc(t.title)}</strong>${badge}
     ${tree&&t.deps.length?`<small>${tr("Зависит от","Depends on")} ${esc(t.deps.join(", "))}</small>`:""}</div>
@@ -181,12 +182,13 @@ const weekDay=(offset=0)=>{
 };
 const weekday=d=>d.toLocaleDateString(language==="ru"?"ru-RU":"en-GB",{weekday:"short"});
 const waiting=(p,t)=>active(t)&&t.deps.some(id=>!p.tasks.some(x=>x.t===id&&closed(x)));
-const risk=(p,t)=>active(t)&&(blocked(t)||waiting(p,t));
+const risk=(p,t)=>active(t)&&(blocked(t)||waiting(p,t)||reqWaiting(t));
 const review=t=>active(t)&&(t.status===B.states[3]||decisionNeedsReview(t));
 // Readiness is a view of the current cards. It never schedules work.
 function focusReason(p,t,today){
   if(!active(t))return "";
   if(t.job?.state==="unknown")return tr("Сверить итог запуска","Check the run outcome");
+  if(reqWaiting(t))return requestNames()[reqCurrent(t).status];
   if(decisionNeedsReview(t))return tr("Сверить решение с текущей версией","Review the decision against this version");
   if(t.status===B.states[3])return tr("Проверить результат","Review the result");
   if(blocked(t))return tr("Разобрать блокер","Review the blocker");
@@ -196,9 +198,10 @@ function focusReason(p,t,today){
 }
 function ownerFocus(today){
   return [
+    ...(B.owner?[["owner",tr("Только владелец","Owner only"),tr("Ждут решения","Awaiting a decision"),t=>active(t)&&reqCurrent(t)?.status==="pending"]]:[]),
     ["act",tr("Требуют внимания","Need attention"),tr("Сроки, вопросы, решения","Dates, questions, decisions"),(t,p)=>!!focusReason(p,t,today)],
     ["waiting",tr("Ждут зависимостей","Waiting on tasks"),tr("Открытые условия","Unfinished prerequisites"),(t,p)=>waiting(p,t)],
-    ["ready",tr("Можно продолжать","Ready to continue"),tr("Без известных препятствий","No known blockers"),(t,p)=>active(t)&&!locked(t)&&!waiting(p,t)&&!focusReason(p,t,today)]
+    ["ready",tr("Можно продолжать","Ready to continue"),tr("Есть доступный шаг","Independent work"),(t,p)=>canContinue(p,t)||active(t)&&!locked(t)&&!waiting(p,t)&&!focusReason(p,t,today)]
   ];
 }
 function focusView(today,count){
@@ -234,18 +237,20 @@ function commitment(p,t,today){
     <b>${esc(shortDate(t.due))}</b><small>${late?tr("Просрочено","Overdue"):t.due===today&&active(t)?tr("Сегодня","Today"):closed(t)?tr("Завершено","Completed"):""}</small>
     ${btn("schedule",B.owner&&active(t)&&!locked(t)?tr("Срок и история","Date & history"):tr("История","History"),"clock","plain",p.p+"/"+t.t)}</div>
     <div class="assignment"><div class="actions">${dot(t.status)}<span class="level ${esc(t.priority)}">${tr("Приоритет","Priority")} · ${priorityName(t.priority)}</span><small>${esc(t.t)}</small></div>
-    ${link(taskURL(p,t),["act","waiting","ready"].includes(horizon)?changeLabel(t):t.title,"task-link")}
+    ${link(taskURL(p,t),["act","waiting","ready","owner"].includes(horizon)?changeLabel(t):t.title,"task-link")}
     ${horizon==="act"?`<div class="focus-reason">${esc(focusReason(p,t,today))}</div>`:""}
+    ${reqCurrent(t)?`<div class="rq-plan">${reqBadge(reqCurrent(t).status)} ${link(taskURL(p,t)+"/request-"+reqCurrent(t).id,tr("Запрос","Request")+" #"+reqCurrent(t).id,"link")}</div>`:""}
+    ${canContinue(p,t)?`<div class="rq-next">${tr("Независимый шаг","Independent step")} · ${esc(reqCurrent(t).independent)} <small>· ${reqSource(reqCurrent(t))}</small></div>`:""}
     ${horizon==="waiting"?`<div class="focus-reason">${tr("Не завершены","Not complete")} · ${t.deps.filter(id=>!p.tasks.some(x=>x.t===id&&closed(x))).map(esc).join(", ")}</div>`:""}
-    ${risk(p,t)?`<div class="attention">${blocked(t)?esc((!["act","waiting","ready"].includes(horizon)&&t.questions)||tr("Задача заблокирована","Task blocked")):tr("Зависимости ещё открыты","Waiting on dependencies")}</div>`:""}
-    ${!["act","waiting","ready"].includes(horizon)&&t.next?`<div class="line-next">${esc(t.next)}</div>`:""}
+    ${(blocked(t)||waiting(p,t))?`<div class="attention">${blocked(t)?esc((!["act","waiting","ready","owner"].includes(horizon)&&t.questions)||tr("Задача заблокирована","Task blocked")):tr("Зависимости ещё открыты","Waiting on dependencies")}</div>`:""}
+    ${!["act","waiting","ready","owner"].includes(horizon)&&t.next?`<div class="line-next">${esc(t.next)}</div>`:""}
     <div class="relations">${ref?link(projectURL(p,"office"),ref.source+" / "+ref.id+" · r"+ref.revision,"link","book"):""}
     ${dep.map(id=>{
       const other=p.tasks.find(x=>x.t===id);
       const prefix=(t.parent===id?tr("Родитель","Parent"):"")+(t.parent===id&&t.deps.includes(id)?" · ":"")+(t.deps.includes(id)?tr("Зависит от","Depends on"):"");
       return other?link(taskURL(p,other),prefix+" "+id+" · "+stateName(other.status),"link"):"";
     }).join("")}</div>
-    ${!["act","waiting","ready"].includes(horizon)&&t.decision?`<details class="${needs?"attention":""}"><summary>${decisionNeedsReview(t)?tr("Сверить решение с версией","Check decision version"):tr("Решение","Decision")} #${esc(t.decisionRef?.id||"—")}</summary>
+    ${!["act","waiting","ready","owner"].includes(horizon)&&t.decision?`<details class="${needs?"attention":""}"><summary>${decisionNeedsReview(t)?tr("Сверить решение с версией","Check decision version"):tr("Решение","Decision")} #${esc(t.decisionRef?.id||"—")}</summary>
      <p>${esc(t.decision)}</p>${link(projectURL(p,"decisions"),tr("История решений","Decision history"),"link")}</details>`:""}</div>
     <div class="assignee">${person(t.profile)}<small>${esc(t.role)}</small></div></article>`;
 }
@@ -357,6 +362,7 @@ function calendarReview(data,res){
 let changeFilter="",sourceFilter="";
 const inboxTitle=()=>tr("Что изменилось","What's changed");
 const kinds=()=>({
+ request:requestTitle(),
  blocker:tr("Блокеры","Blockers"),due:tr("Сроки","Due dates"),assignment:tr("Назначения","Assignments"),
  status:tr("Статусы","Statuses"),decision:tr("Решения","Decisions"),attachment:tr("Вложения","Attachments"),
  office:"Office",priority:tr("Приоритеты","Priorities"),dependency:tr("Зависимости","Dependencies"),task:tr("Карточки","Cards")
@@ -385,6 +391,7 @@ function changeRow(p,r){
   const pair=(current,previous,name,fmt)=>{
     if(current!==undefined)notes.push(name+" · "+(previous!==undefined?fmt(previous)+" → ":"")+fmt(current));
   };
+  if(r.requestState)notes.push(tr("На момент записи","At the time")+" · "+requestNames()[r.requestState]);
   pair(r.due,r.previousDue,tr("Срок","Due"),shortDate);
   pair(r.priority,r.previousPriority,tr("Приоритет","Priority"),priorityName);
   if(r.profile!==r.previousProfile)pair(r.profile,r.previousProfile,tr("Профиль","Profile"),profileName);
@@ -402,7 +409,7 @@ function changeRow(p,r){
     stale:tr("Другая версия","Different version"),cancelled:tr("Отменено","Cancelled")+(r.cancelledBy?" · #"+r.cancelledBy:"")
   })[r.decisionState];
   const obstacle=({opened:tr("Новый блокер","New blocker"),changed:tr("Блокер изменён","Blocker changed"),resolved:tr("Блокер снят","Blocker resolved")})[r.blockerState];
-  const href=t?taskURL(p,t)+"/"+r.id:projectURL(p,r.categories.includes("office")?"office":"log");
+  const href=t?taskURL(p,t)+(r.kind==="ownerRequest"&&!B.owner?"":"/"+r.id):projectURL(p,r.categories.includes("office")?"office":"log");
   const label=t?changeLabel(t):tr("Открыть источник","Open source");
   const glyph=r.categories.includes("office")?"book":r.kind==="decision"?"check":r.blockerState?"flag":r.kind==="attachment"?"attach":r.kind==="handoff"?"swap":r.categories.includes("due")?"clock":"list";
   return `<article class="change-row" data-kind="${esc(r.kind)}">
@@ -462,6 +469,7 @@ function changesView(){
 }
 
 function overview(page){
+  if(page==="requests")return requestList();
   if(page==="changes")return changesView();
   if(page==="plan")return taskMap();
   if(page==="archive"){
@@ -535,6 +543,8 @@ function timeline(items){
       const older=!by&&m.version&&task?.version!==m.version;
       details=`<div class="verdict ${by||older?"void":""}">#${esc(e.id)} ${esc(state)} ${older?tr("Другая версия · нужна сверка","Different version · review"):by?"":tr("Действует","In force")}</div>`;
     }
+    if(e.kind==="ownerRequest")details=`<small>${tr("На момент записи","At the time")} · ${esc(requestNames()[m.status])} · #${esc(m.id||e.id)} · ${esc(reqVersion(m.context))}</small>
+      ${m.choice>=0?`<p>${esc(m.alternatives[m.choice])}</p>`:""}${m.comment?`<p>${esc(m.comment)}</p>`:""}`;
     if(m.packetId)details=`<small>${esc(m.packetId)}</small>`;
     if(T&&m.snapshot&&["snapshot","handoff"].includes(e.kind))details=btn("readSnapshot",tr("Открыть снимок","View snapshot"),"book","plain",m.snapshot);
     if(e.kind==="edit")details=`<details><summary>${tr("Изменённые поля","Changed fields")}</summary><pre>${esc(JSON.stringify(m.changes,null,2))}</pre></details>`;
@@ -549,7 +559,7 @@ function timeline(items){
     const run=D.runs?.find(r=>r.n===m.run);
     const info=[m.run?"№"+m.run:"",m.profile||run?.profile,m.role||run?.role,m.model||run?modelName(m.model||runModel(run)):"",m.version,m.cost!=null?usd(m.cost):""].filter(Boolean).join(" · ");
     return `<div id="event-${esc(e.id)}" class="entry ${esc(e.kind)}"><div class="meta"><b>${esc(e.author)}</b><span>${e.kind==="handoff"?icon("swap",16):""} ${esc(name)}</span><time datetime="${esc(e.at)}">${stamp(e.at)}</time></div>
-      <div class="text">${esc(eventBody(e))}</div>${m.newRun&&e.kind==="handoff"?`<div class="transfer">${icon("arrow",16)} ${esc(["№"+m.newRun,modelName(m.newModel)].join(" · "))}</div>`:""}<small>${esc(info)}</small>${m.evidence?evidenceLink(m.evidence,task):""}${details}</div>`;
+      <div class="text">${esc(eventBody(e))}</div>${m.newRun&&e.kind==="handoff"?`<div class="transfer">${icon("arrow",16)} ${esc(["№"+m.newRun,modelName(m.newModel)].join(" · "))}</div>`:""}<small>${esc(info)}</small>${m.evidence&&e.kind!=="ownerRequest"?evidenceLink(m.evidence,task):""}${details}</div>`;
   }).join("")||empty(tr("Пока нет записей","No entries yet"));
 }
 const mode=p=>p.connection?.enabled?(p.connection.kind==="test"?tr("Тест подключения · без ИИ","Connection test · no AI"):p.connection.model):tr("Провайдер не настроен","Provider not configured");
@@ -854,6 +864,158 @@ function previewForm(){
     field("json",tr("Или текст JSON","Or paste JSON"),"","area",65536),tr("Проверить","Check reply"),ident());
 }
 
+// A request records a decision. It never submits a job or grants a capability.
+const requestTitle=()=>tr("Запросы решений","Decision requests");
+const askTitle=()=>tr("Решение требуется","Request decision");
+const requestNames=()=>({
+  pending:tr("Ждёт владельца","Needs owner"),clarify:tr("Нужно уточнить","Needs detail"),
+  accepted:tr("Принято","Accepted"),stale:tr("Устарело","Outdated"),
+  rejected:tr("Отклонено","Rejected"),cancelled:tr("Отозвано","Withdrawn")
+});
+const requestActions=()=>({
+  open:askTitle(),revise:tr("Подать заново","Resubmit"),accept:tr("Принять","Accept"),
+  reject:tr("Отклонить","Reject"),clarify:tr("Запросить уточнение","Ask for detail"),cancel:tr("Отозвать","Withdraw")
+});
+const reqBadge=s=>`<span class="rq-badge ${esc(s)}">${esc(requestNames()[s])}</span>`;
+const reqCurrent=t=>t.requests?.[0];
+const reqWaiting=t=>["pending","clarify","stale"].includes(reqCurrent(t)?.status);
+const canContinue=(p,t)=>active(t)&&!locked(t)&&!waiting(p,t)&&!blocked(t)&&
+    ["pending","clarify"].includes(reqCurrent(t)?.status)&&!!reqCurrent(t).independent;
+const reqSource=r=>r.source==="file"?tr("Файл · автор не проверен","File · unverified author"):tr("Ручная запись","Manual entry");
+const reqVersion=c=>[c.version,"r"+c.rev,tr("Проект","Project")+" r"+c.projectRev,profileName(c.profile),c.role,"№"+c.run].filter(Boolean).join(" · ");
+const reqData=()=>all().flatMap(([p,t])=>(t.requests||[]).map(r=>({p,t,r})));
+const reqCount=()=>reqData().filter(({r})=>r.status==="pending").length;
+const reqNav=()=>tr("Запросы","Requests")+(reqCount()?" · "+reqCount():"");
+const reqFields=()=>({
+  question:[tr("Какой вопрос нужно решить?","What needs deciding?"),300],
+  arguments:[tr("Аргументы","Reasoning"),1200],
+  consequences:[tr("Последствия выбора","Trade-offs"),1000],
+  action:[tr("Предлагаемое действие","Proposed action"),500],
+  scope:[tr("Границы действия","Scope of this action"),500],
+  evidence:[tr("Основание или ссылка на доказательство","Evidence or reference"),500],
+  independent:[tr("Что можно делать без ответа","Independent step"),400]
+});
+const reqHint=()=>tr("Только запись в Atlas. Ответ не запускает работу и не даёт внешних прав.","Atlas records the decision only. No work starts and no external rights are granted.");
+function requestList(){
+  if(!B.owner)return empty(tr("Только владелец","Owner only"));
+  const data=reqData(),needle=search.trim().toLowerCase();
+  const scope=data.filter(({p,t,r})=>(!projectFilter||projectFilter===p.p)&&
+    [p.name,p.p,t.title,t.t,"#"+r.id,r.question,r.context.profile,r.context.role,r.context.version,r.action,r.scope]
+      .join(" ").toLowerCase().includes(needle));
+  const counts=s=>scope.filter(({r})=>!s||r.status===s).length;
+  const order=Object.keys(requestNames());
+  const visible=scope.filter(({r})=>!filter||r.status===filter).sort((a,b)=>
+     (a.r.status==="pending"?0:1)-(b.r.status==="pending"?0:1)||b.r.step-a.r.step);
+  return `<div class="title"><div><h1>${requestTitle()}</h1>
+    <p>${tr("Откройте вопрос, проверьте границы действия и выберите один вариант.","Open a question, verify the scope and choose one option.")}</p></div>
+    <div class="actions">${btn("rqRefresh",tr("Обновить","Refresh"),"clock")}</div></div>
+    <section class="panel rq-list"><div class="rq-head">
+      <div class="rq-tabs">${["","pending","clarify","stale"].map(s=>`<button class="plain" data-a="rqFilter" data-k="${s}" aria-pressed="${filter===s}">${requestNames()[s]||tr("Все","All")} <b>${counts(s)}</b></button>`).join("")}</div>
+      <div class="filters">
+      <select id="projectFilter" aria-label="${tr("Проект","Project")}">${options(["",...B.projects.map(x=>x.p)],projectFilter,tr("Все проекты","All projects"),id=>byId(id).name)}</select>
+      <select id="filter" aria-label="${tr("Статус","Status")}">${options(["",...order],filter,tr("Все статусы","All statuses"),s=>requestNames()[s])}</select></div></div>
+    ${visible.map(({p,t,r})=>`<a class="rq-item" href="#${esc(taskURL(p,t))}/request-${r.id}" data-state="${esc(r.status)}">
+      <div>${letter(p,true)}</div><div><div class="rq-ref">${esc(p.name)} · ${esc(t.title)}</div>
+      <h2>${esc(r.question)}</h2><div class="rq-scope">${esc(r.action)} · ${esc(r.scope)}</div>
+      <small>#${r.id} · ${esc(profileName(r.context.profile))} · ${esc(r.context.version||t.t)} · r${r.context.rev} · ${reqSource(r)}</small></div>
+      <div>${reqBadge(r.status)}<small>${esc(stamp(r.at))}</small></div>${icon("arrow",17)}</a>`).join("")||
+      empty(data.length?tr("По этим условиям запросов нет","No matching requests"):tr("В открытой задаче нажмите «Решение требуется», чтобы добавить первый вопрос.","Choose Request decision on an open card to add the first question."))}
+    </section><p class="rq-foot">${reqHint()}</p>`;
+}
+function reqDetails(r){
+  const info=Object.entries(reqFields()).filter(([k])=>k!=="question"&&r[k]);
+  return `<dl class="rq-detail">${info.map(([k,[label]])=>`<div><dt>${esc(label)}</dt><dd>${esc(r[k])}</dd></div>`).join("")}</dl>
+    <ol class="rq-choices">${r.alternatives.map((v,i)=>`<li class="${r.status==="accepted"&&r.choice===i?"picked":""}">${r.status==="accepted"&&r.choice===i?icon("check",16):""}${esc(v)}</li>`).join("")}</ol>`;
+}
+function reqHistory(r){
+  return `<details class="rq-history"><summary>${tr("История запроса","Request history")} · ${r.history.length}</summary>
+    ${r.history.map(x=>`<div><small>${esc(stamp(x.at))} · #${x.step} · ${esc(reqVersion(x.context))}</small>
+      <b>${esc(requestNames()[x.status])}</b> ${x.choice>=0?esc(x.alternatives[x.choice]):""}
+      ${x.comment?`<p>${esc(x.comment)}</p>`:""}
+      ${["open","revise"].includes(x.transition)?`<details><summary>${esc(x.question)} · ${reqSource(x)}</summary>${reqDetails(x)}</details>`:""}</div>`).join("")}</details>`;
+}
+function reqPanel(editable){
+  if(!B.owner)return "";
+  const [current,...past]=D.requests;
+  const canAsk=!current||["rejected","cancelled"].includes(current.status);
+  if(!current&&!editable)return "";
+  const controls=r=>{
+    const acts=r.status==="pending"?["accept","clarify","reject","cancel"]:["clarify","stale"].includes(r.status)?["revise","cancel"]:r.status==="accepted"?["cancel"]:[];
+    return acts.map(k=>btn("rqAction",requestActions()[k],k==="accept"?"check":"",k==="accept"||k==="revise"?"primary":k==="cancel"?"plain":"",k)).join("");
+  };
+  const card=(r,latest)=>`<article id="request-${r.id}" class="rq-card">
+      <div class="actions">${reqBadge(r.status)}<small>#${r.id} · ${esc(reqVersion(r.context))} · ${reqSource(r)}</small></div>
+      <h2>${esc(r.question)}</h2>
+      ${r.status==="stale"?`<div class="attention">${tr("Контекст изменился. Сначала проверьте и подайте запрос заново. Ранее","Context changed. Review and resubmit. Previously")} · ${esc(requestNames()[r.recorded])}<br>${r.context.related!==D.requestContext.related?tr("Изменились связанные задачи","Linked tasks changed"):r.context.projectRev!==D.requestContext.projectRev?tr("Изменился проект","Project changed"):tr("Изменилась карточка","Card changed")} · ${esc(reqVersion(D.requestContext))}</div>`:""}
+      ${r.comment?`<p class="rq-comment">${esc(r.comment)}</p>`:""}${reqDetails(r)}
+      ${latest&&editable?`<div class="actions">${controls(r)}</div>`:""}${reqHistory(r)}</article>`;
+  return `<section class="panel rq-panel"><div class="between"><div>${link("requests",requestTitle(),"link","flag")}
+    ${!current?`<small>${tr("Вопрос исполнителя и ответ владельца в этой задаче","The assigned profile’s question and your reply stay here")}</small>`:""}</div>
+    ${editable&&canAsk?btn("rqAction",askTitle(),"plus","","open"):""}</div>
+    ${current?card(current,true):""}${past.map(r=>`<details><summary>#${r.id} · ${esc(requestNames()[r.status])} · ${esc(r.question)}</summary>${card(r,false)}</details>`).join("")}</section>`;
+}
+function requestForm(action,imported=null){
+  const r=action==="open"?null:D.requests[0];
+  const record={p:P.p,t:T.t,action,context:D.requestContext,...(r?{id:r.id,step:r.step}:{})};
+  const editing=["open","revise"].includes(action);
+  const note=`<small>${esc(T.title)} · ${esc(reqVersion(D.requestContext))}</small>`;
+  let body=note;
+  if(editing){
+    record.source=imported?"file":"manual";
+    if(imported){
+      record.proposal=imported;
+      body+=`<div class="attention">${tr("Проверьте содержимое файла. Автор не подтверждён.","Review the file. The author has not been verified.")}</div>
+        <h3>${esc(imported.question)}</h3>${reqDetails(imported)}`;
+    }else{
+      const entry=k=>field(k,reqFields()[k][0],r?.[k]||"",["arguments","consequences"].includes(k)||r?.[k]?.includes("\n")?"area":"input",reqFields()[k][1],k!=="independent");
+      body+=`<small>${tr("Внесите вопрос вручную за назначенного исполнителя или передайте ему пустой бланк. Бланк содержит идентификаторы, роль и версию карточки.","Record a question for the assignee or send a blank form. The form includes IDs, role and card version.")}</small>
+      <div class="actions">${btn("rqBlank",tr("Бланк JSON","Blank JSON"),"zip")}${btn("rqFile",tr("Проверить файл","Review JSON"),"book")}
+        <input id="rqFile" type="file" accept=".json,application/json" hidden></div>
+        ${r?.comment?`<div class="rq-comment">${esc(r.comment)}</div>`:""}
+        ${entry("question")}${entry("arguments")}
+        ${field("alternatives",tr("Варианты · от 2 до 5, по одному на строку","Options · 2 to 5, one per line"),r?.alternatives.join("\n")||"","area",1504,true)}
+        ${entry("consequences")}${entry("action")}${entry("scope")}${entry("evidence")}${entry("independent")}`;
+    }
+  }else{
+    body+=`<h3>${esc(r.question)}</h3>${reqDetails(r)}`;
+    if(action==="accept")body+=`<fieldset class="rq-vote"><legend>${tr("Принять только этот вариант","Accept this option only")}</legend>
+      ${r.alternatives.map((v,i)=>`<label><input required type="radio" name="choice" value="${i}"><span>${esc(v)}</span></label>`).join("")}</fieldset>`;
+  }
+  if(action!=="open")body+=field("comment",action==="revise"?tr("Что уточнили","What changed"):tr("Комментарий","Comment"),"","area",1000,["clarify","reject","revise"].includes(action));
+  body+=`<small>${reqHint()}</small>`;
+  present("ownerRequest",requestActions()[action],body,editing?tr("Записать запрос","Record request"):requestActions()[action],record);
+}
+function requestBlank(){
+  const proposal=Object.fromEntries(Object.keys(reqFields()).map(k=>[k,""]));
+  proposal.alternatives=["",""];
+  const value={format:"atlas-owner-request/1",context:D.requestContext,proposal};
+  saveBlob(new Blob([JSON.stringify(value,null,2)],{type:"application/json"}),"request-"+T.t+".json");
+}
+async function requestFile(el){
+  const file=el.files[0],session=formState;
+  if(!file||busy)return;
+  busy=true;
+  try{
+    if(file.size>32768)throw Error(tr("Максимум 32 КиБ","Maximum 32 KiB"));
+    const raw=await file.text();
+    const preview=await api("previewRequest",{p:P.p,t:T.t,raw});
+    if(dialog.open&&session===formState){
+      if(JSON.stringify(preview.context)!==JSON.stringify(session.record.context))throw Error(tr("Обновите карточку","Refresh the task"));
+      requestForm(session.record.action,preview.proposal);
+    }
+  }catch(e){fail(e)}finally{el.value="";busy=false}
+}
+function requestData(record,f){
+  const result={...record};
+  if(f.has("comment"))result.comment=f.get("comment");
+  if(record.action==="accept")result.choice=f.has("choice")?Number(f.get("choice")):-1;
+  if(record.source==="manual"){
+    result.proposal=Object.fromEntries(Object.keys(reqFields()).map(k=>[k,f.get(k)]));
+    result.proposal.alternatives=f.get("alternatives").split("\n").map(v=>v.trim()).filter(Boolean);
+  }
+  return result;
+}
+
 function task(){
   const done=closed(T),archived=T.archived||P.archived,editable=B.owner&&!done&&!archived&&!locked(T);
   const actions=!B.owner||archived?"":locked(T)?"":done?btn("reopen",tr("Вернуть в очередь","Reopen"),"list"):
@@ -868,6 +1030,7 @@ function task(){
     <div class="title"><div><h1>${esc(T.title)}</h1><div class="actions">${dot(T.status)}${person(T.profile)}<span>${esc(T.role)} · №${esc(T.run)} · ${esc(modelName(T.model))}</span></div></div>
     <div class="actions">${btn("schedule",tr("Срок и история","Date & history"),"clock","",P.p+"/"+T.t)}${archive}${actions}</div></div>
     ${archived?`<div class="notice">${P.archived?tr("Проект в архиве","Project archived"):tr("Задача в архиве","Task archived")}</div>`:""}${jobPanel()}
+    ${reqPanel(editable)}
     ${handoffPanel(editable)}
     <div class="detail">
       <div class="flow">
@@ -911,6 +1074,11 @@ function draw(){
   if(T){
     const target=location.hash.split("/")[3];
     const item=/^\d+$/.test(target)?document.getElementById("event-"+target):null;
+    const selected=/^request-\d+$/.test(target)?document.getElementById(target):null;
+    if(selected){
+      const previous=selected.closest("details");if(previous)previous.open=true;
+      selected.classList.add("rq-selected");selected.scrollIntoView({block:"start"});
+    }
     const list=$("#timeline");
     if(item&&list.contains(item)){
       item.classList.add("picked-event");list.scrollTop+=item.getBoundingClientRect().top-list.getBoundingClientRect().top;
@@ -922,7 +1090,7 @@ function paint(){
   const old=$("#note textarea"),timeline=$("#timeline"),cursor=old&&[old.selectionStart,old.selectionEnd];
   const focus=old&&document.activeElement===old;
   const scroll=timeline&&timeline.scrollTop+timeline.clientHeight<timeline.scrollHeight-20?timeline.scrollTop:null;
-  document.title=(T?.title||P?.name||(location.hash.startsWith("#changes")?inboxTitle():location.hash==="#plan"?tr("Карта задач","Task map"):home()))+" · Qury Atlas";
+  document.title=(T?.title||P?.name||(location.hash==="#requests"?requestTitle():location.hash.startsWith("#changes")?inboxTitle():location.hash==="#plan"?tr("Карта задач","Task map"):home()))+" · Qury Atlas";
   root.innerHTML=shell(location.hash.slice(1).split("/")[0]||"home");draw();
   const note=$("#note textarea");
   if(note&&old&&old.dataset.task===taskURL(P,T)){
@@ -1071,6 +1239,11 @@ function pauseForm(p){
 }
 async function click(a,k){
   switch(a){
+    case "rqFilter":filter=k;draw();return;
+    case "rqAction":return requestForm(k);
+    case "rqBlank":return requestBlank();
+    case "rqFile":return $("#rqFile").click();
+    case "rqRefresh":return render();
     case "lang":
       language=tr("en","ru");
       document.documentElement.lang=language;
@@ -1222,6 +1395,7 @@ function micros(s){
   return value;
 }
 async function dataFor(op,record,f){
+  if(op==="ownerRequest")return requestData(record,f);
   if(op==="calendarPreview"){
     const picked=new Set(f.getAll("pick"));
     const items=record.candidates.filter(v=>picked.has(v.t));
@@ -1330,6 +1504,7 @@ document.addEventListener("submit",async e=>{
 });
 document.addEventListener("change",e=>{
   const el=e.target;
+  if(el.id==="rqFile")return requestFile(el);
   if(el.id==="changeType"){changeFilter=el.value;draw()}
   if(el.id==="changeSource"){sourceFilter=el.value;draw()}
   if(el.name==="pick")updatePick();

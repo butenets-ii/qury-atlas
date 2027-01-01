@@ -1,4 +1,4 @@
-# Qury Atlas 0.7.0 · architecture / карта
+# Qury Atlas 0.8.0 · architecture / карта
 
 ```text
 Browser   web/           hash routes, forms, project map, two UI languages
@@ -7,6 +7,7 @@ atlas.py                 HTTP, access boundary, CLI, instance lock
     │
 storage.py ─── SQLite    projects + grants → tasks → runs, history, snapshots
     │                    attachments (BLOB), jobs, global pause, reviews
+    ├── owner_requests.py   scoped requests → owner review → recorded outcome
     ├── project_changes.py   scoped feed from task and Office events
     ├── office.py        review → selected projection + immutable source audit
     ├── handoff.py       frozen packet + checked reply
@@ -24,7 +25,15 @@ adapters.py              disabled / local test / optional OpenAI Responses
 4. A job is unique by project, task and assignment. Before the worker starts, the server checks the model and profile, project and global pauses, dependencies and conservative reservation. Each job needs a fresh explicit approval. A second request cannot resubmit it. Workers do not have shell or file tools. The web server and adapters are trusted code in one process.
 5. Cancellations interrupt local waiting. An ambiguous charge holds the reservation until the owner reconciles it. On restart, interrupted jobs become unknown and execution pauses. A failed persistence attempt never repeats a model call. No new calls are automatically scheduled.
 6. Files remain in the scoped database. Brief ZIPs contain an assignment and JSON. The owner-only [packet workflow](HANDOFF.md) in handoff.py freezes a snapshot, decision states, selected attachment references and the expected reply revision in a single transaction. Its separate ZIP includes a reply template and selected file contents. Project ZIPs contain project records, event history and binary artifacts keyed by generated IDs. The mapping to original names and hashes is in each card. Database backups include file contents but exclude connection keys, browser sessions and deployment configuration.
-7. New databases start at schema 3. On startup `storage.initialize()` validates an existing schema 1 or 2 database and saves a verified copy in its data directory before migration. Schema 1 first runs `UPGRADE`. Both paths run `UPGRADE3` to add the read markers. Restore checks schema, integrity, foreign keys, attachment hashes and the project of each marker. It requires an empty target and leaves external execution paused. Returning to 0.6.0 requires that release's restore tool and a pre-migration copy.
+7. New databases start at schema 3. On startup `storage.initialize()` validates an existing schema 1 or 2 database and saves a verified copy in its data directory before migration. Schema 1 first runs `UPGRADE`. Both paths run `UPGRADE3` to add the read markers. Restore checks schema, integrity, foreign keys, attachment hashes and the project of each marker. It requires an empty target and leaves external execution paused. The 0.8.0 release keeps schema 3. To roll back to 0.7.0, use its restore tool and the pre-upgrade backup. Returning to 0.6.0 requires that release's restore tool and a pre-migration copy.
+
+## Owner decisions
+
+The [owner queue](REQUESTS.md) at `#requests` brings requests from the owner's task cards into one searchable view. The active profile identifies the assignment. The owner enters the request manually or imports an offline form. Both are human-mediated. The form provides no login, verified authorship or additional project grant.
+
+`owner_requests.py` tracks the proposal and its answers through append-only task events in schema 3. Each request binds the question, options, reasoning, consequences, evidence and scope to the original task context, including version, revision and assignment. The server checks the context and latest state inside the write transaction. A second answer cannot apply a choice again. Clarification, revision and withdrawal remain in history. A changed context requires a fresh review even if the displayed version string stays the same.
+
+The map separates work requiring the owner from steps that can proceed independently. The [changes feed](CHANGES.md) lets the user track request activity. A read marker has no effect on a request. An accepted choice records a decision in Atlas. It grants no access to external systems and cannot authorize a job, reserve funds or change the assignment.
 
 ## Project changes and read markers
 
@@ -38,7 +47,7 @@ adapters.py              disabled / local test / optional OpenAI Responses
 
 The browser builds [the weekly view](../tests/preview-week.png) at `#plan` from authorized, unarchived projects and tasks. A deadline is a calendar date (`YYYY-MM-DD`) on the task. The initial seven-day window uses today on the device plus six days. Moving the window, selecting a day and filtering change the displayed set. Results are grouped by project. Today's focus highlights decisions, deadlines, tasks without known blockers and dependencies that prevent progress. A task due today and an unfinished dependency can appear in both attention and waiting groups. These local suggestions create no scheduled jobs.
 
-Blocked work includes tasks with unfinished prerequisites. A parent controls hierarchy. An **Under review** status belongs to a task. The **For review** filter includes active tasks in that state as well as active tasks flagged for a version check. A version warning compares the latest decision's nonempty version with the current card version. It leaves the decision in force until the owner acts.
+Blocked work includes tasks with unfinished prerequisites. A parent controls hierarchy. An **Under review** status belongs to a task. The **For review** filter includes active tasks in that state as well as active tasks flagged for a version check. The ordinary decision warning compares the latest decision's nonempty version with the current card version. That warning alone cannot supersede a decision. Owner requests have an additional context check.
 
 Quick edits submit the date and priority (`high`, `normal`, `low`) under the same write checks as full card edits. An edit event stores previous and changed schedule values. Existing assignment records retain the profile and role for each run. Cards from previous releases default to normal priority.
 
@@ -71,6 +80,8 @@ The [manual pilot](PILOT.md) uses the same code with loopback binding, an origin
 Python и SQLite позволяют начать с одного процесса без установки пакетов. Транзакция связывает смену исполнителя, контрольный снимок и журнал. Браузер можно закрыть после записи. Привязка задачи к проекту проверяется сервером. Каждому проекту соответствует своя политика подключения и свой ключ. Физически это одна база доверенного владельца. Для недоверенных пользователей и кодовых исполнителей нужна отдельная изоляция.
 
 Приложение не читает файлы по ссылкам. Материал добавляется явной загрузкой и выдаётся как данные. Система хранит поля решений и последнее заключение. Старые сведения остаются в истории. При смене провайдера переносится только проверенная сводка.
+
+[Запрос решения](REQUESTS.md) связывает варианты, обоснование, последствия и границы действия с конкретной версией, редакцией карточки и назначением. Владелец сам вносит запрос или импортирует файл исполнителя. Авторство файла проверяют отдельно. В одной транзакции сервер сверяет контекст и состояние запроса, затем записывает ответ в историю. Повторный ответ не применяет выбор второй раз. После изменения контекста требуется новое согласование. Запись ответа не запускает исполнителя и не меняет его права.
 
 Во вкладке «Что изменилось» видны счётчики доступных проектов и события выбранного проекта. Для каждого пользователя и проекта схема 3 хранит отдельную отметку. Чтение её не меняет. Явное подтверждение охватывает не более 50 показанных событий. Новые события остаются непрочитанными, а история сохраняется.
 

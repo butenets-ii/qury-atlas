@@ -1,15 +1,23 @@
-# Release tree · 0.7.0
+# Release tree · 0.8.0
 
 - Workspace
   - Favorites, archive, search, filters, dependency queue and cross-project overview
   - Per-project profile policy, cost limits and pause controls
+- [Owner decisions](REQUESTS.md) · `#requests`
+  - Search, project and status filters, links to the original task
+  - Manual entry or offline JSON form for the assigned performer
+  - Question, reasons, tradeoffs, alternatives, scoped action, evidence and optional independent work
+  - One choice, rejection, clarification, revision or withdrawal with history on the same card
+  - Context checks, stale answers and repeat protection across restarts
+  - [Desktop](requests.png) and [narrow layout](requests-mobile.png)
 - [What's changed](CHANGES.md) · `#changes`
   - Unread counts across granted projects and [one open project](../tests/preview-changes.png)
   - Dates, priorities, blockers, dependencies, assignments, statuses and decision freshness
-  - Attachment and Office activity without message bodies, decision text or file names
+  - Request, attachment and Office activity without message bodies, decision text or file names
   - Read-only browsing and filtering, explicit acknowledgement of up to 50 oldest unread entries
   - Independent owner and reader markers per project, persisted across restarts
 - [Weekly view](../tests/preview-week.png) · `#plan`
+  - Work awaiting an owner decision and steps that can continue independently
   - Local suggestions for deadlines, decisions, tasks without known blockers and dependencies holding up work
   - Today and the next six days, week navigation, individual days and grouping by project
   - Overdue and undated tasks, blockers including unfinished prerequisites
@@ -47,3 +55,5 @@ Field Notes         P-FIELD
 ```
 
 A parent controls nesting. A dependency controls readiness. The weekly view links to both. Move the deadline of T-101 to tomorrow to find it under that day. Until T-101 is complete, its dependent T-102 has an unfinished prerequisite. Open **What's changed** for the studio and find the date change. Mark the unfiltered batch as read. The journal retains the edit and the second project keeps its own count.
+
+On the same T-101 card, choose **Request decision**. Compare two entrances for a single exhibition rehearsal. Leave label proofreading as an independent step. Review the request in `#requests`, ask for clarification and check the task history. A later change to the card requires fresh review. The example never calls a provider.

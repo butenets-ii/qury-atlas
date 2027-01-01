@@ -34,14 +34,18 @@
 !/docs/OFFICE.md
 !/docs/PILOT.md
 !/docs/PROVIDERS.md
+!/docs/REQUESTS.md
 !/docs/ROADMAP.md
 !/docs/SOURCES-2.md
 !/docs/TASK-TREE.md
 !/docs/THIRD_PARTY_NOTICES.md
+!/docs/requests-mobile.png
+!/docs/requests.png
 !/execution.py
 !/handoff.py
 !/office.py
 !/operations.py
+!/owner_requests.py
 !/project_changes.py
 !/storage.py
 !/tests/build_release.py
@@ -54,6 +58,7 @@
 !/tests/check_handoff.py
 !/tests/check_office.py
 !/tests/check_operations.py
+!/tests/check_requests.py
 !/tests/check_storage.py
 !/tests/ops.js
 !/tests/preview-calendar.png
@@ -69,6 +74,7 @@
 !/tests/preview-phone.png
 !/tests/preview-plan.png
 !/tests/preview-week.png
+!/tests/requests.js
 !/tests/scenario.js
 !/tests/week.js
 !/web/app.css

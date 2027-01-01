@@ -6,7 +6,7 @@ import re
 
 KINDS = ("create", "edit", "handoff", "confirm", "reopen", "archive", "import",
          "jobResult", "jobUnknown", "attachment", "decision", "officeImport",
-         "officeRejected", "officeStatus")
+         "officeRejected", "officeStatus", "ownerRequest")
 PRIORITIES = ("high", "normal", "low")
 OFFICE_STATES = ("queued", "active", "blocked", "review", "done")
 
@@ -130,6 +130,12 @@ def feed(db, p, after=0):
                 created[t] = item
                 groups.append("task")
             track(item, meta, state)
+        elif kind == "ownerRequest":
+            groups.append("request")
+            if meta.get("status") in ("pending","clarify","accepted","rejected","cancelled"):
+                item["requestState"] = meta["status"]
+            if meta.get("transition") in ("open","revise"):
+                item["source"] = "manual"
         elif kind == "decision" and t is not None:
             groups.append("decision")
             chain = decisions.setdefault(t, {})

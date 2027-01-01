@@ -428,3 +428,42 @@ nav{overflow-x:auto;min-width:0}.brand,.nav{flex:none}header .tools{flex-shrink:
 .batch-line,.day-heading,.read-footer{padding:12px}
 .read-footer button{width:100%}
 }
+
+/* Owner requests */
+.rq-head,.rq-tabs,.rq-plan,.rq-vote label,.rq-item>div:nth-child(3){display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rq-head{padding:16px 20px;justify-content:space-between;border-bottom:1px solid var(--line)}
+.rq-tabs{gap:3px}.rq-tabs button.plain{padding:9px 12px;font-size:14px}.rq-tabs button[aria-pressed=true]{background:var(--tint);color:#075748}
+.rq-tabs b{font-size:12px;font-weight:650}.rq-head .filters{margin:0;max-width:100%}.rq-head select{max-width:180px}
+.rq-item{display:grid;align-items:center;gap:16px;padding:23px;grid-template-columns:auto minmax(0,1fr) auto auto;overflow-wrap:anywhere}
+.rq-item+.rq-item{border-top:1px solid var(--line)}.rq-item:hover{background:#f5faf8}
+.rq-item>div:first-child{align-self:start}.rq-item>div:nth-child(3){align-items:end;flex-direction:column}.rq-item>svg{color:var(--muted)}
+.rq-item h2,.rq-card h2{margin:5px 0;font-size:19px;line-height:1.35;letter-spacing:-.25px}
+.rq-ref,.rq-foot{font-size:13px;color:var(--muted)}.rq-ref{font-weight:550}.rq-foot{margin:16px 4px}
+.rq-scope{font-size:14px;color:#425868;margin:3px 0 9px}.rq-badge{display:inline-flex;background:#eef1f4;color:#435566;font-size:13px;font-weight:600;line-height:1.45;padding:5px 10px;border-radius:9px;width:fit-content}
+.rq-badge.pending{background:#fff1d8;color:#844209}.rq-badge.accepted{color:#106355;background:var(--tint)}
+.rq-badge.clarify{color:#4059a6;background:#ebeffe}.rq-badge.rejected,.rq-badge.stale{background:#fcece8;color:#9c402c}
+.rq-panel{padding:18px 22px;margin:0 0 18px;overflow-wrap:anywhere}
+.rq-panel .between small,.rq-history small{display:block;margin:5px 0}.rq-panel .between{flex-wrap:wrap}
+.rq-card,.rq-panel>details,.rq-history{padding-top:14px;margin-top:14px;border-top:1px solid var(--line);scroll-margin-top:92px}
+.rq-selected h2{color:#085d51}.rq-history>div{border-left:2px solid var(--line);padding:6px 12px;margin:10px 0}
+.rq-detail{margin:12px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 22px}
+.rq-detail dt{font-size:13px;color:var(--muted)}.rq-detail dd{margin:3px 0 0}
+.rq-comment,.rq-next{background:#f2f6fa;border-radius:9px;padding:10px 13px;margin:12px 0 0}
+.rq-next{background:var(--tint);color:#105b4d;font-size:14px}.rq-plan{margin-top:9px;font-size:14px}
+.rq-vote,.rq-choices{margin:12px 0;display:grid;gap:7px;padding:0;border:0;min-width:0}.rq-vote legend{margin-bottom:6px;font-weight:600}
+.rq-vote label,.rq-choices li{padding:10px 13px;border:1px solid var(--line);border-radius:9px}
+.rq-vote label{cursor:pointer;flex-wrap:nowrap}.rq-vote input{width:18px;height:18px;flex:none;accent-color:var(--accent)}
+.rq-vote label:has(input:checked),.rq-choices .picked{background:var(--tint);border-color:#6ca597;color:#075748}
+.rq-choices li{list-style:decimal inside}.rq-choices svg{margin-right:6px;vertical-align:text-bottom}
+.rq-vote span,.rq-choices li,.rq-detail dd,.rq-comment,.rq-history p,.rq-card h2,.rq-scope,.rq-next{overflow-wrap:anywhere;white-space:pre-wrap}
+@media(min-width:950px){.triage:has(button:nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:949px){.triage:has(button:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){
+ .rq-item{grid-template-columns:minmax(0,1fr) auto;padding:17px;gap:10px}
+ .rq-item>div:first-child{display:none}.rq-item>div:nth-child(3){grid-column:1/-1;flex-direction:row;align-items:center}
+ .rq-item>svg{grid-column:2;grid-row:1}.rq-item h2,.rq-card h2{font-size:17px}
+ .rq-head,.rq-panel{padding:14px}.rq-head .filters,.rq-tabs{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+ .rq-tabs button.plain{white-space:normal;padding:8px 4px;font-size:13px}.rq-head .filters select{max-width:100%;width:100%}
+ .rq-detail,.triage:has(button:nth-child(4)){grid-template-columns:1fr}
+}
+@media(min-width:721px){.rq-head .filters{display:flex;flex-wrap:nowrap;gap:8px}.rq-head .filters select{width:152px;min-width:0}}

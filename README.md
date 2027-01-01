@@ -1,10 +1,10 @@
 <img src="web/mark.svg" width="52" alt="Qury Atlas mark">
 
-# Qury Atlas · 0.7.0
+# Qury Atlas · 0.8.0
 
 **Keep one task across different assistants.** Record a decision, freeze a brief and hand it to the next reviewer. Keep the same ID, artifacts, costs and conversation when you come back.
 
-[Русский](README.ru.md) · [Quick start](#quick-start) · [Provider policy](docs/PROVIDERS.md) · [Security](SECURITY.md) · [Release notes](CHANGELOG.md)
+[Русский](README.ru.md) · [Quick start](#quick-start) · [Owner decisions](docs/REQUESTS.md) · [Provider policy](docs/PROVIDERS.md) · [Security](SECURITY.md) · [Release notes](CHANGELOG.md)
 
 ![Qury Atlas with two fictional projects](tests/preview-en.png)
 
@@ -25,6 +25,17 @@ To initialize English examples and default to English in a new browser profile, 
 The default listener is `http://127.0.0.1:18861/`. The launcher opens a single-use sign-in link. A bookmark alone will not authenticate you. For a headless start use `python3 -B atlas.py --serve` and then `python3 -B atlas.py --issue` in a second terminal with the same environment. Use the private link locally. Do not forward it. For a remote host use [private HTTPS deployment](docs/DEPLOYMENT.md).
 
 If the port is taken, set `ATLAS_PORT` to a free port between 1024 and 65535 before both commands. Atlas never terminates another application. Close Atlas from the server menu in the local UI or press Ctrl+C in its own terminal. Closing the tab alone does not stop the service.
+
+## Ask the owner to choose
+
+1. In a test task, select **Request decision**. Enter the assigned performer's question manually or import their completed offline JSON form. Check the source yourself. A profile name or a file cannot verify who wrote the request.
+2. For example, ask which entrance to use for a rehearsal of the exhibition tour. Compare the east entrance (quieter) with the west entrance (shorter walk). Cite a dated floor plan, propose an option and limit the choice to one rehearsal. List anything that can continue meanwhile, such as proofreading labels.
+3. Open the [owner's queue](docs/REQUESTS.md) (`#requests`). Search or filter by project and status. Review the scope, evidence and version. Accept one option, decline, or ask for clarification. The task retains the comment and earlier exchanges. A request can also be withdrawn.
+4. Check **Task map** for work awaiting a choice and **What's changed** for updates. Marking an entry as read leaves the request open. If the context changes, review a fresh request. The old answer remains in history.
+
+The choice applies only to the recorded scope and version. It grants no external permissions, launches no model and makes no payment.
+
+[Desktop view in Russian](docs/requests.png) · [Narrow view in English](docs/requests-mobile.png)
 
 ## Catch up on one project
 
@@ -115,11 +126,13 @@ There is no autonomous scheduler. A job cannot be submitted twice under the same
 
 ## Back up, upgrade, recover
 
-**0.7.0 uses SQLite schema 3.** Install the complete release, including `project_changes.py` and the matching web files. Keep enough free space for a full copy of the database with attachments.
+**0.8.0 keeps SQLite schema 3.** Install the complete release, including `owner_requests.py`, `project_changes.py` and the matching web files. Leave space for a full database copy with attachments.
 
-1. Stop the existing service. Keep the 0.6.0 release and use its `python -B storage.py backup /path/to/new-copy.sqlite3` command with the existing data environment and a new destination. Keep an independent copy off the application disk.
-2. Extract 0.7.0 into a separate directory. Start with the existing `ATLAS_DATA`. If you used the default `state/`, point `ATLAS_DATA` to that original directory. Before upgrading a schema 1 or 2 database, Atlas validates it and saves a verified `schema1-*.sqlite3` or `schema2-*.sqlite3` copy in the data directory. Fresh databases start at schema 3.
-3. To roll back to 0.6.0, stop 0.7.0 and use **the 0.6.0 restore command** with the pre-migration backup and an empty data directory. Start 0.6.0 against the restored copy. Keep the schema 3 database separate. Restoring an old backup with 0.7.0 upgrades the restored data to schema 3.
+1. Stop Atlas. Keep 0.7.0 and run `python -B storage.py backup /path/to/new-copy.sqlite3` from that release with the existing data environment. Use a new destination. Store a separate copy on another disk.
+2. Extract 0.8.0 into a new directory. Start with the existing `ATLAS_DATA`. If you used the default `state/`, point `ATLAS_DATA` to that original directory. A 0.7.0 database requires no schema change. Before upgrading a schema 1 or 2 database, Atlas saves a verified `schema1-*.sqlite3` or `schema2-*.sqlite3` copy in the data directory.
+3. To roll back, stop 0.8.0. Keep its database separate. Use **the 0.7.0 restore command** with the pre-upgrade backup and an empty directory. Start 0.7.0 against that restored copy. It represents the moment of backup and excludes later work. The older app cannot interpret owner requests.
+
+To check the release in a test directory, run `python -B tests/check_requests.py` and, with a supported browser, `python -B tests/check_browser.py --requests`.
 
 [Recovery procedure](docs/BACKUP-RESTORE.md) · [Private deployment and Docker](docs/DEPLOYMENT.md) · [Contributing and tests](CONTRIBUTING.md)
 

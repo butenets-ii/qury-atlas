@@ -1,17 +1,19 @@
-# Qury Atlas 0.7.0
+# Qury Atlas 0.8.0
 
-**Personal change review and today's focus**
+## Решения владельца
 
-- See unread changes by project, filter by source or category and follow an event to its card. Decisions show cancellations and version mismatches. Attachment entries omit filenames and contents.
-- Mark just the displayed batch as read. Later arrivals, other projects and other users keep their own state across restarts.
-- Use Task map to compare work needing attention, open dependencies and cards with no known blockers. No notifications, worker launches or remote connections.
+Откройте задачу и нажмите **Решение требуется**. Внесите вопрос вручную или проверьте заполненный исполнителем бланк JSON. В **Запросах** доступны поиск и фильтры. Сверьте варианты, доказательства, действие и его границы. Выберите один вариант, попросите уточнение, отклоните или отзовите запрос. При изменении контекста требуется новое решение. На карте видны ожидающие ответа задачи и отдельные шаги, доступные исполнителю.
 
-Extract **Qury-Atlas-0.7.0.zip** in a new directory. Use Python 3.11+ and `Start-Atlas.cmd` or `python3 -B atlas.py --open`. Back up before upgrading. SQLite schemas 1 and 2 migrate to 3 with an additional checked copy. Roll back with the previous code and pre-upgrade database. See README.md and docs/CHANGES.md.
+Ответ остаётся в Atlas. Он не запускает модель, не проводит платёж и не даёт внешних прав. Автор файла не проверен. Доступ к полному журналу запросов есть только у владельца.
 
-**Личный обзор изменений и фокус на сегодня**
+## Owner decisions
 
-- В «Что изменилось» видны непрочитанные события доступных проектов. Отфильтруйте их по типу или источнику, откройте запись в карточке и проверьте актуальность решения.
-- Подтверждение относится только к показанной порции событий текущего проекта. Поступившие позже события останутся непрочитанными. Отметка сохраняется после перезапуска.
-- Карта показывает задачи, требующие внимания, незавершённые зависимости и работу без известных препятствий. Рассылок и автоматических запусков нет.
+Open a task and choose **Request decision**. Record a question manually or review a JSON form filled out by the assignee. Search **Requests**, review evidence and scope, choose one option, ask for clarification, reject or withdraw. Context changes invalidate prior acceptance. The task map distinguishes work waiting for the owner from independent steps. The activity feed omits proposal text.
 
-Распакуйте полный архив в новую папку. Перед переходом на SQLite 3 сохраните старый код и резерв. Для отката восстановите копию до миграции средствами прежней версии. Подробности в README.ru.md и docs/CHANGES.md.
+Files carry no verified identity. Only the owner can record a decision. A choice cannot start a model, spend money or authorize external work.
+
+## Установка / Installation
+
+Распакуйте **Qury-Atlas-0.8.0.zip** в новую папку. Нужен Python 3.11+ с SQLite. Запустите `Start-Atlas.cmd` в Windows или `python3 -B atlas.py --open` в Linux. Сохраните отдельную копию до обновления. Для возврата используйте 0.7.0 вместе с прежней копией базы.
+
+Extract **Qury-Atlas-0.8.0.zip** into a new folder. Use Python 3.11+ with SQLite. Run `Start-Atlas.cmd` on Windows or `python3 -B atlas.py --open` on Linux. Back up before upgrading. Schema 3 remains unchanged. Roll back with 0.7.0 and its pre-upgrade database. See `docs/REQUESTS.md` for the form and version rules.

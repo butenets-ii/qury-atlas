@@ -1,5 +1,12 @@
 # Changes
 
+## 0.8.0
+
+- Added a searchable owner queue, in-card versioned decisions, offline JSON forms and read-only previews.
+- Added clarification, revision, scoped acceptance, rejection and withdrawal with append-only history. Conflicting answers fail in the same transaction.
+- Added owner-only and independent work to the task map. Feed entries omit proposal text.
+- Kept SQLite schema 3. Restore the original backup to roll back. No new runtime dependencies.
+
 ## 0.7.0
 
 - Added per-user project review, source and category filters, decision labels and exact event links. Confirmation advances only the displayed batch.

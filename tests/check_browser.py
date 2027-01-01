@@ -44,7 +44,7 @@ def start():
         stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf-8",
         creationflags=subprocess.CREATE_NO_WINDOW)
     line=proc.stdout.readline()
-    assert line.startswith("Qury Atlas 0.7.0 http://127.0.0.1:"),line
+    assert line.startswith("Qury Atlas 0.8.0 http://127.0.0.1:"),line
     address=line.split()[-1]
     try:
         yield
@@ -93,7 +93,7 @@ def access():
     send("task",403,cookie=viewer,p="P-STUDIO",t="T-101")
     send("zip",403,cookie=viewer,p="P-STUDIO",t="T-101",rev=1)
     send("note",403,cookie=viewer,p="P-FIELD",t="T-201",rev=1,run=1,text="x")
-    for op in ("operations","createBackup","checkDatabase","calendarPreview","calendarExport","officeReport","officeSample","officePreview","officeApply","providerPlan"):
+    for op in ("operations","createBackup","checkDatabase","calendarPreview","calendarExport","officeReport","officeSample","officePreview","officeApply","providerPlan","previewRequest","ownerRequest"):
         send(op,403,cookie=viewer,p="P-FIELD")
     send("task",404,cookie=owner,p="P-FIELD",t="T-101")
     send("newTask",400,cookie=owner,p="P-FIELD",title="test",profile="Astra",role="QA",
@@ -125,10 +125,47 @@ if __name__=="__main__":
         sys.path.insert(0,str(ROOT))
         import atlas
         assert atlas.DATA==work/"state"
-        for f in ["atlas.py","storage.py","adapters.py","execution.py","handoff.py","office.py","operations.py","calendar_export.py","project_changes.py","Start-Atlas.cmd"]:
+        for f in ["atlas.py","storage.py","adapters.py","execution.py","handoff.py","office.py","operations.py","calendar_export.py","project_changes.py","owner_requests.py","Start-Atlas.cmd"]:
             shutil.copy2(ROOT/f,work/f)
         shutil.copytree(ROOT/"web",work/"web")
-        if "--changes" in sys.argv:
+        if "--requests" in sys.argv:
+            app=work/"web/app.js"
+            source=app.read_bytes()
+            def sample(cookie,p,t,question,action,scope,answer=None):
+                key=dict(cookie=cookie,p=p,t=t)
+                def ctx():
+                    return send("task",**key)["requestContext"]
+                proposal=dict(question=question,arguments="A/B",alternatives=["A","B","C"],
+                    consequences="45 min",action=action,scope=scope,evidence="Demo #2")
+                row=send("ownerRequest",action="open",source="manual",context=ctx(),proposal=proposal,**key)
+                if answer:
+                    send("ownerRequest",action=answer,comment="Layout B",context=ctx(),
+                         id=row["id"],step=row["step"],**({"choice":1} if answer=="accept" else {}),**key)
+            with start():
+                old=access()
+                sample(old,"P-FIELD","T-201","Какой формат удобнее для наблюдений?","Подготовить шаблон","Одна страница дневника","clarify")
+                sample(old,"P-FIELD","T-202","Сколько дней показать на развороте?","Сравнить два макета","Только черновики","accept")
+                sample(old,"P-STUDIO","T-102","Добавить к подписям короткое описание?","Обновить макет этикетки","Первый зал, три экспоната")
+                if "--preview" in sys.argv:
+                    app.write_bytes(source+b'\nsetTimeout(()=>location.hash="requests",800);\n')
+                    browser(1440,"requests")
+                app.write_bytes(source+(TESTS/"requests.js").read_bytes())
+                browser(1440,"requests-wide","requests-ok")
+            with start():
+                send("board",401,cookie=old)
+                browser(500,"requests-narrow","requests-restart-ok")
+            if "--preview" in sys.argv:
+                atlas.AUTH=work/"qa-check-en"/"state"/"local-auth.sqlite3"
+                os.environ["ATLAS_DATA"]=str(atlas.AUTH.parent)
+                os.environ["ATLAS_SAMPLE"]="en"
+                app.write_bytes(source+b'\nsetTimeout(()=>location.hash="requests",800);\n')
+                with start():
+                    cookie=send("login",code=ticket())
+                    sample(cookie,"P-STUDIO","T-101","Which gallery opens the tour?","Draft a route","One guided visit")
+                    sample(cookie,"P-FIELD","T-201","How should we record sightings?","Compare layouts","One journal page","clarify")
+                    sample(cookie,"P-STUDIO","T-102","Should we add a second line?","Update labels","Three draft labels","accept")
+                    browser(500,"requests-mobile")
+        elif "--changes" in sys.argv:
             app=work/"web/app.js"
             source=app.read_bytes()
             with start():

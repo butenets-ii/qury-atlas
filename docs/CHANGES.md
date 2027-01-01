@@ -35,3 +35,9 @@ The view includes card changes, status and blocker transitions, question edits, 
 - `changes` with no project returns project counts and review times for the current principal. Provide `p` to receive a batch in `selected.rows` and a process-bound receipt. There is no global acknowledgement endpoint.
 - `markChanges` requires that same project, the receipt fields and `confirmed: true`. The receipt is bound to the principal, project, old cursor and the exact last event ID shown. Retrying a completed batch is harmless. A stale or invalid receipt requires refresh. Neither operation rewrites the event log.
 - Run `python -B tests/check_changes.py` for the offline check. On Windows with Edge, `python -B tests/check_browser.py --changes` exercises the isolated application through its launcher.
+
+## 0.8.0
+
+**RU** Фильтр «Запросы решений» показывает статус в момент записи. За текущим статусом перейдите к карточке. В ленте нет вопроса, доказательства или комментария. Автор файла не проверен.
+
+**EN** Decision requests show the state at the time of the event. Open the task for the current state. The feed omits question, evidence and comment text. File authors are unverified.

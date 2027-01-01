@@ -1,4 +1,4 @@
-# Qury Atlas 0.7.0 — сторонние компоненты и первоисточники
+# Qury Atlas 0.8.0 — сторонние компоненты и первоисточники
 
 Qury Atlas is original code under the [MIT license](../LICENSE). The references below informed design choices. No code, branding, fonts, enterprise features, bundled runtime or dependencies from these projects are distributed. Python, SQLite and the browser are provided by the operator. The Docker base image is a separate download.
 
@@ -59,6 +59,10 @@ The review workflow, task map and updated fixtures are original to this project.
 ## 0.6.0
 
 Weekly review and calendar generation are original code using the Python standard library and browser APIs. The file format follows [RFC 5545](https://www.rfc-editor.org/rfc/rfc5545). No new runtime dependencies.
+
+## 0.8.0
+
+Owner requests, offline forms, tests and screenshots are original Atlas materials under MIT. The standard library and browser provide the JSON, SQLite, file and DOM interfaces. No additional third-party code or packages are distributed.
 
 ## 0.7.0
 

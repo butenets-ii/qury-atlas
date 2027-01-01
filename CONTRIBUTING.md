@@ -10,3 +10,7 @@ Use Python 3.11+ with the standard library, SQLite and a modern browser. A clean
 6. Explain any test you could not run. Follow [SECURITY.md](SECURITY.md) for vulnerability reports.
 
 The project is distributed under the [MIT license](LICENSE). Only submit material you can license on those terms.
+
+## Decision checks
+
+Run `python -B tests/check_requests.py` with synthetic data. On Windows with Edge use `python -B tests/check_browser.py --requests`. Keep proposal text out of the reader view and feed. Ensure a repeated submission cannot change a recorded outcome.

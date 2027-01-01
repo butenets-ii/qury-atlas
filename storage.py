@@ -47,7 +47,7 @@ for table in ("events","snapshots"):
                    " BEGIN SELECT RAISE(ABORT,'append only'); END;\n")
 
 
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 UPGRADE = """
 CREATE TABLE controls(id INTEGER PRIMARY KEY CHECK(id=1),paused INTEGER NOT NULL);
 INSERT INTO controls VALUES(1,0);
@@ -491,6 +491,8 @@ def board(db,actor):
         p=row["p"]
         obj=get_project(db,actor,p)
         obj["connection"]=connection(p) if actor=="owner" else dict(enabled=False,kind="blocked",model="",reason="",reserve=0)
+        from owner_requests import Register
+        register=Register(db,obj) if actor=="owner" else None
         obj["tasks"]=[]
         refs={}
         for ev in db.execute("""SELECT t,meta FROM events WHERE p=? AND kind='officeStatus'
@@ -507,6 +509,10 @@ def board(db,actor):
                 priority=doc.get("priority","normal"),run=doc["run"],
                 decision=doc.get("decision",""),decisionRef=last.get(task["t"]),
                 **{k:doc[k] for k in ("title","status","profile","role","parent","deps","next","questions","version")}))
+            if register:
+                row=obj["tasks"][-1]
+                row["requests"]=[{k:r[k] for k in ("id","step","at","status","recorded","source","question","action","scope","independent","context")}
+                                 for r in register.cards(row)]
         projects.append(obj)
     return dict(projects=projects,profiles=PROFILES,states=STATES,owner=actor=="owner",
                 provider="Провайдер не настроен",mode="Manual",version=VERSION,
@@ -522,6 +528,13 @@ def history(db,p,t=None):
         params+=(t,)
     return [dict(row,meta=json.loads(row["meta"])) for row in
             db.execute(query+" ORDER BY id",params)]
+
+
+def visible_history(db,actor,p,t=None):
+    entries=history(db,p,t)
+    if actor!="owner":
+        entries=[e for e in entries if e["kind"]!="ownerRequest"]
+    return entries
 
 
 def project_archive(db,project):
@@ -646,7 +659,7 @@ def api(db,actor,d):
     if op in ("project","officePreview","officeApply","officeSample","officeReport"):
         import office
         if op=="project":
-            entries=history(db,p)
+            entries=visible_history(db,actor,p)
             for entry in entries:
                 if entry["kind"] in ("officeRejected","officeImport"):
                     audit=entry["meta"].get("audit",{})
@@ -691,6 +704,12 @@ def api(db,actor,d):
     t=clean(d,"t",32,True)
     a=get_task(db,p,t)
     from handoff import archive, decisions, make_packet, receipt, reply
+    if op=="previewRequest":
+        from owner_requests import preview
+        return preview(db,project,a,d)
+    if op=="ownerRequest":
+        from owner_requests import change
+        return change(db,project,a,d)
     if op=="makePacket":
         return receipt(make_packet(db,project,a,d))
     if op=="packetZip":
@@ -700,9 +719,12 @@ def api(db,actor,d):
     if op=="task":
         from execution import prompt
         from office import reference
-        events=history(db,p,t)
+        events=visible_history(db,actor,p,t)
         c=context(project,a)
-        return dict(task=dict(a,files=files(db,p,t),job=job(db,p,t,a["run"])),
+        from owner_requests import Register
+        register=Register(db,project) if actor=="owner" else None
+        return dict(requestContext=register.context(a) if register else None,
+                    requests=register.cards(a,True) if register else [],task=dict(a,files=files(db,p,t),job=job(db,p,t,a["run"])),
                     events=events,office=reference(db,p,t),projectRev=project["rev"],decisions=decisions(events),context=c,outbound=prompt(a) if actor=="owner" else "",assignment=assignment(c),assignmentEn=assignment(c,"en"),
                     runs=[dict(x) for x in db.execute("SELECT * FROM runs WHERE p=? AND t=? ORDER BY n",(p,t))])
     if op=="download":
@@ -790,7 +812,7 @@ def initialize():
                 copy_database(DB,DATA/(uid("schema"+str(version))+".sqlite3"))
                 db.executescript("BEGIN IMMEDIATE;\n"+(UPGRADE if version==1 else "")+UPGRADE3)
                 for row in db.execute("SELECT p FROM projects"):
-                    event(db,row["p"],None,"upgrade","Atlas 0.7.0",author="Atlas")
+                    event(db,row["p"],None,"upgrade","Atlas "+VERSION,author="Atlas")
         require(db.execute("PRAGMA user_version").fetchone()[0]==3,"Неизвестная версия базы")
         if not db.in_transaction:
             db.execute("BEGIN IMMEDIATE")
