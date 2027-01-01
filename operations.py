@@ -54,7 +54,7 @@ def finish(key,path=None,error=""):
 def started():
     with ledger() as db:
         db.execute("""UPDATE operations SET outcome='error',reason='interrupted',at=?
-                      WHERE action IN ('backup','check','startup') AND outcome='pending'""",(st.now(),))
+                      WHERE action IN ('backup','check','startup','testRestore','prepareRollback') AND outcome='pending'""",(st.now(),))
     key=uuid.uuid4().hex
     begin(key,"startup")
     finish(key)
@@ -150,6 +150,9 @@ def status(server,fault):
 
 def handle(server,actor,d,fault):
     st.require(actor=="owner","Только владелец / Owner only",403)
+    if d["op"] in ("recoveryList","testRestore","prepareRollback"):
+        import recovery
+        return recovery.handle(d)
     if d["op"]=="createBackup":
         return backup(d)
     if d["op"]=="checkDatabase":

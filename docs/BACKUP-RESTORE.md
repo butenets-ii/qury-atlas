@@ -1,4 +1,10 @@
-# Qury Atlas 0.10.0 · Копия и восстановление / Backup and restore
+# Qury Atlas 0.11.0 · Копия и восстановление / Backup and restore
+
+## 0.11.0 · Проверка резерва / Test restore
+
+**RU** Откройте [пробное восстановление](RECOVERY.md). Для отката данных после проверки подготовьте отдельную копию и сохраните её SHA-256. Следуйте процедуре ниже с закрытым рабочим приложением и пустой целевой папкой. Для отмены обновления сохраните код 0.10.0 и его резерв до установки. Восстановите их вместе в отдельном каталоге. Папки данных разных запусков не должны совпадать.
+
+**EN** Start with a [test restore](RECOVERY.md). To roll back data, prepare a separate copy and keep its digest. Use the procedure below with the application stopped and a fresh target directory. To undo the upgrade, restore the 0.10.0 pre-upgrade backup with that release in a separate directory. Never share a working directory between instances.
 
 ## 0.10.0 · Возврат после переноса / Recovery after transfer
 

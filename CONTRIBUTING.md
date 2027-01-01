@@ -22,3 +22,7 @@ Use `python -B tests/check_merge.py` and, on Windows with Edge, `python -B tests
 ## Project transfer
 
 Run `python -B tests/check_transfer.py` and, on Windows with Edge, `python -B tests/check_browser.py --transfer`. Use synthetic projects and independent data directories. Confirm stale previews, invalid references, duplicate imports and local edits cannot overwrite destination data. Never attach a private transfer archive to a public issue.
+
+## Recovery rehearsal
+
+Use `python -B tests/check_recovery.py` and on Windows with Edge `python -B tests/check_browser.py --recovery`. Test with disposable data only. Check that the original database checksum and backup are unchanged, project boundaries survive and retries cannot replace an occupied folder. Never publish backups, receipts, private operations logs or working reports.

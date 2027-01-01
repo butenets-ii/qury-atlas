@@ -1,4 +1,4 @@
-# Qury Atlas 0.10.0 · architecture / карта
+# Qury Atlas 0.11.0 · architecture / карта
 
 ```text
 Browser   web/           hash routes, forms, project map, two UI languages
@@ -14,6 +14,7 @@ storage.py ─── SQLite    projects + grants → tasks → runs, history, sn
     ├── handoff.py       frozen packet + checked reply
     ├── reply_merge.py   snapshot + reply + current card → field review
     └── calendar_export.py   single-project preview → confirmed ICS file
+recovery.py              backup → private test restore → optional paused copy
 execution.py             explicit approval → reservation → one submission
     │
 adapters.py              disabled / local test / optional OpenAI Responses
@@ -27,7 +28,15 @@ adapters.py              disabled / local test / optional OpenAI Responses
 4. A job is unique by project, task and assignment. Before the worker starts, the server checks the model and profile, project and global pauses, dependencies and conservative reservation. Each job needs a fresh explicit approval. A second request cannot resubmit it. Workers do not have shell or file tools. The web server and adapters are trusted code in one process.
 5. Cancellations interrupt local waiting. An ambiguous charge holds the reservation until the owner reconciles it. On restart, interrupted jobs become unknown and execution pauses. A failed persistence attempt never repeats a model call. No new calls are automatically scheduled.
 6. Files remain in the scoped database. Brief ZIPs contain an assignment and JSON. The owner-only [packet workflow](HANDOFF.md) in handoff.py freezes a snapshot, decision states, selected attachment references and the expected reply revision in a single transaction. Its separate ZIP includes a reply template and selected file contents. Project ZIPs contain project records, event history and binary artifacts keyed by generated IDs. The mapping to original names and hashes is in each card. Database backups include file contents but exclude connection keys, browser sessions and deployment configuration.
-7. New databases start at schema 3. On startup `storage.initialize()` validates an existing schema 1 or 2 database and saves a verified copy in its data directory before migration. Schema 1 first runs `UPGRADE`. Both paths run `UPGRADE3` to add the read markers. Restore checks schema, integrity, foreign keys, attachment hashes and the project of each marker. It requires an empty target and leaves external execution paused. The 0.10.0 release keeps schema 3. To roll back to 0.9.0, use its restore tool and the pre-upgrade backup. Returning to 0.6.0 requires that release's restore tool and a pre-migration copy.
+7. New databases start at schema 3. On startup `storage.initialize()` validates an existing schema 1 or 2 database and saves a verified copy in its data directory before migration. Schema 1 first runs `UPGRADE`. Both paths run `UPGRADE3` to add the read markers. Restore checks schema, integrity, foreign keys, attachment hashes and the project of each marker. It requires an empty target and leaves external execution paused. The 0.11.0 release keeps schema 3. To roll back to 0.10.0, use its restore tool and the pre-upgrade backup. Returning to 0.6.0 requires that release's restore tool and a pre-migration copy.
+
+## Test restore and prepare rollback
+
+From **Atlas status**, the owner selects a panel-created backup for [Test restore](RECOVERY.md). `recovery.py` uses a private temporary copy without starting a listener or connecting to external services. The exercise leaves the production database and selected backup untouched. Separate trusted files can be checked locally with `python -B recovery.py check FILE --sha256 HEX` using an independently recorded digest.
+
+The report covers SHA-256, SQLite integrity, tasks, relationships, assignments, history, decisions and attachments. Counts for the live database and backup help estimate the effect of a rollback. They cannot establish that the content is identical.
+
+**Prepare rollback** requires separate confirmation. If the live database has changed, the owner must repeat the rehearsal. Preparation repeats validation and produces a paused copy under `ATLAS_DATA/rollback-ready/atlas.sqlite3`. Atlas never replaces the active database during this procedure. Returning to an older software version requires its matching code and pre-upgrade backup.
 
 ## Transfer one project
 
@@ -98,6 +107,8 @@ The [manual pilot](PILOT.md) uses the same code with loopback binding, an origin
 Python и SQLite позволяют начать с одного процесса без установки пакетов. Транзакция связывает смену исполнителя, контрольный снимок и журнал. Браузер можно закрыть после записи. Привязка задачи к проекту проверяется сервером. Каждому проекту соответствует своя политика подключения и свой ключ. Физически это одна база доверенного владельца. Для недоверенных пользователей и кодовых исполнителей нужна отдельная изоляция.
 
 Приложение не читает файлы по ссылкам. Материал добавляется явной загрузкой и выдаётся как данные. Система хранит поля решений и последнее заключение. Старые сведения остаются в истории. При смене провайдера переносится только проверенная сводка.
+
+[Пробное восстановление](RECOVERY.md) доступно владельцу в панели «Состояние Atlas». Проверка временной копии не открывает порт, не подключается к внешним службам и не меняет рабочую базу. Отчёт показывает результаты проверок и счётчики обеих баз. При изменении рабочей базы пробу нужно повторить. После отдельного подтверждения «Подготовить откат» Atlas снова проверяет данные и создаёт копию на паузе в `ATLAS_DATA/rollback-ready/atlas.sqlite3`. Переключения на неё не происходит.
 
 [Перенос проекта](TRANSFER.md) начинается с проверки состава и согласия владельца. В архив входят тексты и загруженные файлы. Права, подключения и сеансы не переносятся. При импорте сначала видна сводка. Сверьте SHA-256 с доверенным источником. Повтор не создаёт дубликата, конфликт ID блокирует запись. После резервирования базы Atlas одной транзакцией добавляет новый проект на паузе. Для отката восстановите прежнюю базу отдельно. Восстановление охватывает все проекты на момент резервирования.
 

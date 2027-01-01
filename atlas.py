@@ -188,7 +188,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         require(self.server.runtime!="pilot" or op not in ("probe","execute"),
                 "Пилот работает вручную / Manual pilot only",403)
-        if op in ("operations","checkDatabase","createBackup"):
+        if op in ("operations","checkDatabase","createBackup","recoveryList","testRestore","prepareRollback"):
             return self.respond(operations.handle(self.server,actor,data,execution._fault.is_set()))
         if op=="probe":
             return self.respond(execution.probe(actor,data))

@@ -36,15 +36,15 @@ def decode(raw):
     return json.loads(raw.decode("utf8"), object_pairs_hook=strict)
 
 
-def capture(db, p):
+def capture(db, p, *, rehearsal=False):
     def rows(sql):
         return [dict(r) for r in db.execute(sql, (p,))]
-    for table, limit in (("tasks",500),("events",10000),("attachments",MAX_FILES),
+    for table, limit in (("tasks",500),("events",13000 if rehearsal else 10000),("attachments",MAX_FILES),
                          ("snapshots",2000),("runs",3000),("jobs",3000)):
         check(db.execute("SELECT count(*) FROM "+table+" WHERE p=?",(p,)).fetchone()[0] <= limit)
     size = db.execute("SELECT coalesce(sum(length(meta)+length(body)),0) FROM events WHERE p=?",(p,)).fetchone()[0]
     size+=sum(db.execute("SELECT coalesce(sum(length(doc)),0) FROM "+table+" WHERE p=?",(p,)).fetchone()[0] for table in ("tasks","snapshots"))
-    check(size<=2*MAX_JSON)
+    check(size<=2*MAX_JSON+(MIB if rehearsal else 0))
     project = rows("SELECT p,rev,doc FROM projects WHERE p=?")[0]
     project["doc"]=dict(st.project_fields(json.loads(project["doc"])),office="")
     data = dict(format=FORMAT, project=project, tasks=rows("SELECT p,t,rev,doc FROM tasks WHERE p=? ORDER BY t"),
@@ -57,7 +57,7 @@ def capture(db, p):
     for row in data["tasks"]:
         row["doc"]=dict({"model":"manual","archived":False,"due":"","priority":"normal"},**row["doc"])
     for row in data["jobs"]:
-        st.require(row["state"] not in st.BUSY,"Сначала сверьте запуски / Reconcile runs first",409)
+        st.require(row["state"] not in st.BUSY or rehearsal and row["state"]=="unknown","Сначала сверьте запуски / Reconcile runs first",409)
         row["error"]=""
     for e in data["events"]:
         if e["kind"]=="project":

@@ -681,6 +681,10 @@ function runtimeName(){
   return B.local?tr("На компьютере","Local computer"):B.runtime==="pilot"?tr("Закрытый пилот","Private pilot"):tr("Контейнер Linux","Linux container");
 }
 const operationLabel=id=>({
+  testRestore:tr("Пробное восстановление","Test restore"),prepareRollback:tr("Подготовка отката","Rollback preparation"),
+  changed:tr("Повторите проверку","Check again"),restore:tr("Сбой восстановления","Restore failed"),
+  capacity:tr("Превышен размер","Size limit"),missing:tr("Копия недоступна","Unavailable backup"),
+  records:tr("Ошибка сверки записей","Record check failed"),checksum:tr("Ошибка SHA-256","SHA-256 mismatch"),timeout:tr("Истекло время проверки","Timeout"),
   startup:tr("Запуск Atlas","Atlas started"),check:tr("Проверка БД","Database check"),backup:tr("Резервная копия","Backup"),cliBackup:tr("Копия через CLI","CLI backup"),
   copy:tr("Ошибка копирования или проверки","Copy or validation failed"),limit:tr("Перенесите копию в другое хранилище","Move a backup to separate storage"),
   space:tr("Мало места на диске","Insufficient disk space"),directory:tr("Проверьте каталог копий","Check backup directory"),
@@ -704,7 +708,8 @@ async function systemStatus(){
     <small>${tr("С момента","Started")} ${stamp(x.started)} · SQLite ${(x.dbBytes/1048576).toFixed(2)} MiB · ${tr("свободно","free")} ${x.freeMiB} MiB</small>
     ${x.check?operationLine(x.check):""}
     <div class="actions">${btn("checkDatabase",tr("Проверить БД","Check database"),"check")}
-    ${btn("backupForm",tr("Создать копию","Create backup"),"box","primary")}</div>
+    ${btn("backupForm",tr("Создать копию","Create backup"),"box","primary")}
+    ${btn("recoveryList",recoveryTitle(),"clock")}</div>
     <h3>${tr("Последняя проверенная копия","Last validated backup")}</h3>
     ${back?`<div class="office-ref"><b>${stamp(back.at)} · ${back.size} B</b>
       <small>${back.name?esc(back.name)+(back.present?"":" · "+tr("перемещена или изменена","moved or changed")):tr("Путь хранится у оператора","Location known to the operator")}</small>
@@ -716,6 +721,70 @@ async function systemStatus(){
   return present("",tr("Состояние Atlas","Atlas status"),main+details+
     `<div class="actions">${btn("logout",tr("Выйти","Sign out"))}${B.local&&B.owner?btn("stop",tr("Остановить Atlas","Stop Atlas"),"close","plain"):""}</div>`,"");
 }
+
+const recoveryTitle=()=>tr("Пробное восстановление","Test restore");
+const recoveryErrors=()=>({
+  checksum:tr("SHA-256 не совпал. Сохраните файл для разбора и выберите другую копию.","SHA-256 mismatch. Keep this file for review and select another backup."),
+  missing:tr("Файл недоступен. Обновите список копий.","Backup unavailable. Refresh the list."),
+  capacity:tr("Превышен предел размера или числа записей. См. docs/RECOVERY.md.","Size or record limit exceeded. See docs/RECOVERY.md."),
+  space:operationLabel("space"),database:tr("Проверьте схему SQLite, связи и контрольные суммы вложений.","Check SQLite schema, references and attachment hashes."),
+  restore:tr("Не удалось запустить временный экземпляр. Проверьте диск и права.","Could not restore the temporary instance. Check disk and permissions."),
+  records:tr("Не прошла сверка записей или превышены лимиты. Сохраните оригинал и проверьте другую копию.","Record checks failed or limits were reached. Preserve the original and check a different backup."),
+  timeout:tr("Проверка превысила 45 секунд. Попробуйте автономную проверку.","The 45 second check timed out. Try an offline review.")
+});
+function readyNotice(r){
+  return `<div class="move-hash"><b>${tr("Папка отката занята","Rollback folder in use")}</b>
+    <code>rollback-ready/atlas.sqlite3</code>
+    ${r.ok?`<small>${tr("Проверенная копия на паузе. SHA-256 подготовленного файла","Paused copy. Prepared file SHA-256")}</small><code>${esc(r.sha256)}</code>`:
+    `<p>${tr("Целостность не подтверждена. Не используйте эту папку.","Integrity unverified. Do not use this folder.")}</p>`}
+    <small>${tr("Автоматической замены нет. Перед следующей подготовкой оператору нужно сохранить папку отдельно.","No automatic replacement. Have the operator preserve this folder separately before preparing another.")}</small></div>`;
+}
+async function recoveryList(){
+  const r=await api("recoveryList");
+  return present("",recoveryTitle(),`<div class="recovery">
+    <div class="move-intro"><b>${tr("Выберите резервную копию","Choose a backup")}</b>
+    <p>${tr("Atlas проверит SHA-256 и откроет копию во временном экземпляре без сети. Рабочая база останется на месте.",
+            "Atlas checks SHA-256 and opens a temporary instance offline. Your working database stays in place.")}</p></div>
+    ${r.ready?readyNotice(r.ready):""}
+    ${r.copies.length?r.copies.map(x=>`<article class="copy-row"><div class="between"><strong>${stamp(x.at)}</strong>
+      ${btn("testRestore",tr("Проверить","Test"),"check","",x.name)}</div>
+      <small>${esc(x.name)} · ${Math.ceil(x.size/1024)} KiB</small><code>${esc(x.sha256)}</code></article>`).join(""):
+      `<p>${tr("В этом хранилище пока нет копий, созданных из панели.","This workspace has no backups created from the dashboard yet.")}</p>${btn("backupForm",tr("Создать копию","Create backup"),"box","primary")}`}
+    <small>${tr("Для отдельного файла используйте команду из docs/RECOVERY.md. Загрузка баз через браузер отключена.",
+      "For an independent file see docs/RECOVERY.md. Database uploads are disabled.")}</small>
+    <div>${btn("system",tr("Состояние Atlas","Atlas status"),"box","plain")}</div></div>`,"");
+}
+function recoveryReport(r,prepared=false){
+  const back=btn("recoveryList",tr("К списку копий","Back to backups"),"clock","plain");
+  if(!r.ok)return present("",recoveryTitle(),`<div class="recovery" data-check="failed"><h3>${tr("Восстановление не подтверждено","Restore not verified")}</h3>
+    <p class="recover-warn">${esc(recoveryErrors()[r.reason]||operationLabel(r.reason))}</p><div>${back}</div></div>`,"");
+  const can=!r.ready&&!r.live.unknown;
+  const stats=[["projects","Проекты","Projects"],["tasks","Задачи","Tasks"],["events","События","Events"],["decisions","Решения","Decisions"],
+    ["files","Вложения","Attachments"],["snapshots","Снимки","Snapshots"],["runs","Назначения","Assignments"],["requests","Записи запросов","Request events"]];
+  const headline=prepared?tr("Копия для отката готова","Rollback copy prepared"):tr("Копия восстановлена","Backup restored");
+  const text=prepared?tr("Рабочая база не менялась. Для перехода потребуется остановка и отдельный запуск оператором.",
+        "The working database is unchanged. Switching requires a manual stop and separate start by the operator."):
+    tr("Временный экземпляр проверен и удалён. Рабочая база не менялась.","Temporary instance checked and removed. Working database unchanged.");
+  return present(can?"prepareRollback":"",recoveryTitle(),`<div class="recovery" data-check="${prepared?"prepared":"verified"}">
+    <div class="recover-pass" role="status">${icon("check",22)}<div><h3>${headline}</h3><p>${text}</p></div></div>
+    ${r.ready?readyNotice(r.ready):""}
+    <div class="between"><strong>${stamp(r.at)}</strong><small>SQLite · ${Math.ceil(r.size/1024)} KiB</small></div>
+    <table><thead><tr><th>${tr("Состав","Contents")}</th><th>${tr("В копии","Backup")}</th><th>${tr("Сейчас","Live")}</th></tr></thead>
+    <tbody>${stats.map(([key,ru,en])=>`<tr><th scope="row">${tr(ru,en)}</th><td>${r.counts[key]}</td><td class="${r.counts[key]!==r.live[key]?"changed":""}">${r.live[key]}</td></tr>`).join("")}</tbody></table>
+    <small>${tr("Проверены связи задач, журнал, решения и байты вложений. Счётчики относятся к моменту копирования. Равные числа не гарантируют одинаковый текст.",
+      "Checked task links, history, decisions and attachment bytes. Backup counts precede restore events. Equal counts can hide edits.")}</small>
+    ${r.counts.unknown||r.live.unknown?`<p class="recover-warn">${tr("Запуски для сверки в копии и сейчас","Runs to reconcile, backup and live")} · ${r.counts.unknown} / ${r.live.unknown}</p>`:""}
+    <div class="move-hash"><small>${tr("Исходная копия","Source backup")} · SHA-256 ✓</small><code>${esc(r.sha256)}</code></div>
+    ${can?`<p class="recover-impact">${tr("Подготовка заново проверит резерв и сохранит отдельную базу всех проектов на паузе. В ней не будет более поздних правок. Переключения не произойдёт.",
+      "Preparing repeats the check and saves a separate paused copy of all projects. Later edits stay in the live database. Atlas will not switch automatically.")}</p>`:""}
+    <div class="actions">${back}${btn("saveRecovery",tr("Скачать отчёт","Save report"),"box","plain")}</div></div>`,
+    can?tr("Подготовить откат","Prepare rollback"):"",{name:r.name,seal:r.seal,report:r});
+}
+function recoveryDownload(){
+  const {seal,...report}=formState.record.report;
+  saveBlob(new Blob([JSON.stringify({format:"qury-atlas/recovery-1",...report},null,2)],{type:"application/json"}),"atlas-recovery.json");
+}
+
 function backupForm(){
   return present("createBackup",tr("Создать резервную копию?","Create backup?"),
     `<p>${tr("В копию попадут все проекты и загруженные материалы. Atlas проверит целостность и сохранит файл в backups на том же диске. Сеансы и ключи не входят.",
@@ -1530,6 +1599,18 @@ async function click(a,k){
     }
     case "system":return systemStatus();
     case "backupForm":return backupForm();
+    case "recoveryList":return recoveryList();
+    case "saveRecovery":return recoveryDownload();
+    case "testRestore":{
+      const button=[...dialog.querySelectorAll('[data-a="testRestore"]')].find(b=>b.dataset.k===k);
+      const label=button.textContent;
+      button.textContent=tr("Проверка…","Testing…");button.disabled=true;
+      try{
+        const result=await api(a,{name:k});
+        if(dialog.open&&button.isConnected)return recoveryReport(result);
+      }finally{button.textContent=label;button.disabled=false}
+      return;
+    }
     case "checkDatabase":{
       const r=await api(a);await systemStatus();
       toast(operationLabel(r.reason||r.outcome));return;
@@ -1613,6 +1694,7 @@ async function dataFor(op,record,f){
     if(!f.has("consent"))throw Error(tr("Нужно подтверждение","Confirmation required"));
     return {...record,confirmed:true};
   }
+  if(op==="prepareRollback")return {name:record.name,seal:record.seal,confirmed:true};
   if(op==="ownerRequest")return requestData(record,f);
   if(op==="calendarPreview"){
     const picked=new Set(f.getAll("pick"));
@@ -1691,6 +1773,7 @@ document.addEventListener("submit",async e=>{
   try{
     const data=await dataFor(op,record,f);
     const res=["inspectTransfer","applyTransfer"].includes(op)?await uploadProject(op,data):await api(op,data);
+    if(op==="prepareRollback")return recoveryReport(res,true);
     if(op==="inspectTransfer")return transferReview(res,data.file);
     if(op==="applyTransfer"){
       dialog.close();await render();

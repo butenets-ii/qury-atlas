@@ -1,8 +1,15 @@
-# Release tree · 0.10.0
+# Release tree · 0.11.0
 
 - Workspace
   - Favorites, archive, search, filters, dependency queue and cross-project overview
   - Per-project profile policy, cost limits and pause controls
+- [Test restore](RECOVERY.md)
+  - Owner selects a backup created through **Atlas status**
+  - Private temporary copy without a listener, provider connections or writes to the live database
+  - SHA-256, SQLite, task links, assignments, history, decisions, attachments and counts for both databases
+  - Repeat the rehearsal after a live change. Confirm **Prepare rollback** separately to recheck and create a paused copy at `ATLAS_DATA/rollback-ready/atlas.sqlite3`
+  - Offline check for a trusted file with `python -B recovery.py check FILE --sha256 HEX`
+  - [Desktop](recovery.png) and [narrow layout](recovery-mobile.png)
 - [Transfer one project](TRANSFER.md)
   - Source overview and consent before creating a private ZIP with free text and attachments
   - SHA-256 comparison and destination preview, project-scoped identifiers and conflict checks
@@ -73,3 +80,5 @@ On the same T-101 card, choose **Request decision**. Compare two entrances for a
 For a separate test on T-101, create a **Handoff packet**. Edit the next step on the card. Return a different `changes.next` in `reply.json`. Open **Packet reply**. Compare the three values, keep your local next step and defer the result. Reopen the review from the task map.
 
 For a transfer trial, choose **Transfer project** in Northlight Studio. Review the contents, confirm and take the private ZIP to a separate empty workspace. Choose **Import project** on its home page, compare the SHA-256 and inspect the preview. After confirmation, check that the studio is paused, T-102 still depends on T-101 and Field Notes stayed behind. A repeat must leave one copy of the studio.
+
+For a recovery rehearsal, create a backup through **Atlas status**. Add one more test task after the backup. Choose **Test restore** and compare the task totals. The current count should exceed the backup count by one. If you choose **Prepare rollback**, the separate paused database should contain the earlier state. The live task must remain visible.

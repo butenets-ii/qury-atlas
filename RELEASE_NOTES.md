@@ -1,23 +1,23 @@
-# Qury Atlas 0.10.0
+# Qury Atlas 0.11.0
 
-## Перенос проекта
+## Проверка восстановления
 
-В исходном Atlas откройте «Перенести проект», затем на главной странице второго экземпляра выберите «Импорт проекта». До записи видны состав, SHA-256 и возможный конфликт. Повтор не создаёт дубликат. Новая версия сохраняет карточки, даты, историю решений, источники и загруженные файлы. Внешние ссылки остаются ссылками.
+В «Состоянии Atlas» выберите **Пробное восстановление**. Atlas сверит SHA-256, восстановит резерв во временном экземпляре и проверит проекты, зависимости, журнал, решения и вложения. Рядом видны показатели копии и текущей базы. Отчёт можно сохранить.
 
-Получатель создаёт полный резерв и добавляет проект одной транзакцией. Доступ получает только владелец. Запуски стоят на паузе, бюджет равен нулю. Настройки провайдеров и сеансы не переносятся. Частный ZIP проекта не зашифрован. Проверьте тексты и файлы до отправки, контрольную сумму получите отдельно.
+Кнопка **Подготовить откат** после проверки создаёт отдельную базу на паузе. Рабочий экземпляр продолжает использовать прежний файл. После новых правок проверку нужно повторить. Для независимой доверенной копии есть команда `python -B recovery.py check FILE --sha256 HEX`.
 
-## Project transfer
+## Test restore
 
-Choose **Transfer project** on the source and **Import project** on a second instance. Preview contents, SHA-256 and conflicts before writing. Repeats create no duplicates. Task IDs, dates, decisions, source history and uploaded files travel together. External files remain references.
+Select **Test restore** in **Atlas status**. Atlas verifies SHA-256, starts a temporary offline instance and checks projects, dependencies, history, decisions and attachment bytes. Compare backup and live counts and save a report.
 
-Atlas backs up the whole destination, then adds one project atomically. Access is owner-only, execution paused and budget zero. Sessions and provider settings stay behind. Treat the unencrypted project archive as private. Check text and attachments and verify the digest independently.
+**Prepare rollback** rechecks the source and stages a separate paused copy. The working database stays in place. Test again after edits. For a trusted detached backup, run `python -B recovery.py check FILE --sha256 HEX`.
 
 ## Установка / Installation
 
-Распакуйте **Qury-Atlas-0.10.0.zip** в новую папку. Нужен Python 3.11+ с SQLite. Перед обновлением сохраните 0.9.0 и резерв её базы. Схема 3 сохраняется. Для отката восстановите прежнюю копию в пустой каталог средствами 0.9.0.
+Распакуйте **Qury-Atlas-0.11.0.zip** в отдельную папку. Нужен Python 3.11+ с SQLite. Сохраните код и резерв 0.10.0 до обновления. Схема 3 сохраняется. Возврат к 0.10.0 выполняйте её средствами с прежней копией в пустом каталоге.
 
-Extract **Qury-Atlas-0.10.0.zip** into a fresh folder. Use Python 3.11+ with SQLite. Preserve 0.9.0 and its database backup before upgrading. Schema 3 is unchanged. Roll back with the previous release and its own backup in an empty directory.
+Extract **Qury-Atlas-0.11.0.zip** into a fresh directory. Use Python 3.11+ with SQLite. Preserve the 0.10.0 code and its pre-upgrade backup. SQLite schema 3 is unchanged. Roll back with the old release and matching backup in an empty directory.
 
 - Windows · `Start-Atlas.cmd`
 - Linux · `python3 -B atlas.py --open`
-- Руководство / Guide · `docs/TRANSFER.md` · `docs/BACKUP-RESTORE.md`
+- Ограничения и активация / Limits and activation · `docs/RECOVERY.md` · `docs/BACKUP-RESTORE.md`

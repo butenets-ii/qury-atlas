@@ -11,6 +11,7 @@
 !reply_merge.py
 !project_transfer.py
 !transfer_validation.py
+!recovery.py
 !adapters.py
 !execution.py
 !web/

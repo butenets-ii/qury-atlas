@@ -543,3 +543,26 @@ dialog:has(.move-review){width:min(660px,96vw)}
  dialog:has(.move-review) .formfoot button{white-space:normal}
  .move-hash,.move-impact{padding:12px}
 }
+
+/* Recovery report */
+dialog:has(.recovery){width:min(600px,95vw)}
+.recovery{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+.recovery code{font-size:12px;word-break:break-all;user-select:all}
+.recovery .between{gap:8px;flex-wrap:wrap}
+.copy-row{display:grid;gap:6px;border:1px solid var(--line);padding:14px;border-radius:12px}
+.recovery table{border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.recovery th,.recovery td{padding:6px 12px;text-align:right;border-bottom:1px solid var(--line)}
+.recovery th:first-child{text-align:left;font-weight:500}
+.recovery thead th{color:#455966;background:#f1f5f7;font-size:13px}
+.recovery td.changed{background:#fff4dc;color:#89530b;font-weight:650}
+.recover-pass{display:flex;gap:12px;background:#e4f5ed;color:#095443;padding:14px;border-radius:13px}
+.recover-pass svg{flex:none;padding:4px;box-sizing:content-box;background:white;border-radius:50%}
+.recover-pass h3{margin:0 0 4px;font-size:18px}
+.recover-pass p,.recover-impact,.recover-warn{font-size:14px;line-height:1.42}
+.recover-impact,.recover-warn{padding:12px 14px;border-radius:12px;color:#305474;background:#eef5fc}
+.recover-warn{color:#83371b;background:#fff0e6}
+@media(max-width:540px){
+  .recovery{gap:10px}.recovery .actions{flex-wrap:wrap}
+  .recovery th,.recovery td{padding:5px 7px;font-size:13px}
+  dialog:has(.recovery) .formfoot button{white-space:normal}
+}

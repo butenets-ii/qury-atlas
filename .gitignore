@@ -35,6 +35,7 @@
 !/docs/OFFICE.md
 !/docs/PILOT.md
 !/docs/PROVIDERS.md
+!/docs/RECOVERY.md
 !/docs/REQUESTS.md
 !/docs/ROADMAP.md
 !/docs/SOURCES-2.md
@@ -43,6 +44,8 @@
 !/docs/TRANSFER.md
 !/docs/merge-mobile.png
 !/docs/merge.png
+!/docs/recovery-mobile.png
+!/docs/recovery.png
 !/docs/requests-mobile.png
 !/docs/requests.png
 !/docs/transfer-mobile.png
@@ -54,6 +57,7 @@
 !/owner_requests.py
 !/project_changes.py
 !/project_transfer.py
+!/recovery.py
 !/reply_merge.py
 !/storage.py
 !/tests/build_release.py
@@ -67,6 +71,7 @@
 !/tests/check_merge.py
 !/tests/check_office.py
 !/tests/check_operations.py
+!/tests/check_recovery.py
 !/tests/check_requests.py
 !/tests/check_storage.py
 !/tests/check_transfer.py
@@ -85,6 +90,7 @@
 !/tests/preview-phone.png
 !/tests/preview-plan.png
 !/tests/preview-week.png
+!/tests/recovery.js
 !/tests/requests.js
 !/tests/scenario.js
 !/tests/transfer.js

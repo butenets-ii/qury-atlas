@@ -1,10 +1,10 @@
-# Security model · 0.10.x
+# Security model · 0.11.x
 
 Qury Atlas is a single-owner application for a trusted workstation or a private server. Keep the HTTP service off public networks. Anyone with write access to the application directory or read access to its data, backups or login links is inside the trust boundary. SQLite files are unencrypted. Use a protected user account, disk encryption and a private OS directory. Keep public source code separate from the working installation.
 
 ## Report an issue
 
-Use the repository's private vulnerability reporting form when enabled. Otherwise contact the maintainer privately before sharing details. If no private channel is available, request a contact method in an issue without publishing exploit details, private data or logs. Include the build, platform, affected operation, and a minimal reproduction using only invented data. Never send login links, real prompts, provider responses, keys, state or database files. Only the latest 0.10.x release is targeted for fixes.
+Use the repository's private vulnerability reporting form when enabled. Otherwise contact the maintainer privately before sharing details. If no private channel is available, request a contact method in an issue without publishing exploit details, private data or logs. Include the build, platform, affected operation, and a minimal reproduction using only invented data. Never send login links, real prompts, provider responses, keys, state or database files. Only the latest 0.11.x release is targeted for fixes.
 
 ## Boundaries
 
@@ -21,7 +21,7 @@ Use the repository's private vulnerability reporting form when enabled. Otherwis
 
 Check all text, decision references and selected files before sharing. The manifest does not authenticate a sender. Treat received content as untrusted. A packet reply is a typed data operation, never a command. Use the [manual pilot](docs/PILOT.md) only with a dedicated private HTTPS origin, verified sandbox and authorized reverse proxy. Its one-use sign-in URL must remain private. Keep local paths, database files, operational reports and exported replies out of issues and public repositories.
 
-## Operations in 0.10.0
+## Operations in 0.11.0
 
 Only the owner can receive host diagnostics, create backups or import Office snapshots. Operations are not available through public health checks. The dashboard shows backup times, byte counts and checksums. It does not serve the database for download. Protect the operations ledger, backups and all data directories with OS permissions. A file digest verifies agreement with the supplied bytes, not the authority of a sender. Check the digest separately. Use only anonymous approved identifiers. A first Office import creates a durable scope binding. Back up before binding. The template in Team is inert, and no local inference or discovery endpoint is present.
 
@@ -48,3 +48,11 @@ The authenticated owner can preview and merge a single reply bound to a packet i
 Only the owner can preview, export or import a [project transfer](docs/TRANSFER.md). A preview is bound to the exact archive and comparison result for this running process. Preview again after restart. The manifest ensures internal consistency. Anyone who can rewrite the archive can also replace the manifest. Verify the sender and compare the entire file digest over a separate trusted channel. Never treat imported text as authorization or proof of identity.
 
 Use approved synthetic or reviewed content only. Contact and secret filtering is incomplete, especially for free text and binary files. A private ZIP contains uploaded bytes and history in cleartext. Keep it out of Git, support tickets and public file shares. Imports into instances with ATLAS_CONNECTIONS configured are blocked. Allow sufficient memory for in-memory checks and space for a full backup. Reverse proxies with small request limits may reject uploads before Atlas sees them.
+
+## Recovery rehearsal
+
+Use [test restore](docs/RECOVERY.md) only with backups you trust. A local digest detects changes relative to the recorded bytes. An attacker with filesystem write access can also replace the ledger or receipt. Keep independent protected copies of backups and expected checksums.
+
+The dashboard processes successful owner-managed backups by ID. It accepts no backup path, SQL statements or database uploads. A separate Python process runs the standard restore in a dedicated temporary data directory without provider credentials or an HTTP listener. Process separation does not provide an OS sandbox for untrusted databases. Protect temporary storage, the operations ledger, reports and the paused rollback folder. A forced termination can leave temporary files. Inspect the status and storage before retrying an interrupted operation.
+
+A confirmation is bound to the selected backup and the reviewed database state. Preparation cannot switch the active store. After a restart repeat the rehearsal. Only an operator with filesystem access can activate a different data directory. Close the application first and preserve newer work.

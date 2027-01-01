@@ -97,3 +97,15 @@ The [ICS export](CALENDAR.md) is a local download. It needs no account, subscrip
 | Back up the destination, then insert the project atomically | The project starts paused. Restore the whole pre-import database separately for rollback. Schema 3 stays in place. |
 
 Перенос добавляет только новый проект. Предпросмотр позволяет сверить состав до записи. При конфликте идентификаторов существующие карточки сохраняются. Для отката нужна копия всей целевой базы до импорта. Сначала восстановите её в отдельном каталоге и проверьте, какие более поздние изменения потребуется сохранить.
+
+## 0.11.0 · rehearse recovery before rollback
+
+| Choice | Consequence |
+| --- | --- |
+| Offer [Test restore](RECOVERY.md) for backups created in the panel | The owner selects a known backup. A separate trusted file can be checked from the CLI with its expected SHA-256. |
+| Check a private temporary copy without a listener or external connections | SQLite and project records can be checked without writing to the live database. |
+| Show backup and live counts together | The owner can assess later work that may be missing from the backup. Equal counts alone cannot establish content equality. |
+| Separate preparation from the rehearsal | A changed database requires a new rehearsal. Explicit confirmation repeats validation and creates a paused copy without replacing production data. |
+| Keep schema 3 | Preserve release 0.10.0 and its pre-upgrade backup for a version rollback. |
+
+Проба позволяет оценить пригодность копии без изменения рабочей базы. При изменении данных нужна новая проба. Отдельное подтверждение создаёт проверенную копию на паузе. Рабочая база остаётся активной. Для возврата к версии 0.10.0 сохраните её код и резерв до обновления.

@@ -1,5 +1,11 @@
 # Changes
 
+## 0.11.0
+
+- Rehearse managed or detached backups using an isolated offline restore and digest verification. Exercise project records, evidence, decisions and history in the temporary workspace.
+- Compare backup and live counts, save an owner-only report and prepare a separate paused rollback after explicit confirmation. A changed workspace invalidates a reviewed result.
+- Preserve legacy context snapshots and SQLite schema 3. See [recovery limits](docs/RECOVERY.md) and [version rollback](docs/BACKUP-RESTORE.md).
+
 ## 0.10.0
 
 - Move one project between independent installations with a versioned manifest, stable object IDs, preserved evidence and remapped journal references.

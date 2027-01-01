@@ -44,7 +44,7 @@ def start():
         stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf-8",
         creationflags=subprocess.CREATE_NO_WINDOW)
     line=proc.stdout.readline()
-    assert line.startswith("Qury Atlas 0.10.0 http://127.0.0.1:"),line
+    assert line.startswith("Qury Atlas 0.11.0 http://127.0.0.1:"),line
     address=line.split()[-1]
     try:
         yield
@@ -93,7 +93,7 @@ def access():
     send("task",403,cookie=viewer,p="P-STUDIO",t="T-101")
     send("zip",403,cookie=viewer,p="P-STUDIO",t="T-101",rev=1)
     send("note",403,cookie=viewer,p="P-FIELD",t="T-201",rev=1,run=1,text="x")
-    for op in ("operations","createBackup","checkDatabase","calendarPreview","calendarExport","officeReport","officeSample","officePreview","officeApply","providerPlan","previewRequest","ownerRequest","previewMerge","mergeReply","undoMerge","transferPreview","transferZip","inspectTransfer","applyTransfer"):
+    for op in ("recoveryList","testRestore","prepareRollback","operations","createBackup","checkDatabase","calendarPreview","calendarExport","officeReport","officeSample","officePreview","officeApply","providerPlan","previewRequest","ownerRequest","previewMerge","mergeReply","undoMerge","transferPreview","transferZip","inspectTransfer","applyTransfer"):
         send(op,403,cookie=viewer,p="P-FIELD")
     send("task",404,cookie=owner,p="P-FIELD",t="T-101")
     send("newTask",400,cookie=owner,p="P-FIELD",title="test",profile="Astra",role="QA",
@@ -125,10 +125,41 @@ if __name__=="__main__":
         sys.path.insert(0,str(ROOT))
         import atlas
         assert atlas.DATA==work/"state"
-        for f in ["atlas.py","storage.py","adapters.py","execution.py","handoff.py","office.py","operations.py","calendar_export.py","project_changes.py","owner_requests.py","reply_merge.py","project_transfer.py","transfer_validation.py","Start-Atlas.cmd"]:
+        for f in ["atlas.py","storage.py","adapters.py","execution.py","handoff.py","office.py","operations.py","calendar_export.py","project_changes.py","owner_requests.py","reply_merge.py","project_transfer.py","transfer_validation.py","recovery.py","Start-Atlas.cmd"]:
             shutil.copy2(ROOT/f,work/f)
         shutil.copytree(ROOT/"web",work/"web")
-        if "--transfer" in sys.argv:
+        if "--recovery" in sys.argv:
+            import hashlib
+            app=work/"web/app.js"
+            source=app.read_bytes()
+            fixture=(TESTS/"recovery.js").read_bytes()
+            def prepare(step):
+                app.write_bytes(source+b"\nconst recoveryCase="+json.dumps(step).encode()+b";\n"+fixture)
+            with start():
+                owner=send("login",code=ticket())
+                send("recoveryList",403,cookie=send("login",code=ticket("reader")))
+                key=dict(cookie=owner,p="P-STUDIO",t="T-101",run=1)
+                send("attach",**key,rev=1,name="route.txt",content="QXRsYXM=")
+                fid=send("task",cookie=owner,p=key["p"],t=key["t"])["task"]["files"][0]["id"]
+                send("decision",**key,rev=2,text="Route B",evidence=fid)
+                send("snapshot",**key,rev=3)
+                send("createBackup",cookie=owner,confirmed=True,requestId="f"*32)
+                send("newTask",cookie=owner,p="P-FIELD",profile="Claude",role="Editor",status="В работе",title="Draft the poster")
+                digest=hashlib.sha256((atlas.DATA/"atlas.sqlite3").read_bytes()).hexdigest()
+                if "--preview" in sys.argv:
+                    prepare("preview")
+                    browser(1440,"recovery")
+                    browser(500,"recovery-mobile")
+                prepare("stage")
+                browser(1440,"recovery-stage","prepared-ok")
+                assert hashlib.sha256((atlas.DATA/"atlas.sqlite3").read_bytes()).hexdigest()==digest
+            with start():
+                prepare("restart")
+                browser(500,"recovery-restart","restart-ok")
+                assert hashlib.sha256((atlas.DATA/"atlas.sqlite3").read_bytes()).hexdigest()==digest
+                assert not list(atlas.DATA.glob(".restore-check-*"))
+                print("Prepared folder survives restart. Working database unchanged.")
+        elif "--transfer" in sys.argv:
             import base64,hashlib
             app=work/"web/app.js"
             source=app.read_bytes()

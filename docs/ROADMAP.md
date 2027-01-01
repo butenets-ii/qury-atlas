@@ -1,23 +1,22 @@
-# Roadmap · after 0.10.0
+# Roadmap · after 0.11.0
 
-## Proposed 0.11.0 · check data and rehearse recovery
+## Goal for 1.0 · one end-to-end acceptance run
 
-Give the owner a guided way to verify a backup without risking the active workspace. The existing [backup and restore procedure](BACKUP-RESTORE.md) remains available for manual recovery. A [project transfer](TRANSFER.md) covers a single project.
+A reviewer should be able to follow the public instructions on a clean installation, use Atlas offline and recover the same synthetic work. The release decision depends on the evidence from this run and an independent review.
 
-### Acceptance criteria
-
-- Explain the checks and expected disk space before starting. Verify SQLite integrity, references, project boundaries and attachment hashes. Distinguish failures from skipped checks.
-- Restore a verified copy into a separate empty location. Keep the original data and backup unchanged. Leave external execution disabled and send no data outside the installation.
-- Compare the restored inventory with the backup, including tasks, decisions, attachments and deferred reviews. Demonstrate that a damaged copy fails safely.
-- Present a private local report with counts, times and corrective steps. Omit task text, filenames, private paths and credentials. Never switch the live database automatically.
+1. Verify the release archive against its published SHA-256. Start in an empty data directory with no provider credentials. Record the version and confirm local access.
+2. Create two sample projects. In the first, record a task, dependency, decision and attachment. Change the assignment and restart. Check the original task ID, history and separation from the second project.
+3. Create a panel backup. Add a later edit so the two states can be distinguished. Run [Test restore](RECOVERY.md), compare the inventories and prepare a paused rollback copy. Verify that the original still contains the later edit.
+4. Open the recovered workspace separately with external execution disabled. Check task links, assignment, history, decision and attachment bytes against the saved state. Preserve the current database.
+5. Have an independent reviewer verify the outcome and release contents. Record the archive digest, expected and actual results, limitations and any blocking issues without including private records or credentials.
 
 ### По-русски
 
-Предлагаемый этап 0.11.0 — пошаговая проверка целостности и пробное восстановление. Владелец заранее увидит, сколько места нужно и что именно будет проверено. Проверка охватит базу SQLite, связи, границы проектов и хеши вложений. Восстановление пройдёт в отдельном пустом каталоге. Рабочая база и исходный резерв останутся без изменений.
+Цель 1.0 — одна сквозная приёмка на чистой установке по открытой инструкции. Проверяющий сверяет SHA-256 архива, заводит два учебных проекта, меняет исполнителя задачи и после перезапуска проверяет связи, историю, решение, вложение и разделение проектов.
 
-Критерий готовности — состав восстановленной копии совпадает с резервом, а повреждённая копия останавливает проверку без потери данных. Закрытый локальный отчёт покажет результаты, пропущенные проверки и дальнейшие действия без текстов задач, имён файлов, путей и ключей. Никакой отправки данных и автоматической замены рабочей базы.
+После создания резерва проверяющий вносит различимую правку, выполняет [пробное восстановление](RECOVERY.md) и готовит копию на паузе. В отдельном хранилище нужно подтвердить состояние на момент резервирования, включая содержимое вложения. В рабочей базе должна остаться более поздняя правка. Независимый проверяющий сверяет результат и состав выпуска. Итог приёмки фиксирует ожидаемые и фактические результаты, ограничения и нерешённые проблемы без личных данных и ключей.
 
-## Later
+## Separate proposals beyond the acceptance run
 
 - Validate private HTTPS deployment and recovery on a clean Linux host. Check a physical phone independently from a narrow desktop browser.
 - Review provider-specific access, billing and cancellation with a consenting operator before enabling any real calls. Add new official adapters one at a time.

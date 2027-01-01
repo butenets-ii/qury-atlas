@@ -1,10 +1,10 @@
 <img src="web/mark.svg" width="52" alt="Qury Atlas mark">
 
-# Qury Atlas · 0.10.0
+# Qury Atlas · 0.11.0
 
 **Keep one task across different assistants.** Record a decision, freeze a brief and hand it to the next reviewer. Keep the same ID, artifacts, costs and conversation when you come back.
 
-[Русский](README.ru.md) · [Quick start](#quick-start) · [Transfer a project](docs/TRANSFER.md) · [Reply review](docs/MERGE.md) · [Owner decisions](docs/REQUESTS.md) · [Provider policy](docs/PROVIDERS.md) · [Security](SECURITY.md) · [Release notes](CHANGELOG.md)
+[Русский](README.ru.md) · [Quick start](#quick-start) · [Test restore](docs/RECOVERY.md) · [Transfer a project](docs/TRANSFER.md) · [Reply review](docs/MERGE.md) · [Owner decisions](docs/REQUESTS.md) · [Provider policy](docs/PROVIDERS.md) · [Security](SECURITY.md) · [Release notes](CHANGELOG.md)
 
 ![Qury Atlas with two fictional projects](tests/preview-en.png)
 
@@ -25,6 +25,21 @@ To initialize English examples and default to English in a new browser profile, 
 The default listener is `http://127.0.0.1:18861/`. The launcher opens a single-use sign-in link. A bookmark alone will not authenticate you. For a headless start use `python3 -B atlas.py --serve` and then `python3 -B atlas.py --issue` in a second terminal with the same environment. Use the private link locally. Do not forward it. For a remote host use [private HTTPS deployment](docs/DEPLOYMENT.md).
 
 If the port is taken, set `ATLAS_PORT` to a free port between 1024 and 65535 before both commands. Atlas never terminates another application. Close Atlas from the server menu in the local UI or press Ctrl+C in its own terminal. Closing the tab alone does not stop the service.
+
+## Check a backup before you need it
+
+1. Open **Atlas status** as the owner. Create a backup there, then select **Test restore** and choose a backup created through the panel.
+2. Review the SHA-256 and SQLite checks. Atlas also checks tasks, links between records, assignments, history, decisions and attachments. Compare the counts for the backup and the live database. Later edits may explain differences. Equal counts alone cannot prove the records are identical.
+3. Stop here for a routine check. Atlas used a private temporary copy without opening a listener, connecting to providers or writing to the live database.
+4. If you need a separate recovery copy, confirm **Prepare rollback**. If the live database changed, run **Test restore** again first. Atlas repeats the checks and writes a paused copy to `ATLAS_DATA/rollback-ready/atlas.sqlite3`. The original database stays active.
+
+For a trusted backup stored separately, replace `FILE` with its path and `HEX` with the expected SHA-256 you recorded independently.
+
+```sh
+python -B recovery.py check FILE --sha256 HEX
+```
+
+[Recovery guide](docs/RECOVERY.md) · [Desktop in Russian](docs/recovery.png) · [Narrow view in English](docs/recovery-mobile.png)
 
 ## Move one project to another Atlas
 
@@ -95,7 +110,7 @@ Atlas saves a local file. Import it manually in a calendar client. Changing a de
 
 ## Operations
 
-- Open **Status and sign out** in the header. Check SQLite, create a verified backup and inspect the latest success or error. Move a copy off the application disk. [Backup and restore](docs/BACKUP-RESTORE.md)
+- Open **Atlas status** in the header. Check SQLite, create a verified backup and inspect the latest success or error. Move a copy off the application disk. [Backup and restore](docs/BACKUP-RESTORE.md)
 - For an approved offline import, provide the exact JSON file and an independently obtained SHA-256. Proof references consist of IDs and digests. Atlas never fetches source documents or writes back to Office.
 - **Team** offers an offline cost calculator and a local runtime contract preview. Neither enables execution.
 - Private Linux operators can run `python3 -B deploy/atlasctl.py preflight` from a verified release. Read [the deployment procedure](docs/PILOT.md) before installing. A fresh layout still requires separate operator rights and a dedicated private HTTPS origin.
@@ -148,13 +163,13 @@ There is no autonomous scheduler. A job cannot be submitted twice under the same
 
 ## Back up, upgrade, recover
 
-**0.10.0 keeps SQLite schema 3.** Install the complete release, including `project_transfer.py`, `transfer_validation.py` and the matching web files. Leave space for a full database copy with attachments.
+**0.11.0 keeps SQLite schema 3.** Install the complete release, including `recovery.py` and the matching web files. Allow disk space for the backup, temporary restore and any rollback copy, each including attachments.
 
-1. Stop Atlas. Keep 0.9.0 and run `python -B storage.py backup /path/to/new-copy.sqlite3` from that release with the existing data environment. Use a new destination. Store a separate copy on another disk.
-2. Extract 0.10.0 into a new directory. Start with the existing `ATLAS_DATA`. If you used the default `state/`, point `ATLAS_DATA` to that original directory. A 0.9.0 database requires no schema change. Before upgrading a schema 1 or 2 database, Atlas saves a verified `schema1-*.sqlite3` or `schema2-*.sqlite3` copy in the data directory.
-3. To roll back, stop 0.10.0. Keep its database separate. Use **the 0.9.0 restore command** with the pre-upgrade backup and an empty directory. Start 0.9.0 against that restored copy. It represents the moment of backup and excludes later work. The older app cannot import the new portable ZIP.
+1. Stop Atlas. Keep 0.10.0 and run `python -B storage.py backup /path/to/new-copy.sqlite3` from that release with the existing data environment. Use a new destination. Store a separate copy on another disk.
+2. Extract 0.11.0 into a new directory. Start with the existing `ATLAS_DATA`. If you used the default `state/`, point `ATLAS_DATA` to that original directory. A 0.10.0 database requires no schema change. Before upgrading a schema 1 or 2 database, Atlas saves a verified `schema1-*.sqlite3` or `schema2-*.sqlite3` copy in the data directory.
+3. To roll back, stop 0.11.0. Keep its database separate. Use **the 0.10.0 restore command** with the pre-upgrade backup and an empty directory. Start 0.10.0 against that restored copy. It represents the moment of backup and excludes later work. The older app does not offer Test restore.
 
-To check the release in a test directory, run `python -B tests/check_transfer.py` and, with a supported browser, `python -B tests/check_browser.py --transfer`.
+To check project transfers in a test directory, run `python -B tests/check_transfer.py` and, with a supported browser, `python -B tests/check_browser.py --transfer`.
 
 [Recovery procedure](docs/BACKUP-RESTORE.md) · [Private deployment and Docker](docs/DEPLOYMENT.md) · [Contributing and tests](CONTRIBUTING.md)
 

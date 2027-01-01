@@ -70,7 +70,7 @@ def identifier(value, prefix):
     check(isinstance(value, str) and re.fullmatch(prefix + r"-[A-Z0-9-]{1,30}", value))
 
 
-def attachment(row, raw):
+def attachment(row, raw, rehearsal=False):
     name = row["name"]
     check(re.fullmatch(r"F-[A-F0-9]{10}", row["id"]))
     check(re.fullmatch(r"[\w][\w ()-]{0,90}\.(?:txt|md|csv|json|log|png|jpe?g|pdf)", name, re.I)
@@ -81,20 +81,24 @@ def attachment(row, raw):
     if sig:
         check(raw.startswith(sig))
     else:
-        safe_text(raw.decode("utf8"))
+        text = raw.decode("utf8")
+        if not rehearsal:
+            safe_text(text)
 
 
-def validate(data, blobs):
+def validate(data, blobs, *, rehearsal=False):
     keys(data, "format project tasks events snapshots runs attachments jobs")
     check(data["format"] == FORMAT)
-    walk(data)
+    # Private backups stay local. Never block a restore solely on contact details.
+    if not rehearsal:
+        walk(data)
     project = data["project"]
     keys(project, "p rev doc")
     p = project["p"]
     identifier(p, "P")
     check(integer(project["rev"]) and project["doc"] == st.project_fields(project["doc"])
           and not project["doc"]["office"])
-    for table, limit in {"tasks":500, "events":10000, "snapshots":2000, "runs":3000,
+    for table, limit in {"tasks":500, "events":13000 if rehearsal else 10000, "snapshots":2000, "runs":3000,
                          "attachments":MAX_FILES, "jobs":3000}.items():
         check(type(data[table]) is list and len(data[table]) <= limit)
         for row in data[table]:
@@ -125,7 +129,7 @@ def validate(data, blobs):
         t,n,c = row["t"],row["n"],row["doc"]
         when(row["at"])
         check(t in cards and integer(n) and n <= cards[t]["snapshot"] and (t,n) not in snapshots)
-        check(c["p"] == p and c["t"] == t and integer(c["rev"]) and c["format"] == "qury-atlas/2"
+        check(c["p"] == p and c["t"] == t and integer(c["rev"]) and (c["format"] == "qury-atlas/2" or rehearsal and c["format"] == "qury-atlas/1")
               and c["profile"] in st.PROFILES and integer(c["run"]) and c["run"] <= cards[t]["run"])
         check(all(isinstance(c.get(k,""), str) for k in ("title","links","facts","decision","summary",
                   "goal","version","role","next","criteria","questions","result","limits")))
@@ -150,7 +154,7 @@ def validate(data, blobs):
     for row in data["jobs"]:
         keys(row, "id p t n state kind model created finished reserve cost error")
         identifier(row["id"], "J")
-        check((row["t"],row["n"]) in runs and row["id"] not in jobs and row["state"] in ("completed","settled"))
+        check((row["t"],row["n"]) in runs and row["id"] not in jobs and (row["state"] in ("completed","settled") or rehearsal and row["state"]=="unknown"))
         check(st.money(row,"reserve") >= 0 and st.money(row,"cost") >= 0 and not row["error"])
         when(row["created"])
         when(row["finished"])
@@ -160,7 +164,7 @@ def validate(data, blobs):
         keys(row, "id p t name sha256")
         fid = row["id"]
         check(row["t"] in cards and fid not in attachments and (row["t"], row["sha256"]) not in seen)
-        attachment(row,blobs[fid])
+        attachment(row,blobs[fid],rehearsal)
         attachments[fid] = row
         seen.add((row["t"],row["sha256"]))
     check(set(blobs) == set(attachments) and sum(map(len,blobs.values())) <= 32*MIB)
