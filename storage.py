@@ -47,7 +47,7 @@ for table in ("events","snapshots"):
                    " BEGIN SELECT RAISE(ABORT,'append only'); END;\n")
 
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 UPGRADE = """
 CREATE TABLE controls(id INTEGER PRIMARY KEY CHECK(id=1),paused INTEGER NOT NULL);
 INSERT INTO controls VALUES(1,0);
@@ -360,7 +360,7 @@ def close_run(db,a):
     require(changed==1,"Исполнение уже закрыто",409)
 
 
-def revise(db,project,t,d):
+def revise(db,project,t,d,receipt_meta=None):
     p=project["p"]
     a=get_task(db,p,t)
     require(d.get("rev")==a["rev"] and d.get("run")==a["run"],
@@ -393,17 +393,22 @@ def revise(db,project,t,d):
         evidence=clean(d,"evidence",500)
         if evidence and not db.execute("SELECT 1 FROM attachments WHERE p=? AND t=? AND id=?",(p,t,evidence)).fetchone():
             url(evidence)
-        event(db,p,t,op,a["decision"],dict(meta,version=a["version"],evidence=evidence))
+        from handoff import verify_new_decision
+        target=verify_new_decision(db,p,t,d)
+        event(db,p,t,op,a["decision"],dict(meta,version=a["version"],evidence=evidence,supersedes=target))
     elif op=="import":
         source=clean(d,"source",120,True)
         result=clean(d,"text",6000,True)
         role=clean(d,"role",65,True)
-        version=clean(d,"version",100,True)
+        version=clean(d,"version",100,receipt_meta is None)
+        require(not a["version"] or version==a["version"] or d.get("confirmVersion") is True,
+                "Подтвердите смену версии / Confirm version change",409)
         a["result"]=result
         a["result_run"]=a["run"]
+        a["result_version"]=version
         a["result_source"]=f"{source} · {role} · {version} · ручной импорт №{a['run']}"
         a["version"]=version
-        event(db,p,t,op,result,dict(meta,source=source,role=role,version=version),source)
+        event(db,p,t,op,result,dict(meta,source=source,role=role,version=version,**(receipt_meta or {})),source)
     elif op=="snapshot":
         checkpoint(db,project,a)
     elif op=="handoff":
@@ -428,11 +433,14 @@ def revise(db,project,t,d):
         require(a["result"],"Сначала импортируйте результат")
         require(d.get("confirmed") is True and d.get("resultRun")==a.get("result_run",0),
                 "Подтвердите конкретный результат",409)
+        require(a.get("result_version")==a["version"] or d.get("reviewedVersion") is True,
+                "Сверьте версию результата / Review result version",409)
         require(all(get_task(db,p,item)["status"]==STATES[-1] for item in a["deps"]),
                 "Есть незавершённые зависимости")
         close_run(db,a)
         a["status"]=STATES[-1]
         event(db,p,t,op,STATES[-1],dict(meta,resultRun=a.get("result_run",0),
+              resultVersion=a.get("result_version"),reviewedVersion=d.get("reviewedVersion") is True,
               resultDigest=hashlib.sha256(a["result"].encode()).hexdigest()))
     elif op=="reopen":
         require(a["status"]==STATES[-1])
@@ -554,11 +562,19 @@ def api(db,actor,d):
         return create_task(db,p,d)
     t=clean(d,"t",32,True)
     a=get_task(db,p,t)
+    from handoff import archive, decisions, make_packet, receipt, reply
+    if op=="makePacket":
+        return receipt(make_packet(db,project,a,d))
+    if op=="packetZip":
+        return archive(db,p,t,clean(d,"packetId",32,True))
+    if op in ("previewReply","acceptReply"):
+        return reply(db,project,a,d)
     if op=="task":
         from execution import prompt
+        events=history(db,p,t)
         c=context(project,a)
         return dict(task=dict(a,files=files(db,p,t),job=job(db,p,t,a["run"])),
-                    events=history(db,p,t),context=c,outbound=prompt(a) if actor=="owner" else "",assignment=assignment(c),assignmentEn=assignment(c,"en"),
+                    events=events,projectRev=project["rev"],decisions=decisions(events),context=c,outbound=prompt(a) if actor=="owner" else "",assignment=assignment(c),assignmentEn=assignment(c,"en"),
                     runs=[dict(x) for x in db.execute("SELECT * FROM runs WHERE p=? AND t=? ORDER BY n",(p,t))])
     if op=="download":
         row=db.execute("SELECT name,content,sha256 FROM attachments WHERE p=? AND t=? AND id=?",

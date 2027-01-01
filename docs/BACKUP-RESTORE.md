@@ -1,8 +1,8 @@
-# Qury Atlas 0.2.0 · Копия и восстановление / Backup and restore
+# Qury Atlas 0.3.0 · Копия и восстановление / Backup and restore
 
-**RU** · Одна копия SQLite охватывает все проекты, права, задачи, журнал, снимки и сами вложения. Файлы за внешними ссылками, служебные сеансы, код приложения и отдельный каталог `ATLAS_CONNECTIONS` в неё не входят. Храните копию, её контрольную сумму и номер релиза отдельно от репозитория. База не шифруется приложением. ZIP задания содержит только выбранный контекст.
+**RU** · Одна копия SQLite охватывает все проекты, права, задачи, журнал, снимки и сами вложения. Файлы за внешними ссылками, служебные сеансы, код приложения и отдельный каталог `ATLAS_CONNECTIONS` в неё не входят. Храните копию, её контрольную сумму и номер релиза отдельно от репозитория. База не шифруется приложением. Краткий ZIP хранит контекст. Пакет передачи включает отмеченные файлы. Полный резерв выполняйте отдельно.
 
-**EN** · One SQLite backup covers every project, permission, task, event, snapshot and uploaded file. External link targets, sign-in sessions, application code and the separate `ATLAS_CONNECTIONS` directory are excluded. Keep the backup, its checksum and the release version outside the repository. Atlas does not encrypt the database. A task ZIP contains selected context only.
+**EN** · One SQLite backup covers every project, permission, task, event, snapshot and uploaded file. External link targets, sign-in sessions, application code and the separate `ATLAS_CONNECTIONS` directory are excluded. Keep the backup, its checksum and the release version outside the repository. Atlas does not encrypt the database. Brief ZIPs omit files. Handoff packets include selected files only. Neither replaces the database backup.
 
 ## 1. Копия / Backup
 

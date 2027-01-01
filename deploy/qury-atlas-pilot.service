@@ -1,0 +1,51 @@
+[Unit]
+Description=Qury Atlas isolated manual pilot
+After=local-fs.target
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=exec
+DynamicUser=yes
+User=qury-atlas-pilot
+StateDirectory=qury-atlas-pilot
+StateDirectoryMode=0700
+WorkingDirectory=/opt/qury-atlas-pilot
+EnvironmentFile=/etc/qury-atlas-pilot/runtime.env
+Environment=ATLAS_DATA=/var/lib/qury-atlas-pilot ATLAS_PORT=18861 ATLAS_PILOT=1
+UnsetEnvironment=ATLAS_CONNECTIONS PYTHONPATH PYTHONHOME
+ExecStart=/usr/bin/python3 -E -s -B /opt/qury-atlas-pilot/atlas.py --pilot
+SystemCallFilter=~connect
+Restart=on-failure
+RestartSec=5s
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectControlGroups=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET
+IPAddressDeny=any
+IPAddressAllow=127.0.0.1/32
+SocketBindDeny=any
+SocketBindAllow=ipv4:tcp:18861
+InaccessiblePaths=-/srv -/media -/mnt -/run/docker.sock -/run/containerd
+CPUQuota=50%
+MemoryMax=256M
+TasksMax=64
+LimitNOFILE=256
+
+[Install]
+WantedBy=multi-user.target

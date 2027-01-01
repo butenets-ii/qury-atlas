@@ -1,5 +1,11 @@
 # Changes
 
+## 0.3.0
+
+- Added evidence packets, explicit supersession, frozen reports and idempotent replies with version checks.
+- Added a manual-only Linux pilot mode, deployment unit, operator helper and offline contract for two independent Office sources.
+- Retained SQLite schema 2 and manual workflows. Keep the original release and pre-update backup as a pair for rollback.
+
 ## 0.2.0 · 2027-01-01
 
 First public distribution based on the original 0.1.0 application.

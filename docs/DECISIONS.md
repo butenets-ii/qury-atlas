@@ -13,3 +13,6 @@
 
 [Source review](THIRD_PARTY_NOTICES.md) · [Design](ARCHITECTURE.md)
 
+## 0.3.0 · frozen packets
+
+Keep decisions append-only. Explicit supersession makes cancellation traceable. Save a scoped packet event with a snapshot instead of copying file contents into each event. Reject a stale reply before it changes the card. Source labels remain user-supplied. The pilot refuses provider configuration and runs under a separate OS identity. No schema migration or new runtime dependency.

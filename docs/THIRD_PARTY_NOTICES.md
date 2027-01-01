@@ -1,4 +1,4 @@
-# Qury Atlas 0.2.0 — сторонние компоненты и первоисточники
+# Qury Atlas 0.3.0 — сторонние компоненты и первоисточники
 
 Qury Atlas is original code under the [MIT license](../LICENSE). The references below informed design choices. No code, branding, fonts, enterprise features, bundled runtime or dependencies from these projects are distributed. Python, SQLite and the browser are provided by the operator. The Docker base image is a separate download.
 
@@ -43,3 +43,7 @@ Qury Atlas is original code under the [MIT license](../LICENSE). The references 
 [Клиент и Node.js API](https://raw.githubusercontent.com/LibreChat-AI/LibreChat/v0.9.0/package.json) разделены. Полезны [выбор модели для следующего сообщения с сохранением авторства](https://github.com/LibreChat-AI/docs/blob/main/content/docs/user_guides/models.mdx) и [навигация по проектам](https://www.librechat.ai/docs/user_guides/projects). [Общая память](https://www.librechat.ai/docs/features/memory) может попадать в новые чаты. В Atlas контекст ограничивается выбранным проектом и задачей.
 
 [Продолжение обзора — Vibe Kanban, OpenAgents, Open WebUI, ACP и MCP](SOURCES-2.md)
+
+## 0.3.0
+
+Пакеты передачи, шаблон systemd и проверки написаны для Atlas. Сторонний код и библиотеки к выпуску не добавлены. Python, systemd и браузер предоставляются системой пользователя.

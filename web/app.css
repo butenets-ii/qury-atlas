@@ -220,3 +220,15 @@ dialog .formfoot button{min-width:0}
   button,a{transition:none}
   button:active:not(:disabled){transform:none}
 }
+
+.dispatch{background:linear-gradient(112deg,#eff8f4,#f6fafc);border:1px solid #d3e7df;padding:15px 20px;border-radius:16px;margin-bottom:18px;overflow-wrap:anywhere}
+.dispatch .between{gap:12px;flex-wrap:wrap}
+.dispatch .between>div{min-width:0}
+.dispatch small{display:block;color:#48635e;margin:2px 0}
+.dispatch b,.verdict{color:var(--accent)}
+.dispatch .next,.dispatch details{margin-top:9px;font-size:14px}
+.dispatch .next b{margin-right:8px}
+.receipt{background:#fff;padding:12px;border-radius:10px}
+.verdict{font-size:13px;font-weight:600;margin-top:5px}
+.verdict.void{color:#984232}
+@media(max-width:600px){.dispatch{padding:12px}.dispatch .actions{width:100%}.dispatch button{flex:1 1 135px}}

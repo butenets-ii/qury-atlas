@@ -34,3 +34,4 @@ Future storage must enforce uniqueness on both (project, task) and ExternalKey. 
 
 Atlas хранит поручение и историю передачи. Предметные записи остаются в профильной системе. Для будущей привязки нужны уникальные ключи с обеих сторон, подтверждение полей и версии. Запись в сторонний Office пока отсутствует. Рабочие подключения описаны в [инструкции](PROVIDERS.md).
 
+The first possible Office step is limited to [technical metadata](OFFICE.md). It needs independent read-only grants. Both connections remain absent.

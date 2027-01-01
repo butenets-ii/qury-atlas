@@ -40,6 +40,20 @@
       await clickOn('[data-a="handoff"]');
       fill("profile","Claude");fill("role","Рецензент");fill("next","Проверить сохранность ключа");await submit();
       assert(T.profile==="Claude"&&T.run===2,"to Claude");
+      let received;
+      const originalSave=saveBlob;
+      saveBlob=blob=>{received=blob};
+      await clickOn('[data-a="makePacket"]');await submit();
+      saveBlob=originalSave;
+      assert(received?.size>300&&$(".receipt"),"packet");
+      const packetId=D.events.find(e=>e.kind==="packet").meta.packetId;
+      await clickOn('[data-a="previewReply"]');
+      fill("json",JSON.stringify({format:"qury-atlas/reply-1",packetId,...ident(),role:T.role,version:T.version,
+        source:"QA",text:"Проверено вручную"}));
+      await clickOn("#editor [type=submit]");
+      await wait(()=>formState.op==="acceptReply"&&!busy,"preview");
+      assert($("#editor pre").textContent==="Проверено вручную","review");
+      await submit();assert(T.result==="Проверено вручную","reply");
       await clickOn('[data-a="import"]');
       fill("source","Claude · учебная отметка");fill("text","Замечание о версии принято");await submit();
       await clickOn('[data-a="handoff"]');
@@ -47,7 +61,7 @@
       const rev=T.rev;
       await clickOn('[data-a="snapshot"]');await wait(()=>T.rev!==rev,"save");
     }
-    assert(T.t==="T-101"&&T.run===3&&T.profile==="Astra"&&T.snapshot===3,"return");
+    assert(T.t==="T-101"&&T.run===3&&T.profile==="Astra"&&T.snapshot===4,"return");
     assert($("#timeline").textContent.includes("Ключ DEMO-42 не меняем")&&$("#timeline").textContent.includes("Замечание о версии принято"),"history");
     assert($(".context").textContent.includes("demo-a19c72")&&T.decision==="Ключ DEMO-42 не меняем","version");
     assert(D.runs.filter(r=>!r.ended).length===1,"lock");

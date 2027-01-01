@@ -44,7 +44,7 @@ def start():
         stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf-8",
         creationflags=subprocess.CREATE_NO_WINDOW)
     line=proc.stdout.readline()
-    assert line.startswith("Qury Atlas 0.2.0 http://127.0.0.1:"),line
+    assert line.startswith("Qury Atlas 0.3.0 http://127.0.0.1:"),line
     address=line.split()[-1]
     try:
         yield
@@ -102,7 +102,7 @@ def access():
 
 def check_zip():
     login=send("login",code=ticket())
-    raw=send("zip",cookie=login,p="P-STUDIO",t="T-101",n=3)
+    raw=send("zip",cookie=login,p="P-STUDIO",t="T-101",n=4)
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         assert set(z.namelist())=={"context.json","ASSIGNMENT.txt"}
         ctx=json.loads(z.read("context.json"))
@@ -123,7 +123,7 @@ if __name__=="__main__":
         sys.path.insert(0,str(ROOT))
         import atlas
         assert atlas.DATA==work/"state"
-        for f in ["atlas.py","storage.py","adapters.py","execution.py","Start-Atlas.cmd"]:
+        for f in ["atlas.py","storage.py","adapters.py","execution.py","handoff.py","Start-Atlas.cmd"]:
             shutil.copy2(ROOT/f,work/f)
         shutil.copytree(ROOT/"web",work/"web")
         if "--preview" in sys.argv:

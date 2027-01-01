@@ -1,10 +1,10 @@
-# Security model · 0.2.x
+# Security model · 0.3.x
 
 Qury Atlas is a single-owner application for a trusted workstation or a private server. Keep the HTTP service off public networks. Anyone with write access to the application directory or read access to its data, backups or login links is inside the trust boundary. SQLite files are unencrypted. Use a protected user account, disk encryption and a private OS directory. Keep public source code separate from the working installation.
 
 ## Report an issue
 
-Use the repository's private vulnerability reporting form when enabled. Otherwise contact the maintainer privately before sharing details. If no private channel is available, request a contact method in an issue without publishing exploit details, private data or logs. Include the build, platform, affected operation, and a minimal reproduction using only invented data. Never send login links, real prompts, provider responses, keys, state or database files. Only the latest 0.2.x release is targeted for fixes.
+Use the repository's private vulnerability reporting form when enabled. Otherwise contact the maintainer privately before sharing details. If no private channel is available, request a contact method in an issue without publishing exploit details, private data or logs. Include the build, platform, affected operation, and a minimal reproduction using only invented data. Never send login links, real prompts, provider responses, keys, state or database files. Only the latest 0.3.x release is targeted for fixes.
 
 ## Boundaries
 
@@ -17,3 +17,6 @@ Use the repository's private vulnerability reporting form when enabled. Otherwis
 
 [Deployment](docs/DEPLOYMENT.md) · [Backups](docs/BACKUP-RESTORE.md) · [Provider policy](docs/PROVIDERS.md)
 
+## Handoff and server boundaries
+
+Check all text, decision references and selected files before sharing. The manifest does not authenticate a sender. Treat received content as untrusted. A packet reply is a typed data operation, never a command. Use the [manual pilot](docs/PILOT.md) only with a dedicated private HTTPS origin, verified sandbox and authorized reverse proxy. Its one-use sign-in URL must remain private. Keep local paths, database files, operational reports and exported replies out of issues and public repositories.

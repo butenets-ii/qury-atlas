@@ -24,7 +24,7 @@ PORT = int(os.environ.get("ATLAS_PORT") or "18861")
 LIMIT = 1450000
 PUBLIC = {"/":("index.html","text/html"),"/app.js":("app.js","text/javascript"),
           "/app.css":("app.css","text/css"),"/mark.svg":("mark.svg","image/svg+xml")}
-READS = {"board","project","task","readSnapshot","zip","download","projectZip"}
+READS = {"board","project","task","readSnapshot","zip","download","projectZip","packetZip","previewReply"}
 
 
 def digest(value):
@@ -158,20 +158,23 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(dict(ok=True))
             threading.Thread(target=self.server.shutdown,daemon=True).start()
             return
+        require(self.server.runtime!="pilot" or op not in ("probe","execute"),
+                "Пилот работает вручную / Manual pilot only",403)
         if op=="probe":
             return self.respond(execution.probe(actor,data))
         with transaction(op not in READS) as db:
             result=api(db,actor,data)
             if op=="board":
                 result["local"]=not self.server.remote
+                result["runtime"]=self.server.runtime
                 if execution._fault.is_set():
                     result["paused"]=True
         if op=="execute":
             result=execution.dispatch(result)
         elif op in ("pauseAll","cancelJob","projectFlags","updateProject"):
             execution.notify()
-        if op in ("zip","projectZip"):
-            name="atlas-context.zip" if op=="zip" else "atlas-project.zip"
+        if op in ("zip","projectZip","packetZip"):
+            name={"zip":"atlas-context.zip","projectZip":"atlas-project.zip","packetZip":"atlas-handoff.zip"}[op]
             return self.respond(result,kind="application/zip",
                                 headers=[("Content-Disposition",f'attachment; filename="{name}"')])
         self.respond(result)
@@ -193,14 +196,15 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def serve(args,origin):
-    remote=args.container
-    bind=("0.0.0.0",8080) if remote else ("127.0.0.1",0 if args.check else PORT)
+    remote=args.container or args.pilot
+    bind=("0.0.0.0",8080) if args.container else ("127.0.0.1",0 if args.check else PORT)
     with AtlasHTTP(bind,Handler) as server:
         if args.check:
             origin="http://127.0.0.1:"+str(server.server_port)
         server.origin=origin
         server.host=urlsplit(origin).netloc
         server.remote=remote
+        server.runtime="pilot" if args.pilot else ("container" if args.container else "local")
         server.cookie="__Host-qa" if remote else "qa_"+str(server.server_port)
         initialize()
         init_auth(origin)
@@ -235,17 +239,32 @@ def main():
     require(1024<=PORT<=65535,"ATLAS_PORT must be 1024–65535")
     parser=argparse.ArgumentParser()
     mode=parser.add_mutually_exclusive_group(required=True)
-    for name in ("open","serve","container","check","issue"):
+    for name in ("open","serve","container","pilot","check","issue"):
         mode.add_argument("--"+name,action="store_true")
     args=parser.parse_args()
     local=f"http://127.0.0.1:{PORT}"
     origin=local
-    if args.container or (args.issue and os.environ.get("ATLAS_ORIGIN")):
+    pilot_flag=os.environ.get("ATLAS_PILOT","")
+    require(pilot_flag in ("","0","1") and (pilot_flag!="1" or args.issue or args.pilot),
+            "ATLAS_PILOT=1 accepts only --pilot or --issue")
+    pilot=args.pilot or (args.issue and pilot_flag=="1")
+    marker=DATA/".atlas-pilot"
+    if not pilot:
+        require(not marker.exists(),"Pilot storage requires pilot mode")
+    if pilot or args.container or (args.issue and os.environ.get("ATLAS_ORIGIN")):
         origin=os.environ.get("ATLAS_ORIGIN","")
         require(re.fullmatch(r"https://[a-z0-9.-]+(?::[0-9]{1,5})?",origin)
-                and urlsplit(origin).hostname and DATA.as_posix()=="/data",
-                "Нужны ATLAS_DATA=/data и ATLAS_ORIGIN=https://имя-узла")
+                and urlsplit(origin).hostname,"Set ATLAS_ORIGIN to a dedicated HTTPS origin")
+        if pilot:
+            require(os.environ.get("ATLAS_DATA") and DATA!=BASE/"state" and not os.getenv("ATLAS_CONNECTIONS"),
+                    "Pilot requires a separate ATLAS_DATA and no provider configuration")
+            require(re.fullmatch(r"https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}",origin),
+                    "Pilot requires a dedicated DNS hostname on HTTPS port 443")
+        else:
+            require(DATA.as_posix()=="/data","Set ATLAS_DATA=/data")
     if args.issue:
+        if pilot:
+            require(marker.is_file() and marker.read_text("ascii")==origin,"Pilot origin mismatch")
         if origin==local:
             verify_existing()
         print(issue(origin))
@@ -257,6 +276,15 @@ def main():
     try:
         with exclusive():
             entered=True
+            if pilot:
+                if not marker.exists():
+                    require(all(f.name=="instance.lock" for f in DATA.iterdir()),
+                            "First pilot start requires empty storage")
+                    with marker.open("x",encoding="ascii") as f:
+                        f.write(origin)
+                require(marker.read_text("ascii")==origin,"Pilot origin mismatch")
+            else:
+                require(not marker.exists(),"Pilot storage requires pilot mode")
             serve(args,origin)
     except OSError:
         if not entered and args.open and AUTH.exists():

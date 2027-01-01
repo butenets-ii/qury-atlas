@@ -2,6 +2,7 @@
 **
 !atlas.py
 !storage.py
+!handoff.py
 !adapters.py
 !execution.py
 !web/

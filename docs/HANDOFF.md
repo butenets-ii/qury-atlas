@@ -1,0 +1,34 @@
+# A handoff you can check / Проверяемая передача
+
+## English
+
+1. Upload each source file to the card. Choose its generated ID when recording the decision. When a new decision voids a prior one, select that decision explicitly. Earlier decisions otherwise remain in force. Atlas never infers cancellation from prose.
+2. Confirm the assignment change, role, summary and next step. The prior assignment closes. A running or uncertain provider job must be stopped and reconciled first.
+3. Choose **Handoff packet**. Review the text, decision history and references. Tick only the files the next person may see. Confirm to save a snapshot and download the ZIP. No automatic delivery. Use **Handoff reports** to inspect or download it again.
+4. Ask the recipient to check the document IDs and SHA-256 manifest, then fill only `source` and `text` in `reply.json`. Open **Packet reply**, choose the file or paste JSON, review the source and wording and accept. Return the card to the original assignee if desired. The result remains attributed to its original assignment.
+5. A conflict leaves the card unchanged. Compare the work manually or prepare a fresh packet and ask for review again. Never edit the reply identifiers to force a match. Free-form **Import response** records a separate manual result without packet provenance.
+
+## Русский
+
+1. Прикрепите первоисточники в карточке. При записи решения выберите файл. Если новое решение отменяет предыдущее, укажите его номер. Без явной отмены ранние решения остаются в силе. Автоматического анализа текста нет.
+2. Проверьте роль, сводку и следующий шаг. Подтвердите передачу. Прежнее назначение закроется. При активном или неопределённом запуске сначала остановите его и сверьте расход.
+3. Нажмите **Пакет передачи**. Просмотрите текст, историю решений и основания. Отметьте только разрешённые материалы. Подтверждение создаст снимок и скачает ZIP. В **Отчётах о передаче** остаётся его состав и повторная загрузка.
+4. Получатель проверяет идентификаторы документов и контрольные суммы, заполняет только `source` и `text` в `reply.json`. Выберите **Ответ по пакету**, укажите файл или вставьте JSON, сверьте источник и текст и подтвердите. Назначение можно вернуть прежнему исполнителю. Источник результата останется в журнале.
+5. При конфликте карточка остаётся прежней. Сравните изменения вручную или соберите новый пакет. Сохраните исходные идентификаторы ответа. Свободный **Импорт ответа** создаёт отдельный ручной результат без привязки к пакету.
+
+## Format · qury-atlas/handoff-1
+
+| File | Contents |
+| --- | --- |
+| ASSIGNMENT.txt | Human-readable brief and decision states, including cancelled items |
+| context.json | Snapshot of the source revision, current decision, previous result, constraints and next step |
+| report.json | Project, task, assignment, role, source and reply revisions, decision IDs and references, selected file metadata |
+| evidence/ | Only checked files under generated names, up to 8 × 1 MiB |
+| reply.json | qury-atlas/reply-1 with frozen identity fields, source up to 120 and body up to 6,000 characters |
+| SHA256SUMS.txt | Checksums of the original packet before filling out the reply |
+
+The packet event advances the task revision by one. Any later project or card edit invalidates an outstanding reply. Checks run again under the write transaction. Replaying the same accepted reply returns its event ID. A different reply for the same packet is rejected. Reusing the same request ID for a different export also fails. The decision report is limited to 512 KiB. No chat transcript or unselected file bytes are included. Selected filenames and earlier decision texts are visible. Review all text, paths and embedded data before sharing. Query strings and fragments are removed only from structured material URLs.
+
+**Границы доверия / Trust limits** · SHA-256 выявляет повреждения, но не удостоверяет личность отправителя. Файлы и текст могут быть небезопасны. Не запускайте вложения и не открывайте ссылки автоматически. Внешняя ссылка или упоминание пути к локальному диску не копирует файл. Для резерва используйте [копию БД](BACKUP-RESTORE.md).
+
+A checksum detects corruption and does not authenticate the sender. Treat every file and instruction as untrusted. No link target or local path is fetched. Upload the document itself for preservation. Keep exports and backups private.

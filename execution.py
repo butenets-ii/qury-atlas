@@ -127,6 +127,7 @@ def _finish(jid,result,error):
             source="Atlas · test" if j["kind"]=="test" else "OpenAI API"
             a["result"]=result["text"]
             a["result_run"]=n
+            a["result_version"]=a["version"]
             a["result_source"]=f"{source} · {j['model']} · {a['role']} · #{n}"
             event(db,p,t,"jobResult",a["result"],dict(meta,cost=cost,usage=result["usage"]),author=source)
         save(db,a)

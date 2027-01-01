@@ -28,11 +28,14 @@ If the port is taken, set `ATLAS_PORT` to a free port between 1024 and 65535 bef
 
 ## Your first handoff
 
+**New in 0.3.0** · [Evidence packets and checked replies](docs/HANDOFF.md) · [Private systemd pilot](docs/PILOT.md) · [Office metadata proposal](docs/OFFICE.md)
+
 1. Choose **EN**. Open **Northlight Studio** and task **T-101**. The included sample records are fictional and retain their original text when switching languages.
 2. Add a decision and a version. Attach a short evidence file, then cite its ID in another decision. Save a snapshot.
 3. Hand the task from Astra to Claude. Edit the next step and confirm. This closes the prior assignment. A profile name does not establish a provider connection.
-4. Copy the brief or save the task ZIP. Material URLs omit query strings and fragments in these two outputs. Check paths and free text for confidential content before sharing. Paste the result back using manual import with a source, role and version. Return the same task to Astra. Inspect earlier snapshots and the timeline.
-5. Review the actual result before confirming completion. Project settings control profiles, budget and pauses. The archive is reversible. A project ZIP includes full history and attachments. Keep it private.
+4. For a checked return, choose **Handoff packet**, review all decisions and select files. Ask the reviewer to fill only source and text in reply.json. Use **Packet reply** to check and accept it. A later project or task edit requires a new packet. To explicitly replace an old decision, choose it in the decision form.
+5. Copy the brief or save the task ZIP. Material URLs omit query strings and fragments in these two outputs. Check paths and free text for confidential content before sharing. Paste the result back using manual import with a source, role and version. Return the same task to Astra. Inspect earlier snapshots and the timeline.
+6. Review the actual result before confirming completion. Project settings control profiles, budget and pauses. The archive is reversible. A project ZIP includes full history and attachments. Keep it private.
 
 [Task view](tests/preview-card.png) · [Narrow layout](tests/preview-phone.png) · [Project map and design](docs/ARCHITECTURE.md)
 
@@ -68,6 +71,8 @@ Retain the same environment for subsequent commands. The sample `.env.example` i
 There is no autonomous scheduler. A job cannot be submitted twice under the same assignment. A stop request interrupts local waiting. It cannot guarantee remote cancellation. Ambiguous results require reconciliation. Review the exact text before sending. See [provider setup and limitations](docs/PROVIDERS.md).
 
 ## Back up, upgrade, recover
+
+Version 0.3.0 uses the same SQLite schema as 0.2.0. New event types and reply checks require the updated code. Roll back using both the old release and its pre-update database copy.
 
 Use `python -B storage.py backup /path/to/new-copy.sqlite3` with a new destination. This covers the database and file contents. The archive for a chat is not a backup. Before upgrading, stop Atlas, preserve the previous code and make a backup. Start the new release with the same `ATLAS_DATA`. Schema 1 is migrated on first start and a pre-migration copy retained. Restore only into a fresh, empty directory. Never downgrade a live database in place.
 

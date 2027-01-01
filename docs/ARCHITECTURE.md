@@ -1,4 +1,4 @@
-# Qury Atlas 0.2.0 · architecture / карта
+# Qury Atlas 0.3.0 · architecture / карта
 
 ```text
 Browser   web/           hash routes, forms, project map, two UI languages
@@ -19,8 +19,12 @@ adapters.py              disabled / local test / optional OpenAI Responses
 3. A handoff stores the outgoing snapshot including the new brief, closes the current assignment, creates the next assignment and records the change inside a single SQLite transaction. A partial unique index permits one open assignment per task. Triggers reject edits or deletion of history and snapshots. These are application safeguards. A file administrator could still modify the database.
 4. A job is unique by project, task and assignment. Before the worker starts, the server checks the model and profile, project and global pauses, dependencies and conservative reservation. Each job needs a fresh explicit approval. A second request cannot resubmit it. Workers do not have shell or file tools. The web server and adapters are trusted code in one process.
 5. Cancellations interrupt local waiting. An ambiguous charge holds the reservation until the owner reconciles it. On restart, interrupted jobs become unknown and execution pauses. A failed persistence attempt never repeats a model call. No new calls are automatically scheduled.
-6. Files remain in the scoped database. Task ZIPs contain an assignment and JSON. Project ZIPs contain project records, event history and binary artifacts keyed by generated IDs. The mapping to original names and hashes is in each card. Database backups include file contents but exclude connection keys, browser sessions and deployment configuration.
+6. Files remain in the scoped database. Brief ZIPs contain an assignment and JSON. The owner-only [packet workflow](HANDOFF.md) in handoff.py freezes a snapshot, decision states, selected attachment references and the expected reply revision in a single transaction. Its separate ZIP includes a reply template and selected file contents. Project ZIPs contain project records, event history and binary artifacts keyed by generated IDs. The mapping to original names and hashes is in each card. Database backups include file contents but exclude connection keys, browser sessions and deployment configuration.
 7. Schema 1 receives a validated backup before migration to schema 2. Restoring a trusted backup requires an empty directory. SQLite schema, integrity, foreign keys and attachment hashes are checked. External execution is paused after restore.
+
+## Deployment boundary
+
+The [manual pilot](PILOT.md) uses the same code with loopback binding, an origin marker and a separate service identity. No privileged container interface or Office connection is needed. [Office metadata](OFFICE.md) remains a read-only proposal.
 
 ## Почему такое устройство
 

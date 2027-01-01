@@ -1,4 +1,4 @@
-# Qury Atlas 0.2.0 · Развёртывание / Deployment
+# Qury Atlas 0.3.0 · Развёртывание / Deployment
 
 ## Локальный запуск / Local use
 
@@ -73,3 +73,5 @@ docker compose -f deploy/compose.yaml stop atlas
 **RU** · Перед обновлением сохраните релиз, ID образа, настройки и [проверенную копию](BACKUP-RESTORE.md). Для отката остановите Atlas, восстановите совместимую копию в новый пустой каталог, смените `ATLAS_HOST_DATA` и запустите предыдущий релиз с сохранённым образом. Сохраните прежний каталог до проверки.
 
 **EN** · Before upgrading, keep the release, image ID, configuration and a [verified backup](BACKUP-RESTORE.md). To roll back, stop Atlas, restore a compatible backup to a new empty directory, switch `ATLAS_HOST_DATA` and use the previous release with its saved image. Keep the previous directory until verification succeeds.
+
+[Изолированный ручной пилот на Linux / Manual-only systemd pilot](PILOT.md)

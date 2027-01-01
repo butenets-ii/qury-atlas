@@ -1,12 +1,14 @@
-# Qury Atlas 0.2.0
+# Qury Atlas 0.3.0
 
-Track work across assistants in one persistent task. Keep decisions, versions, evidence, handoffs and costs together. Start offline with the Russian or English interface.
+Carry a task between reviewers with its evidence and a verifiable return path.
 
-1. Download **Qury-Atlas-0.2.0.zip** and extract it to a fresh directory.
-2. Use Python 3.11+ with SQLite. On Windows double-click **Start-Atlas.cmd**. On Linux run **python3 -B atlas.py --open**.
-3. Follow README.md or README.ru.md. Choose a private data directory. Back up a previous installation before upgrading.
+- Mark a prior decision as cancelled and cite the replacement source.
+- Create a handoff ZIP with selected files, a checksum manifest and a reply template. Inspect the frozen report or download it again.
+- Review replies before accepting them. Stale or conflicting answers leave the card unchanged. Identical retries do not duplicate results.
+- See which assignment is active and where Atlas runs. The optional private Linux pilot binds to loopback and blocks provider calls.
 
-This is a single-owner application for a trusted machine or private network. The optional OpenAI API transport was checked against a local substitute only. No live model, paid account, private HTTPS deployment or physical phone test is claimed. There is no automatic execution or external Office sync.
+Download **Qury-Atlas-0.3.0.zip**, extract into a new directory and use Python 3.11+. Start with `Start-Atlas.cmd` on Windows or `python3 -B atlas.py --open` on Linux. Save a database backup and keep the old release before upgrading. Restore into a fresh data directory for rollback. See README and docs/PILOT.md.
 
-**По-русски** · Распакуйте архив в новую папку и запустите Start-Atlas.cmd на Windows. В Linux используйте python3 -B atlas.py --open. Перед обновлением сохраните копию базы. По умолчанию работа ручная, без обращения к провайдерам. Подробности в README.ru.md.
+**Русский** · Передавайте задачу с выбранными документами и историей отменённых решений. Ответ по пакету проходит предварительную сверку. Повторный импорт не создаёт дубликат. Перед обновлением сохраните старый код и копию БД. Запуск и восстановление описаны в README.ru.md.
 
+No hosted service, model access, credentials or Office synchronization are included. The systemd template requires a dedicated trusted private HTTPS hostname and operator review. The default workflow is manual.

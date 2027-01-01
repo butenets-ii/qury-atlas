@@ -1,4 +1,4 @@
-# Release tree · 0.2.0
+# Release tree · 0.3.0
 
 - Workspace
   - Favorites, archive, search, filters, dependency queue and cross-project overview
@@ -6,14 +6,14 @@
 - Task
   - History, decisions with evidence, file metadata, manual result import
   - Snapshot, handoff, stale-write protection and explicit acceptance
-  - Brief ZIP and full project export
+  - Brief ZIP, [evidence packet and verified re-import](HANDOFF.md), full project export
 - Execution
   - Offline-first manual assignment
   - Loopback test and opt-in HTTPS adapter
   - Reservation, single submission, pause, cancellation and settlement
 - Operations
   - One-click Windows launch and headless Python CLI
-  - Private deployment template, recovery and clean release packaging
+  - [Private manual pilot](PILOT.md), Docker deployment template, recovery and clean release packaging
 
 ## Synthetic example
 

@@ -55,7 +55,7 @@ const modelName=m=>!m||m==="manual"?manual():m;
 const usd=n=>"$"+((Number(n)||0)/1e6).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:6});
 const spare=p=>(p.budget||0)-(p.spent||0)-(p.held||0);
 const eventName=k=>({
-  project:tr("Проект","Project"),create:tr("Назначение","Assignment"),handoff:tr("Передача","Handoff"),
+  packet:tr("Пакет передачи","Handoff packet"),project:tr("Проект","Project"),create:tr("Назначение","Assignment"),handoff:tr("Передача","Handoff"),
   decision:tr("Решение","Decision"),snapshot:tr("Снимок","Snapshot"),note:tr("Сообщение","Message"),
   edit:tr("Правка","Edit"),import:tr("Ручной импорт","Manual import"),confirm:tr("Подтверждение","Confirmation"),
   reopen:tr("Возврат","Reopened"), restore:tr("Восстановление","Restored"),attach:tr("Вложение","Attachment"),
@@ -71,7 +71,7 @@ function toast(message){
 }
 async function api(op,params={}){
   const r=await fetch("/api",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...params,op})});
-  if(r.ok&&["projectZip","zip"].includes(op))return r.blob();
+  if(r.ok&&["projectZip","zip","packetZip"].includes(op))return r.blob();
   if(r.status===401)loginScreen();
   const d=await r.json();
   if(!r.ok){
@@ -202,6 +202,7 @@ function eventBody(e){
   if(language!=="en")return e.body;
   const m=e.meta||{};
   switch(e.kind){
+    case "packet":return "Handoff packet created";
     case "create":return "Task created · "+profileName(m.profile)+" / "+m.role;
     case "project":return e.body.startsWith("Создан проект")?"Project created · "+m.name:"Project settings updated";
     case "snapshot":return "Snapshot #"+m.snapshot+" · "+profileName(m.profile);
@@ -219,9 +220,16 @@ function eventBody(e){
   }
 }
 function timeline(items){
+  const replaced=new Map((D.events||[]).filter(e=>e.kind==="decision"&&e.meta.supersedes).map(e=>[e.meta.supersedes,e.id]));
   return items.map(e=>{
     const m=e.meta||{},task=T||P.tasks.find(t=>t.t===e.t);
     let details="";
+    if(e.kind==="decision"){
+      const by=replaced.get(e.id);
+      const state=by?tr("Отменено решением #","Cancelled by #")+by:m.supersedes?tr("Заменяет #","Replaces #")+m.supersedes:"";
+      details=`<div class="verdict ${by?"void":""}">#${esc(e.id)} ${esc(state)}</div>`;
+    }
+    if(m.packetId)details=`<small>${esc(m.packetId)}</small>`;
     if(T&&m.snapshot&&["snapshot","handoff"].includes(e.kind))details=btn("readSnapshot",tr("Открыть снимок","View snapshot"),"book","plain",m.snapshot);
     if(e.kind==="edit")details=`<details><summary>${tr("Изменённые поля","Changed fields")}</summary><pre>${esc(JSON.stringify(m.changes,null,2))}</pre></details>`;
     if(!T&&e.t)details+=link(taskURL(P,e),e.t+" →","link");
@@ -304,6 +312,54 @@ function runModel(r){
   const e=D.events.find(x=>x.kind==="handoff"&&x.meta?.newRun===r.n||x.kind==="create"&&r.n===1);
   return e?.meta?.newModel||e?.meta?.model;
 }
+function packetSummary(m){
+  const accepted=D.events.find(e=>e.kind==="import"&&e.meta.packetId===m.packetId);
+  const pending=P.rev===m.projectRev&&T.rev===m.replyRev&&T.run===m.run;
+  const state=accepted?tr("Ответ принят","Reply accepted"):pending?tr("Ожидает ответа","Awaiting reply"):tr("Карточка изменилась","Card changed");
+  const title=[state,m.packetId,"№"+m.run,profileName(m.profile),tr("Снимок ","Snapshot ")+m.snapshot].join(" · ");
+  return `<details class="receipt"><summary>${esc(title)}</summary>
+    <small>${stamp(m.created)} · ${tr("Редакция","Revision")} ${m.sourceRev} → ${m.replyRev} · ${esc(m.version||"—")}</small>
+    ${m.decisions.map(d=>`<div class="datum"><b>#${d.id} · ${decisionState(d.state)}</b><div class="text">${esc(d.text)}</div><small>${esc(d.evidence)}</small></div>`).join("")}
+    ${m.files.map(f=>`<small>${esc(f.id+" · "+f.name)}<br>SHA-256 ${esc(f.sha256)}</small>`).join("")}
+    ${accepted?`<small>${esc(accepted.author)} · ${stamp(accepted.at)}</small>`:""}
+    ${B.owner?btn("packetZip",tr("Скачать ещё раз","Download again"),"zip","plain",m.packetId):""}</details>`;
+}
+function decisionState(state){
+  return state==="cancelled"?tr("Отменено","Cancelled"):state==="current"?tr("Актуально","Current"):tr("Действует","In force");
+}
+function handoffPanel(editable){
+  const packets=D.events.filter(e=>e.kind==="packet").reverse();
+  const where=B.local?tr("На этом компьютере","Local computer"):B.runtime==="pilot"?tr("Сервер · пилот","Server · pilot"):tr("Сервер · контейнер","Server · container");
+  const state=T.job?jobName(T.job):T.model==="manual"?tr("Вручную · без вызова ИИ","Manual · no AI call"):tr("Модель не запущена","Model idle");
+  return `<section class="dispatch"><div class="between"><div><small>${esc(where)} · ${esc(state)}${paused(P)?" · "+tr("Запуски на паузе","Runs paused"):""}</small>
+    <b>${esc(D.runs.map(r=>profileName(r.profile)).join(" → "))}</b></div>
+    <div class="actions">${editable?btn("makePacket",tr("Пакет передачи","Handoff packet"),"zip")+btn("previewReply",tr("Ответ по пакету","Packet reply"),"check"):""}</div></div>
+    ${T.next&&!closed(T)?`<div class="next"><b>${tr("Дальше","Next")}</b> ${esc(T.next)}</div>`:""}
+    ${packets.length?`<details><summary>${tr("Отчёты о передаче","Handoff reports")} · ${packets.length}</summary>${packets.map(e=>packetSummary(e.meta)).join("")}</details>`:""}
+  </section>`;
+}
+function packetForm(){
+  const files=T.files||[];
+  const warning=tr("В ZIP войдут текущий контекст, все решения с основаниями и выбранные файлы (до 8). Ссылки остаются ссылками. Проверьте текст и файлы на секреты. Ничего не отправляется автоматически.",
+    "The ZIP includes the current brief, all decisions with references and up to 8 selected files. Links remain references. Check text and files for secrets. Nothing is sent automatically.");
+  const preview=D.decisions.map(d=>`#${d.id} · ${decisionState(d.state)}\n${d.text}\n${d.evidence}`).join("\n\n");
+  return present("makePacket",tr("Собрать пакет передачи","Build handoff packet"),
+    `<p>${warning}</p><details><summary>${tr("Проверить текст и решения","Review brief and decisions")}</summary><pre>${esc(assignment()+"\n\n"+preview)}</pre></details>
+    ${files.map(f=>tick("files",f.name+" · "+f.id,f.id)).join("")}
+    <small>${tr("Создаст снимок и новую редакцию. Прошлые пакеты останутся в отчётах, принять ответ можно только по актуальной редакции.",
+    "Saves a snapshot and advances the revision. Older packets remain available. Only replies for the current revision can be accepted.")}</small>`,
+    tr("Подтвердить и скачать ZIP","Confirm and download ZIP"),{...ident(),projectRev:D.projectRev,requestId:crypto.randomUUID(),confirmed:true,lang:language});
+}
+async function downloadPacket(p,t,packetId){
+  saveBlob(await api("packetZip",{p,t,packetId}),t+"-"+packetId+".zip");
+}
+function previewForm(){
+  return present("previewReply",tr("Ответ по пакету","Packet reply"),
+    `<p>${tr("Выберите заполненный reply.json или вставьте его текст. После сверки вы увидите ответ до сохранения.","Choose a completed reply.json or paste its contents. Review the reply before saving.")}</p>
+    <label class="field">reply.json · 64 KiB<input type="file" name="file" accept=".json"></label>`+
+    field("json",tr("Или текст JSON","Or paste JSON"),"","area",65536),tr("Проверить","Check reply"),ident());
+}
+
 function task(){
   const done=closed(T),archived=T.archived||P.archived,editable=B.owner&&!done&&!archived&&!locked(T);
   const actions=!B.owner||archived?"":locked(T)?"":done?btn("reopen",tr("Вернуть в очередь","Reopen"),"list"):
@@ -318,6 +374,7 @@ function task(){
     <div class="title"><div><h1>${esc(T.title)}</h1><div class="actions">${dot(T.status)}${person(T.profile)}<span>${esc(T.role)} · №${esc(T.run)} · ${esc(modelName(T.model))}</span></div></div>
     <div class="actions">${archive}${actions}</div></div>
     ${archived?`<div class="notice">${P.archived?tr("Проект в архиве","Project archived"):tr("Задача в архиве","Task archived")}</div>`:""}${jobPanel()}
+    ${handoffPanel(editable)}
     <div class="detail">
       <div class="flow">
         <section class="panel thread"><div class="panelhead"><h2>${tr("Переписка и события","Messages and activity")}</h2><span class="muted">${D.events.length}</span></div>
@@ -329,7 +386,7 @@ function task(){
           ${editable&&T.result?btn("confirm",tr("Подтвердить завершение","Confirm completion"),"check"):""}</section>
       </div>
       <section class="panel pad context"><div class="between"><h2>${tr("Контекст","Context")}</h2><span class="mono">${esc(T.version||tr("Нет версии","No version"))}</span></div>
-        <div class="actions">${B.owner&&!archived&&!locked(T)?btn("snapshot",tr("Сохранить контекст","Save context"),"book"):""}${btn("copy",tr("Скопировать задание","Copy brief"),"copy")}${btn("zip",tr("Собрать ZIP для нового чата","Build ZIP for a new chat"),"zip")}</div>
+        <div class="actions">${B.owner&&!archived&&!locked(T)?btn("snapshot",tr("Сохранить контекст","Save context"),"book"):""}${btn("copy",tr("Скопировать задание","Copy brief"),"copy")}${btn("zip",tr("ZIP без файлов","Brief ZIP · no files"),"zip")}</div>
         <small>${tr("Редакция","Revision")} ${T.rev} · ${tr("снимков","snapshots")} ${T.snapshot}</small>
         ${rows.map(([k,v])=>`<div class="datum"><small>${k}</small><div class="text">${esc(v||"—")}</div></div>`).join("")}
         <div class="datum"><small>${tr("Родитель и зависимости","Parent and dependencies")}</small>${related.map((id,i)=>link("task/"+P.p+"/"+id,(i===0&&T.parent?tr("Родитель ","Parent "):tr("Зависит от ","Depends on "))+id,"link")).join(" ")||"—"}</div>
@@ -344,7 +401,8 @@ function mapView(){
   <section class="panel pad"><h2>${tr("Как передать задачу","How to hand off")}</h2>
     <ol class="guide"><li>${tr("Запишите цель, факты, последнее решение и версию в карточке.","Record the goal, facts, latest decision and version in the task.")}</li>
     <li>${tr("Выберите другой профиль, проверьте сводку и подтвердите передачу. Atlas закроет прежнее назначение и сохранит снимок.","Choose another profile, review the summary and confirm. Atlas closes the previous assignment and saves a snapshot.")}</li>
-    <li>${tr("Скопируйте задание или скачайте ZIP и проверьте содержимое перед передачей в другой чат. Затем импортируйте ответ с источником и версией.","Copy the brief or download a ZIP. Review it before sharing it in a different chat. Import the response with its source and version.")}</li></ol>
+    <li>${tr("В «Пакете передачи» отметьте разрешённые файлы и проверьте решения. Верните заполненный reply.json через «Ответ по пакету».","In Handoff packet, select approved files and check decisions. Use Packet reply to review the completed reply.json.")}</li>
+    <li>${tr("Для переноса без вложений скопируйте задание или скачайте краткий ZIP. Сохраните ответ с источником и версией.","For a brief without files, copy the assignment or download the brief ZIP. Import the reply with its source and version.")}</li></ol>
     <p>${tr("История остаётся в Atlas. Сессии провайдеров не переносятся. Ссылка Office открывает отдельную вкладку без синхронизации.","History stays in Atlas. Provider sessions are not transferred. Office links open in a new tab without syncing.")}</p></section>
   <section class="panel pad"><h2>${tr("Картотека","Workspace")}</h2>
     ${projects().map(p=>`<h3>${link(projectURL(p),p.name,"link")} · ${esc(p.p)}</h3>${p.tasks.filter(t=>!t.archived).map(t=>row(p,t,!!t.parent,true)).join("")||empty(tr("Пока без задач","No tasks yet"))}`).join("")||empty(tr("Пока нет активных проектов","No active projects yet"))}
@@ -528,7 +586,12 @@ async function click(a,k){
     case "pauseAll":return pauseForm();
     case "newTask":return taskForm();
     case "edit":return taskForm(T);
+    case "makePacket":return packetForm();
+    case "packetZip":return downloadPacket(P.p,T.t,k);
+    case "previewReply":return previewForm();
     case "decision":return present(a,tr("Принятое решение","Decision"),
+      `<label class="field">${tr("Какое решение отменяет новое?","Which decision is replaced?")}<select name="supersedes"><option value="">${tr("Никакое","None")}</option>
+      ${D.decisions.filter(x=>x.state!=="cancelled").map(x=>`<option value="${x.id}">#${x.id} · ${esc(x.text.slice(0,100))}</option>`).join("")}</select></label>`+
       field("text",tr("Что решили","Decision text"),"","area",2000,true)+field("version",tr("Версия кода или хэш","Version or hash"),T.version,"input",100)+
       `<label class="field">${tr("Основание · ссылка HTTP(S) или ID файла задачи","Evidence · HTTP(S) URL or task file ID")}<input name="evidence" maxlength="500" list="materials"></label>
       <datalist id="materials">${(T.files||[]).map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join("")}</datalist>
@@ -595,6 +658,8 @@ async function click(a,k){
       <strong>${esc(T.result_source||tr("Источник не указан","Source unavailable"))}</strong>
       <p>${tr("Назначение результата","Result assignment")} ${resultRun?"№"+resultRun:tr("не указано","unknown")} · ${tr("текущее","current")} №${T.run}</p>
       ${resultRun!==T.run?`<div class="notice paused">${tr("Результат не привязан к текущему назначению. Убедитесь, что он по-прежнему актуален.","This result is not linked to the current assignment. Check that it is still valid.")}</div>`:""}
+      ${T.result_version!==T.version?`<div class="notice paused">${esc(tr("Версия результата","Result version")+" · "+(T.result_version||"?")+" → "+(T.version||"—"))}</div>
+      <label class="tick"><input type="checkbox" name="reviewedVersion" required>${tr("Сверил результат с текущей версией","I checked this result against the current version")}</label>`:""}
       <pre>${esc(T.result)}</pre>`,tr("Подтвердить результат","Confirm result"),{...ident(),confirmed:true,resultRun});
     }
     case "snapshot":case "reopen":
@@ -620,6 +685,22 @@ async function dataFor(op,record,f){
     data.allowed=f.getAll("allowed");
     data.favorite=f.has("favorite");
     data.budget=micros(data.budget);
+  }
+  if(op==="confirm")data.reviewedVersion=f.has("reviewedVersion");
+  if(op==="decision"){
+    if(data.supersedes)data.supersedes=Number(data.supersedes);else delete data.supersedes;
+  }
+  if(op==="import"&&T.version&&T.version!==data.version.trim()){
+    if(!confirm(tr("Заменить версию карточки? ","Replace card version? ")+T.version+" → "+data.version))throw Error(tr("Версия сохранена без изменений","Version unchanged"));
+    data.confirmVersion=true;
+  }
+  if(op==="makePacket")data.files=f.getAll("files");
+  if(op==="previewReply"){
+    const file=f.get("file"), raw=f.get("json").trim();
+    if(file?.size>65536||Boolean(file?.size)===Boolean(raw))throw Error(tr("Укажите один файл или текст до 64 КиБ","Provide one file or paste up to 64 KiB"));
+    const text=raw||await file.text();
+    if(new Blob([text]).size>65536)throw Error("64 KiB");
+    try{return {...record,reply:JSON.parse(text)}}catch{throw Error(tr("Проверьте формат JSON","Check JSON syntax"))}
   }
   if(op==="settle")data.cost=micros(data.cost);
   if(op==="attach"){
@@ -648,12 +729,20 @@ document.addEventListener("submit",async e=>{
   try{
     const data=await dataFor(op,record,f);
     const res=await api(op,data);
+    if(op==="previewReply"&&res.state==="ready"){
+      return present("acceptReply",tr("Сверить ответ","Review reply"),
+        `<small>${esc([res.packetId,res.profile,res.role,res.version,"№"+res.run].join(" · "))}</small><h3>${esc(res.source)}</h3><pre>${esc(res.text)}</pre>
+        <small>${tr("Источник указан отправителем. Проверьте его перед записью.","Source is self-reported. Verify it before accepting.")}</small>`,
+        tr("Принять в эту задачу","Accept in this task"),{...data,confirmed:true,run:res.run,rev:res.rev});
+    }
     if(op==="note")form.reset();
     dialog.close();
     if(op==="stop"){loginScreen(true);return}
     search=filter=profileFilter=projectFilter="";
     const dest=op==="newTask"?"task/"+res.p+"/"+res.t:op==="newProject"?"project/"+res.p+"/tasks":"";
     if(dest)location.hash=dest;else await render();
+    if(op==="makePacket")await downloadPacket(record.p,record.t,res.packetId);
+    if(res.state==="duplicate")return toast(tr("Этот ответ уже записан","This reply was already saved"));
     toast(op==="handoff"?tr("Передача записана · контекст сохранён","Handoff recorded · context saved"):tr("Сохранено","Saved"));
   }catch(e){fail(e)}finally{busy=false}
 });
