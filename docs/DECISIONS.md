@@ -149,3 +149,9 @@ The [Office review exercise](../tests/check_office_read.py) uses two synthetic p
 The [generation adapter](GENERATION.md) checks capability JSON offline. A one-time check records a synthetic reply only in task history. It costs $0 and leaves the working result unchanged. A live runtime requires separate approval. The [Office queue](OFFICE.md) applies only confirmed changes to local records. An imported configuration supplies no addresses, secrets or write access.
 
 Ответ проверки [генеративного адаптера](GENERATION.md) помечен как синтетический и остаётся в журнале. Рабочий результат сохраняется. Подтверждение проверки не разрешает подключить модель. В [очереди Office](OFFICE.md) владелец выбирает локальные изменения. Запись в источник исключена. Схема SQLite 3 сохранена. Для возврата к 1.2.0 нужен полный резерв прежней версии.
+
+## 1.4.0 · Console opt-in / Включение из консоли
+
+Keep Docker privileges out of the standard app and server deployment. Only the dedicated local Windows launcher can bind [Qwen](GENERATION.md#english). A manual assignment allows one confirmed inference. Its source and reply stay in history for review.
+
+Обычному запуску и серверной службе не нужны права Docker. [Qwen](GENERATION.md) включается отдельно в локальной консоли Windows. Владелец разрешает один запрос на ручное назначение. Ответ и источник остаются в истории для проверки.

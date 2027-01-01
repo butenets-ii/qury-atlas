@@ -231,6 +231,8 @@ class Handler(BaseHTTPRequestHandler):
                 result["runtime"]=self.server.runtime
                 if execution._fault.is_set():
                     result["paused"]=True
+        if op in ("task","board") and actor=="owner" and not self.server.remote:
+            self.server.desk.annotate(op,result)
         if op in ("pauseAll","cancelJob","projectFlags","updateProject"):
             self.server.desk.prune()
             execution.notify()
@@ -256,7 +258,7 @@ class Handler(BaseHTTPRequestHandler):
     do_POST=do_GET=handle_http
 
 
-def serve(args,origin):
+def serve(args,origin,qwen=None):
     remote=args.container or args.pilot
     bind=("0.0.0.0",8080) if args.container else ("127.0.0.1",0 if args.check else PORT)
     with AtlasHTTP(bind,Handler) as server:
@@ -276,7 +278,7 @@ def serve(args,origin):
         server.since=time.monotonic()
         server.started=now()
         init_auth(origin)
-        server.desk=permits.Desk(owner_session)
+        server.desk=permits.Desk(owner_session, None if remote else qwen)
         print("Qury Atlas",VERSION,server.runtime if remote else origin,flush=True)
         if args.open:
             if not webbrowser.open(issue(origin)):
@@ -304,7 +306,7 @@ def verify_existing():
                 "На локальном порту отвечает другое приложение. Вход отменён.")
 
 
-def main():
+def main(qwen=None):
     os.umask(0o077)
     require(1024<=PORT<=65535,"ATLAS_PORT must be 1024–65535")
     parser=argparse.ArgumentParser()
@@ -355,7 +357,7 @@ def main():
                 require(marker.read_text("ascii")==origin,"Pilot origin mismatch")
             else:
                 require(not marker.exists(),"Pilot storage requires pilot mode")
-            serve(args,origin)
+            serve(args,origin,qwen)
     except OSError:
         if not entered and args.open and AUTH.exists():
             verify_existing()

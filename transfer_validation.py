@@ -153,6 +153,7 @@ def validate(data, blobs, *, rehearsal=False):
         check(all(runs[t,d["run"]][k] == d[k] for k in ("profile","role")))
     fixtures={}
     checks={}
+    qwen_jobs={}
     local_jobs={}
     entries={}
     assignments=set()
@@ -166,6 +167,11 @@ def validate(data, blobs, *, rehearsal=False):
         assignment=(row["t"],row["n"])
         check(assignment not in assignments)
         assignments.add(assignment)
+        if row["kind"]=="qwen":
+            import generation as gen
+            check(row["model"]==gen.QWEN and row["reserve"]==row["cost"]==0
+                  and row["state"] in ("completed","settled"))
+            qwen_jobs[row["id"]]=row
         if row["kind"]=="contract":
             check(row["model"]=="contract-check-v1" and row["reserve"]==row["cost"]==0
                   and row["state"] in ("completed","settled"))
@@ -199,6 +205,33 @@ def validate(data, blobs, *, rehearsal=False):
             continue
         m=e["meta"]
         jid=m["id"]
+        if jid in qwen_jobs:
+            import generation as gen
+            row=qwen_jobs[jid]
+            check(e["t"]==row["t"] and m["run"]==row["n"] and m["model"]==gen.QWEN
+                  and m["kind"]=="qwen" and m["synthetic"] is False and m["schema"]==gen.SCHEMA
+                  and jid not in done)
+            if e["kind"]=="execute":
+                check(jid not in entries and m["reserve"]==0 and re.fullmatch("[0-9a-f]{64}",m["scope"]))
+                original=snapshots[e["t"],m["snapshot"]]
+                prompt=gen.q_prompt(original,m["selection"])
+                check(original["run"]==row["n"] and original["model"]=="manual"
+                      and original["profile"]==m["profile"] and original["role"]==m["role"]
+                      and gen.digest(prompt)==m["inputSha256"] and m["fingerprint"]==gen.Q_FINGERPRINT
+                      and m["requestId"]==gen.q_receipt_id(jid,m["inputSha256"]))
+                entries[jid]=m
+            elif row["state"]=="completed":
+                check(jid in entries and e["kind"]=="jobResult" and m["cost"]==0
+                      and e["author"]==gen.Q_AUTHOR and e["body"].strip() and len(e["body"].encode())<=4096
+                      and gen.digest(e["body"])==m["outputSha256"] and m["finish"] in ("stop","unknown")
+                      and gen.q_metrics(m["usage"]) and all(entries[jid][k]==m[k] for k in
+                        ("requestId","inputSha256","selection","fingerprint","snapshot","role","profile")))
+                done.add(jid)
+            else:
+                check(jid in entries and e["kind"]=="settle" and m["cost"]==0
+                      and m["reason"] in ("cancelled","interrupted","timeout","invalid","unavailable"))
+                done.add(jid)
+            continue
         if jid in checks:
             import generation
             row=checks[jid]
@@ -255,7 +288,7 @@ def validate(data, blobs, *, rehearsal=False):
                 done.add(jid)
             continue
         if jid not in fixtures:
-            check(m.get("kind") not in ("fixture","local","contract") and not m.get("fixture"))
+            check(m.get("kind") not in ("fixture","local","contract","qwen") and not m.get("fixture"))
             continue
         row=fixtures[jid]
         price=UNITS[row["model"]]
@@ -272,7 +305,7 @@ def validate(data, blobs, *, rehearsal=False):
             else:
                 check(e["kind"]=="settle" and m["fixture"] is True and m["usedUnits"]==0)
             done.add(jid)
-    check(done==set(fixtures)|set(local_jobs)|set(checks))
+    check(done==set(fixtures)|set(local_jobs)|set(checks)|set(qwen_jobs))
 
 
 def journal(events,p,cards,snapshots,runs,attachments,jobs):

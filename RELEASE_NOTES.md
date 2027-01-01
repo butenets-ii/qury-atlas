@@ -1,25 +1,25 @@
-# Qury Atlas 1.3.0
+# Qury Atlas 1.4.0
 
-## RU · Проверка генерации и очередь Office
+## RU · Короткий ответ Qwen в карточке
 
-В карточке с ручным назначением откройте **Генерация → Проверить контракт**. Оставьте поля задачи невыбранными для учебного примера, проверьте текст и разрешите один запуск. На отмену есть **5 секунд**. В журнале появится явно помеченный синтетический ответ. Рабочий результат останется прежним.
+В Windows владелец может отдельно включить локальную генерацию. Нужны Docker Desktop с локальным Linux-движком, указанный образ и три подготовленных файла. В ZIP нет весов, загрузчика или сторонних программ. Сверьте [требования и хеши](docs/GENERATION.md#assets), остановите предыдущий Atlas и запустите новый из каталога выпуска.
 
-**«Не подключён»** — ожидаемое состояние. Описание возможностей адаптера в JSON можно сверить отдельно. Обе проверки идут без сети и модели, расход API — $0. Для генерации текста нужно отдельно согласовать среду выполнения с пределами до 600 МиБ загрузки и 2 048 МиБ оперативной памяти. Встроенная модель `atlas-action-v1` продолжает искать действия независимо.
+```powershell
+python -I -B qwen_atlas.py --assets "PATH_TO_ASSETS" --open
+```
 
-**Office** принимает конфигурацию только для чтения без адресов и секретов. Отфильтруйте очередь, сверьте предложенные изменения и подтвердите выбор. Atlas не записывает данные в источник.
+Подставьте абсолютный путь к папке с файлами. Не открывайте экземпляр в сеть. В карточке с ручным назначением выберите **Генерация → Qwen**, сверьте предпросмотр и разрешите один запуск. Без выбора полей используется учебная фраза. Ответ и источник останутся в истории, рабочий результат сохранится. Даже после отмены повтор требует нового назначения.
 
-Распакуйте ZIP целиком. Нужен Python 3.11+ с SQLite. Запустите `Start-Atlas.cmd` в Windows или `python3 -B atlas.py --open` в Linux. Схема SQLite 3 сохранена. Для отката используйте комплект 1.2.0 и полный резерв до обновления.
+Обычный запуск оставляет Qwen отключённой. **Проверить контракт** работает без модели. Проверки 1.4.0 ограничены синтетическими сценариями. Запуск реальной модели через кнопку на вашем компьютере не подтверждён. Расход API — $0. Схема SQLite 3 сохранена. Перед обновлением сохраните 1.3.0 и полный проверенный резерв.
 
-[Руководство](README.ru.md) · [Контракт](docs/GENERATION.md) · [Office](docs/OFFICE.md) · [Откат](docs/BACKUP-RESTORE.md)
+[Начало работы](README.ru.md) · [Инструкция и ограничения](docs/GENERATION.md) · [Откат](docs/BACKUP-RESTORE.md)
 
-## EN · Generation check and Office queue
+## EN · A short Qwen reply on the task
 
-On a manual task, choose **Generation → Check contract**. Leave all task fields unselected to use the sample, review the input and approve once. You have **5 seconds** to cancel. A clearly marked synthetic reply appears in the journal. The working result stays intact.
+The owner can enable local generation on Windows. Prepare Docker Desktop with a local Linux engine, the specified image and three [verified files](docs/GENERATION.md#assets) separately. No weights, downloader or third-party binaries ship in the ZIP. Stop the previous Atlas instance. In the release directory, run the command above with the absolute asset directory. Keep it on loopback.
 
-**Not connected** is expected. You can also validate capability JSON separately. Both checks run offline without a model. API cost is $0. Live generation needs separate runtime approval, with limits of 600 MiB for downloads and 2,048 MiB of RAM. The built-in `atlas-action-v1` action finder operates independently.
+On a manual assignment choose **Generation → Qwen**, review the preview and approve one request. Leave the fields unchecked for a fictional sample. The reply and source stay in history. The working result remains intact. Even after cancellation, retry only on a new assignment.
 
-**Office** accepts a read-only configuration without addresses or secrets. Filter the queue, review proposed changes and confirm your selection. Atlas does not write to the source.
+Standard startup leaves Qwen off. **Check contract** still works without a model. Release checks cover synthetic scenarios only. A live button run on your machine remains unverified. API cost is $0. SQLite schema 3 is unchanged. Keep 1.3.0 and a verified full backup before upgrading.
 
-Extract the full ZIP. Use Python 3.11+ with SQLite. Run `Start-Atlas.cmd` on Windows or `python3 -B atlas.py --open` on Linux. SQLite schema 3 is unchanged. To roll back, use the 1.2.0 release with its full pre-upgrade backup.
-
-[Guide](README.md) · [Contract](docs/GENERATION.md) · [Office](docs/OFFICE.md) · [Rollback](docs/BACKUP-RESTORE.md) · [History](CHANGELOG.md)
+[Quick start](README.md) · [Setup and limits](docs/GENERATION.md#english) · [Rollback](docs/BACKUP-RESTORE.md) · [History](CHANGELOG.md)

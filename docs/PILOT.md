@@ -1,8 +1,8 @@
-# Atlas 1.3.0 · Закрытый пилот Linux / Private Linux pilot
+# Atlas 1.4.0 · Закрытый пилот Linux / Private Linux pilot
 
-**RU** Версия для самостоятельной работы. Приватный пилот требует отдельной проверки. Сверяйте полную версию 1.3.0 в имени архива, исходном коде и заголовке сервера. При переходе с 1.2.0 сохраните её код и проверенную исходную копию базы до начала работ. Установщик отклоняет другой номер версии в пакете. Для обновления существующего пилота используйте раздел 4.
+**RU** Версия для самостоятельной работы. Приватный пилот требует отдельной проверки. Сверяйте полную версию 1.4.0 в имени архива, исходном коде и заголовке сервера. При переходе с 1.3.0 сохраните её код и проверенную исходную копию базы до начала работ. Установщик отклоняет другой номер версии в пакете. Для обновления существующего пилота используйте раздел 4.
 
-**EN** Standalone release. Private hosting requires separate validation. Verify the full 1.3.0 identifier in the archive name, source and server header. Before upgrading from 1.2.0, retain its code and a verified pre-upgrade backup. The installer rejects a different package version. Use section 4 to update an existing pilot.
+**EN** Standalone release. Private hosting requires separate validation. Verify the full 1.4.0 identifier in the archive name, source and server header. Before upgrading from 1.3.0, retain its code and a verified pre-upgrade backup. The installer rejects a different package version. Use section 4 to update an existing pilot.
 
 **RU** Для одного владельца и синтетических проектов. Нужны Python 3.11+ с SQLite, systemd 255+, cgroup v2 и права оператора на отдельную службу. Проверьте, что ядро применяет seccomp и сетевые фильтры systemd. При сомнении остановитесь на проверке. Действующую локальную установку и её данные оставьте отдельно.
 
@@ -28,15 +28,15 @@
 
 ```bash
 umask 077
-zip=Qury-Atlas-1.3.0.zip
+zip=Qury-Atlas-1.4.0.zip
 read -r -p 'Trusted ZIP SHA-256 > ' digest
 (
   set -eu
   [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
   printf '%s  %s\n' "$digest" "$zip" | sha256sum --strict -c -
-  mkdir review130
-  /usr/bin/python3 -I -B -m zipfile -e "$zip" review130
-  cd review130/QuryAtlas
+  mkdir review140
+  /usr/bin/python3 -I -B -m zipfile -e "$zip" review140
+  cd review140/QuryAtlas
   sha256sum --strict -c SHA256SUMS.txt
   sh -n deploy/pilot-admin.sh
   systemd-analyze verify --man=no --generators=no deploy/qury-atlas-pilot.service
@@ -69,7 +69,7 @@ read -r -p 'Trusted ZIP SHA-256 > ' digest
 
 ```bash
 read -r -p 'Dedicated private HTTPS origin > ' origin
-python3 -B review130/QuryAtlas/deploy/atlasctl.py install --origin "$origin" --dry-run
+python3 -B review140/QuryAtlas/deploy/atlasctl.py install --origin "$origin" --dry-run
 ```
 
 **RU** Подготовка архива одинакова для первой установки и обновления. Используйте новый каталог под управлением root. Если имя занято, остановитесь и выберите новый каталог. Сверьте повторно полученные `status`, `operator=root`, `root_owned_release=true`, `package=verified`.
@@ -77,7 +77,7 @@ python3 -B review130/QuryAtlas/deploy/atlasctl.py install --origin "$origin" --d
 **EN** Both installation paths require a fresh root-controlled staging directory. Stop if it exists and choose a new one. Recheck `status`, `operator=root`, `root_owned_release=true` and `package=verified`.
 
 ```bash
-work=/root/qury-atlas-130
+work=/root/qury-atlas-140
 src="$work/QuryAtlas"
 unit=qury-atlas-pilot.service
 app=/opt/qury-atlas-pilot
@@ -116,9 +116,9 @@ sudo systemctl daemon-reload && sudo systemctl start "$unit"
 
 **EN** DynamicUser manages the identity and private StateDirectory `/var/lib/qury-atlas-pilot`. The first start requires empty storage. The `.atlas-pilot` marker pins the origin and prevents local reuse. Only `127.0.0.1:18861` accepts HTTP. The service blocks outbound connect calls, model probes and all runs, including [test runners](RUNS.md) and the [local model](LOCAL-MODEL.md). Confirm manual-only operation during acceptance. Limits are 256 MiB memory, 50% of one CPU and 64 tasks.
 
-**RU** В полный комплект входят `local_model.py` и `generation.py`. В пилоте и при `ATLAS_DISABLE_LOCAL=1` проверочный запуск генерации заблокирован. В режиме `--pilot` адаптер всегда заблокирован, даже если `ATLAS_DISABLE_LOCAL` отсутствует или равен `0`. Обновление сохраняет ручной режим. Оставьте unit и его окружение без изменений.
+**RU** В пилоте локальные запуски отключены независимо от переменных окружения. В серверный комплект входят `local_model.py` и `generation.py`. Не переносите в службу запуск Qwen для Windows, файлы модели или доступ к Docker. Оставьте unit и его окружение без изменений.
 
-**EN** The complete release includes `local_model.py` and `generation.py`. The pilot and `ATLAS_DISABLE_LOCAL=1` both block the synthetic generation run. The `--pilot` mode always blocks the adapter, even with `ATLAS_DISABLE_LOCAL` unset or `0`. The upgrade keeps the pilot manual. Leave the unit and its environment unchanged.
+**EN** The pilot disables local runs regardless of environment variables. Its server files include `local_model.py` and `generation.py`. Keep the Windows Qwen launcher, model assets and Docker access out of the service. Leave the unit and its environment unchanged.
 
 ```bash
 systemctl is-active "$unit"
@@ -127,9 +127,9 @@ sudo ss -ltnp 'sport = :18861'
 curl --noproxy '*' --max-time 4 --fail --silent --show-error -i http://127.0.0.1:18861/healthz
 ```
 
-**RU** Сопоставьте PID, адрес прослушивания и заголовок `Server: QuryAtlas/1.3.0`. Ответ 200 сам по себе недостаточен. Одноразовую ссылку выпускайте только в закрытом терминале. Не сохраняйте её в журнале, истории команд, отчётах или снимках экрана.
+**RU** Сопоставьте PID, адрес прослушивания и заголовок `Server: QuryAtlas/1.4.0`. Ответ 200 сам по себе недостаточен. Одноразовую ссылку выпускайте только в закрытом терминале. Не сохраняйте её в журнале, истории команд, отчётах или снимках экрана.
 
-**EN** Match the listener address and PID to the unit and check `Server: QuryAtlas/1.3.0`. HTTP 200 alone is insufficient. Issue the single-use URL in a private terminal. Keep it out of shell history, logs, screenshots and reports.
+**EN** Match the listener address and PID to the unit and check `Server: QuryAtlas/1.4.0`. HTTP 200 alone is insufficient. Issue the single-use URL in a private terminal. Keep it out of shell history, logs, screenshots and reports.
 
 ```bash
 sudo /etc/qury-atlas-pilot/pilot-admin.sh issue
@@ -141,21 +141,21 @@ sudo /etc/qury-atlas-pilot/pilot-admin.sh issue
 
 ## 4. Резерв и обновление / Backup and update
 
-**RU** Atlas 1.3.0 использует **схему SQLite 3**. При открытии базы со схемой 1 или 2 и при восстановлении такой копии средствами 1.3.0 Atlas сохраняет резерв перед переходом на схему 3. Оставьте место для этой копии. До первого запуска отдельно сохраните исходную базу через команду резервирования прежней версии, её контрольную сумму и соответствующий код. Для отката потребуется именно эта пара.
+**RU** Atlas 1.4.0 использует **схему SQLite 3**. При открытии базы со схемой 1 или 2 и при восстановлении такой копии средствами 1.4.0 Atlas сохраняет резерв перед переходом на схему 3. Оставьте место для этой копии. До первого запуска отдельно сохраните исходную базу через команду резервирования прежней версии, её контрольную сумму и соответствующий код. Для отката потребуется именно эта пара.
 
-**EN** Atlas 1.3.0 uses **SQLite schema 3**. When opening a schema 1 or 2 database or restoring such a backup with 1.3.0, Atlas saves a backup before upgrading to schema 3. Allow space for that copy. Before first startup, separately retain a verified backup made with the previous release, its digest and the matching code. Rollback requires that original pair.
+**EN** Atlas 1.4.0 uses **SQLite schema 3**. When opening a schema 1 or 2 database or restoring such a backup with 1.4.0, Atlas saves a backup before upgrading to schema 3. Allow space for that copy. Before first startup, separately retain a verified backup made with the previous release, its digest and the matching code. Rollback requires that original pair.
 
-**RU** С 0.6.0 можно перейти прямо на 1.3.0 после проверки восстановления. Исходная база 0.6.0 использует схему 2. Оставьте исходную копию нетронутой. Для пробного восстановления 1.3.0 используйте отдельный пустой каталог. С версий 0.7.0–1.2.0 схема остаётся прежней. Старые версии не учитывают новые события, поэтому и при совпадении схемы возвращайте предыдущий код только с соответствующим исходным резервом. После отката сверяйте изменения, сделанные после резервирования, до любого повторного импорта.
+**RU** С 0.6.0 можно перейти прямо на 1.4.0 после проверки восстановления. Исходная база 0.6.0 использует схему 2. Оставьте исходную копию нетронутой. Для пробного восстановления 1.4.0 используйте отдельный пустой каталог. С версий 0.7.0–1.3.0 схема остаётся прежней. Старые версии не учитывают новые события, поэтому и при совпадении схемы возвращайте предыдущий код только с соответствующим исходным резервом. После отката сверяйте изменения, сделанные после резервирования, до любого повторного импорта.
 
-**EN** You can upgrade directly from 0.6.0 to 1.3.0 after a successful restore rehearsal. The original 0.6.0 database uses schema 2. Keep its backup intact. Use a separate empty directory for a 1.3.0 trial restore. Versions 0.7.0–1.2.0 already use schema 3. Older releases do not account for newer events, so always revert code with its matching pre-upgrade backup. After rollback reconcile later changes before any repeat import.
+**EN** You can upgrade directly from 0.6.0 to 1.4.0 after a successful restore rehearsal. The original 0.6.0 database uses schema 2. Keep its backup intact. Use a separate empty directory for a 1.4.0 trial restore. Versions 0.7.0–1.3.0 already use schema 3. Older releases do not account for newer events, so always revert code with its matching pre-upgrade backup. After rollback reconcile later changes before any repeat import.
 
 **RU** Проверка восстановления в панели использует JSON по `POST /api`. Если прокси завершил запрос раньше фоновой операции, дождитесь её завершения и проверьте состояние перед повтором. При неопределённом результате остановитесь. Подготовленная копия `ATLAS_DATA/rollback-ready/atlas.sqlite3` не заменяет действующую базу. У неё нет маркера `.atlas-pilot`. Для её использования сначала выполните [штатное восстановление с привязкой HTTPS](BACKUP-RESTORE.md) в новый каталог. Для отката на 0.6.0 подходит только резерв исходной версии.
 
 **EN** Recovery checks in the panel use JSON at `POST /api`. If the proxy times out while the worker is active, wait and verify the operation status before retrying. Stop if the outcome remains uncertain. The prepared `ATLAS_DATA/rollback-ready/atlas.sqlite3` copy stays inactive and lacks the `.atlas-pilot` marker. Before using it, perform an [origin-bound pilot restore](BACKUP-RESTORE.md) into a fresh directory. Rollback to 0.6.0 requires its original backup.
 
-**RU** В панели версий 0.4.0–1.3.0 владелец может создать проверенную копию в `ATLAS_DATA/backups`. Предел — пять копий, автоматической перезаписи нет. Вынесите проверенный файл на отдельный защищённый носитель и сопоставьте SHA-256. Копия содержит данные всех проектов и загруженные вложения. Внешние файлы по ссылкам, сеансы, журнал диагностики и настройки в неё не входят.
+**RU** В панели версий 0.4.0–1.4.0 владелец может создать проверенную копию в `ATLAS_DATA/backups`. Предел — пять копий, автоматической перезаписи нет. Вынесите проверенный файл на отдельный защищённый носитель и сопоставьте SHA-256. Копия содержит данные всех проектов и загруженные вложения. Внешние файлы по ссылкам, сеансы, журнал диагностики и настройки в неё не входят.
 
-**EN** The owner dashboard in versions 0.4.0–1.3.0 can create a verified copy in `ATLAS_DATA/backups`. It allows five copies and never overwrites them automatically. Move a verified copy to separate protected storage and check SHA-256. It covers every project and uploaded attachment. Linked external files, sessions, diagnostics history and configuration are separate.
+**EN** The owner dashboard in versions 0.4.0–1.4.0 can create a verified copy in `ATLAS_DATA/backups`. It allows five copies and never overwrites them automatically. Move a verified copy to separate protected storage and check SHA-256. It covers every project and uploaded attachment. Linked external files, sessions, diagnostics history and configuration are separate.
 
 **RU** Для обновления работающего пилота используйте раздел 1 и подготовку архива из раздела 2. Сверьте установленный код с прежним доверенным релизом. Проверка распознаёт поддерживаемые версии по файлам, версии и unit. При нестандартной конфигурации остановитесь. Блок установки `install` при обновлении запрещён.
 
@@ -163,18 +163,18 @@ sudo /etc/qury-atlas-pilot/pilot-admin.sh issue
 
 | Исходная версия / Source | Python | Назначение / Target |
 |---|---|---|
-| 0.3.0 | `atlas storage handoff execution adapters` | 1.3.0 · Добавить / Add `office operations calendar_export project_changes owner_requests reply_merge project_transfer transfer_validation recovery received model_routes permits local_model generation` |
-| 0.4.0 / 0.5.0 | `atlas storage handoff execution adapters office operations` | 1.3.0 · Добавить / Add `calendar_export project_changes owner_requests reply_merge project_transfer transfer_validation recovery received model_routes permits local_model generation` |
-| 0.6.0 | `atlas storage handoff execution adapters office operations calendar_export` | 1.3.0 · Добавить / Add `project_changes owner_requests reply_merge project_transfer transfer_validation recovery received model_routes permits local_model generation` |
-| 0.7.0 | `atlas storage handoff execution adapters office operations calendar_export project_changes` | 1.3.0 · Добавить / Add `owner_requests reply_merge project_transfer transfer_validation recovery received model_routes permits local_model generation` |
-| 0.8.0 | `atlas storage handoff execution adapters office operations calendar_export project_changes owner_requests` | 1.3.0 · Добавить / Add `reply_merge project_transfer transfer_validation recovery received model_routes permits local_model generation` |
-| 0.9.0 | `atlas storage handoff execution adapters office operations calendar_export project_changes owner_requests reply_merge` | 1.3.0 · Добавить / Add `project_transfer transfer_validation recovery received model_routes permits local_model generation` |
-| 0.10.0 | `atlas storage handoff execution adapters office operations calendar_export project_changes owner_requests reply_merge project_transfer transfer_validation` | 1.3.0 · Добавить / Add `recovery received model_routes permits local_model generation` |
-| 0.11.0 | `atlas storage handoff execution adapters office operations calendar_export project_changes owner_requests reply_merge project_transfer transfer_validation recovery` | 1.3.0 · Добавить / Add `received model_routes permits local_model generation` |
-| 1.0.0-rc.1 / 1.0.0 | `atlas storage handoff execution adapters office operations calendar_export project_changes owner_requests reply_merge project_transfer transfer_validation recovery received` | 1.3.0 · Добавить / Add `model_routes permits local_model generation` |
-| 1.1.0 | `atlas storage handoff execution adapters office operations calendar_export project_changes owner_requests reply_merge project_transfer transfer_validation recovery received model_routes permits` | 1.3.0 · Добавить / Add `local_model generation` |
-| 1.2.0 | `atlas storage handoff execution adapters office operations calendar_export project_changes owner_requests reply_merge project_transfer transfer_validation recovery received model_routes permits local_model` | 1.3.0 · Добавить / Add `generation` |
-| 1.3.0 | `atlas storage handoff execution adapters office operations calendar_export project_changes owner_requests reply_merge project_transfer transfer_validation recovery received model_routes permits local_model generation` | 1.3.0 · Замена полного комплекта / Replace the complete set |
+| 0.3.0 | `atlas storage handoff execution adapters` | 1.4.0 · Добавить / Add `office operations calendar_export project_changes owner_requests reply_merge project_transfer transfer_validation recovery received model_routes permits local_model generation` |
+| 0.4.0 / 0.5.0 | `atlas storage handoff execution adapters office operations` | 1.4.0 · Добавить / Add `calendar_export project_changes owner_requests reply_merge project_transfer transfer_validation recovery received model_routes permits local_model generation` |
+| 0.6.0 | `atlas storage handoff execution adapters office operations calendar_export` | 1.4.0 · Добавить / Add `project_changes owner_requests reply_merge project_transfer transfer_validation recovery received model_routes permits local_model generation` |
+| 0.7.0 | `atlas storage handoff execution adapters office operations calendar_export project_changes` | 1.4.0 · Добавить / Add `owner_requests reply_merge project_transfer transfer_validation recovery received model_routes permits local_model generation` |
+| 0.8.0 | `atlas storage handoff execution adapters office operations calendar_export project_changes owner_requests` | 1.4.0 · Добавить / Add `reply_merge project_transfer transfer_validation recovery received model_routes permits local_model generation` |
+| 0.9.0 | `atlas storage handoff execution adapters office operations calendar_export project_changes owner_requests reply_merge` | 1.4.0 · Добавить / Add `project_transfer transfer_validation recovery received model_routes permits local_model generation` |
+| 0.10.0 | `atlas storage handoff execution adapters office operations calendar_export project_changes owner_requests reply_merge project_transfer transfer_validation` | 1.4.0 · Добавить / Add `recovery received model_routes permits local_model generation` |
+| 0.11.0 | `atlas storage handoff execution adapters office operations calendar_export project_changes owner_requests reply_merge project_transfer transfer_validation recovery` | 1.4.0 · Добавить / Add `received model_routes permits local_model generation` |
+| 1.0.0-rc.1 / 1.0.0 | `atlas storage handoff execution adapters office operations calendar_export project_changes owner_requests reply_merge project_transfer transfer_validation recovery received` | 1.4.0 · Добавить / Add `model_routes permits local_model generation` |
+| 1.1.0 | `atlas storage handoff execution adapters office operations calendar_export project_changes owner_requests reply_merge project_transfer transfer_validation recovery received model_routes permits` | 1.4.0 · Добавить / Add `local_model generation` |
+| 1.2.0 | `atlas storage handoff execution adapters office operations calendar_export project_changes owner_requests reply_merge project_transfer transfer_validation recovery received model_routes permits local_model` | 1.4.0 · Добавить / Add `generation` |
+| 1.3.0 / 1.4.0 | `atlas storage handoff execution adapters office operations calendar_export project_changes owner_requests reply_merge project_transfer transfer_validation recovery received model_routes permits local_model generation` | 1.4.0 · Замена полного комплекта / Replace the complete set |
 
 **RU** Для каждой версии собирайте новый каталог из девятнадцати модулей Python и четырёх файлов web. Предыдущий каталог целиком сохраните в `$change/previous` до завершения приёмки и проверки восстановления. Unit, вспомогательный скрипт, origin и данные остаются на месте. Приостановите доступ через выделенный прокси и завершите все записи. Подготовьте отдельный доверенный носитель с ограниченным доступом. Пример использует уникальные имена для одного окна обслуживания. При повторении выберите новые имена для всех связанных файлов.
 
@@ -182,8 +182,8 @@ sudo /etc/qury-atlas-pilot/pilot-admin.sh issue
 
 ```bash
 read -r -p 'Absolute path to protected mount > ' vault
-save="$vault/atlas-before130"
-change=/opt/qury-atlas-change130
+save="$vault/atlas-before140"
+change=/opt/qury-atlas-change140
 (
   set -eu
   [[ "$vault" = /* ]]
@@ -191,17 +191,17 @@ change=/opt/qury-atlas-change130
   sudo mkdir -m 0700 "$save"
   sudo cmp "$src/deploy/$unit" "/etc/systemd/system/$unit"
   sudo cmp "$src/deploy/pilot-admin.sh" /etc/qury-atlas-pilot/pilot-admin.sh
-  sudo /etc/qury-atlas-pilot/pilot-admin.sh backup before130
+  sudo /etc/qury-atlas-pilot/pilot-admin.sh backup before140
   sudo systemctl disable --now "$unit"
   test "$(systemctl show "$unit" -p ActiveState --value)" = inactive
-  for file in backup-before130.sqlite3 .atlas-pilot
+  for file in backup-before140.sqlite3 .atlas-pilot
   do
     sudo test -f "$data/$file"
     sudo test ! -L "$data/$file"
     sudo install -m 0600 "$data/$file" "$save/$file"
     sudo cmp "$data/$file" "$save/$file"
   done
-  sudo sha256sum "$save/backup-before130.sqlite3" "$save/.atlas-pilot"
+  sudo sha256sum "$save/backup-before140.sqlite3" "$save/.atlas-pilot"
   sudo /usr/bin/python3 -I -B "$src/deploy/atlasctl.py" preflight
 )
 ```
@@ -239,23 +239,23 @@ change=/opt/qury-atlas-change130
 
 **EN** To decommission a first installation run `sudo systemctl disable --now "$unit"`. Revoke only its dedicated proxy route. Retain code and state for inspection. Never reuse a dynamic numeric UID outside systemd.
 
-**1.3.0 → 1.2.0** · Для возврата используйте весь прежний комплект 1.2.0, его полный резерв и соответствующий маркер origin. Схема SQLite 3 общая. Изменённую базу 1.3.0 сохраните отдельно. Не запускайте на ней предыдущую версию.
+**1.4.0 → 1.3.0** · Для возврата используйте весь прежний комплект 1.3.0, его полный резерв и соответствующий маркер origin. Схема SQLite 3 общая. Изменённую базу 1.4.0 сохраните отдельно. Не запускайте на ней предыдущую версию.
 
-Use the complete previous 1.2.0 release, its full pre-upgrade backup and the matching origin marker. Both versions use SQLite schema 3. Keep the newer database separate and never open it with the older release.
+Use the complete previous 1.3.0 release, its full pre-upgrade backup and the matching origin marker. Both versions use SQLite schema 3. Keep the newer database separate and never open it with the older release.
 
-**RU** Откат возвращает каталог кода и базу из одного окна обслуживания. **Не открывайте базу со схемой 3 в Atlas 0.6.0 и более ранних версиях.** Верните каталог `$change/previous` целиком и используйте сохранённый до перехода `backup-before130.sqlite3`. Восстановление старой копии средствами 1.3.0 создаёт базу со схемой 3 и для такого отката не подходит. Сначала исключите новые записи. Изменения после резерва останутся только в отложенном каталоге и потребуют сверки вручную. Используйте сохранённые переменные и тот же origin. Сверьте обе суммы с сохранёнными значениями. Инструкция рассчитана на штатную ссылку DynamicUser и проверенный резерв SQLite, созданный предыдущей версией.
+**RU** Откат возвращает каталог кода и базу из одного окна обслуживания. **Не открывайте базу со схемой 3 в Atlas 0.6.0 и более ранних версиях.** Верните каталог `$change/previous` целиком и используйте сохранённый до перехода `backup-before140.sqlite3`. Восстановление старой копии средствами 1.4.0 создаёт базу со схемой 3 и для такого отката не подходит. Сначала исключите новые записи. Изменения после резерва останутся только в отложенном каталоге и потребуют сверки вручную. Используйте сохранённые переменные и тот же origin. Сверьте обе суммы с сохранёнными значениями. Инструкция рассчитана на штатную ссылку DynamicUser и проверенный резерв SQLite, созданный предыдущей версией.
 
-**EN** Restore the full code directory and database from the same maintenance window. **Never open a schema 3 database with 0.6.0 or earlier.** Restore the complete `$change/previous` tree with the original `backup-before130.sqlite3`. A restore made by 1.3.0 produces schema 3 and cannot roll back to those earlier releases. Freeze writes first. Newer changes remain in the retained directory for manual reconciliation. Use the original variables and origin. Compare both digests with the saved values. This procedure requires the standard DynamicUser link and a verified SQLite backup produced by the previous release.
+**EN** Restore the full code directory and database from the same maintenance window. **Never open a schema 3 database with 0.6.0 or earlier.** Restore the complete `$change/previous` tree with the original `backup-before140.sqlite3`. A restore made by 1.4.0 produces schema 3 and cannot roll back to those earlier releases. Freeze writes first. Newer changes remain in the retained directory for manual reconciliation. Use the original variables and origin. Compare both digests with the saved values. This procedure requires the standard DynamicUser link and a verified SQLite backup produced by the previous release.
 
 ```bash
-sudo sha256sum "$save/backup-before130.sqlite3" "$save/.atlas-pilot"
+sudo sha256sum "$save/backup-before140.sqlite3" "$save/.atlas-pilot"
 ```
 
 ```bash
 (
   set -eu
   private=/var/lib/private/qury-atlas-pilot
-  hold=/var/lib/private/qury-atlas-hold130
+  hold=/var/lib/private/qury-atlas-hold140
   sudo systemctl disable --now "$unit"
   test "$(systemctl show "$unit" -p ActiveState --value)" = inactive
   sudo test -d "$change/previous"
@@ -265,9 +265,9 @@ sudo sha256sum "$save/backup-before130.sqlite3" "$save/.atlas-pilot"
   sudo cmp "$private/.atlas-pilot" "$save/.atlas-pilot"
   sudo mkdir -m 0700 "$hold"
   sudo mkdir -m 0700 "$hold/restored"
-  sudo install -m 0600 "$save/backup-before130.sqlite3" "$hold/restored/atlas.sqlite3"
+  sudo install -m 0600 "$save/backup-before140.sqlite3" "$hold/restored/atlas.sqlite3"
   sudo install -m 0600 "$save/.atlas-pilot" "$hold/restored/.atlas-pilot"
-  sudo cmp "$save/backup-before130.sqlite3" "$hold/restored/atlas.sqlite3"
+  sudo cmp "$save/backup-before140.sqlite3" "$hold/restored/atlas.sqlite3"
   sudo mv -T "$private" "$hold/after-update"
   sudo mv -T "$hold/restored" "$private"
   sudo mv -T "$app" "$change/after-update"
@@ -276,6 +276,6 @@ sudo sha256sum "$save/backup-before130.sqlite3" "$save/.atlas-pilot"
 )
 ```
 
-**RU** Systemd назначает права службе при старте. Повторите приёмку с исходной версией (0.3.0, 0.4.0, 0.5.0, 0.6.0, 0.7.0, 0.8.0, 0.9.0, 0.10.0, 0.11.0, 1.0.0-rc.1, 1.0.0, 1.1.0 или 1.2.0), получите новую ссылку и проверьте ID карточки, историю и вложение. Не возвращайте сеансы и не подменяйте отдельные файлы открытой базы. При прерывании сначала разберите состояние обоих каталогов. Не повторяйте переносы вслепую.
+**RU** Systemd назначает права службе при старте. Повторите приёмку с исходной версией (0.3.0, 0.4.0, 0.5.0, 0.6.0, 0.7.0, 0.8.0, 0.9.0, 0.10.0, 0.11.0, 1.0.0-rc.1, 1.0.0, 1.1.0, 1.2.0 или 1.3.0), получите новую ссылку и проверьте ID карточки, историю и вложение. Не возвращайте сеансы и не подменяйте отдельные файлы открытой базы. При прерывании сначала разберите состояние обоих каталогов. Не повторяйте переносы вслепую.
 
-**EN** Systemd assigns directory ownership at startup. Repeat acceptance against the original version (0.3.0, 0.4.0, 0.5.0, 0.6.0, 0.7.0, 0.8.0, 0.9.0, 0.10.0, 0.11.0, 1.0.0-rc.1, 1.0.0, 1.1.0 or 1.2.0), issue a fresh URL and inspect a task ID, history and attachment. Keep sessions out of the restore. Never replace individual files of an open database. If interrupted, inspect both directory trees before resuming.
+**EN** Systemd assigns directory ownership at startup. Repeat acceptance against the original version (0.3.0, 0.4.0, 0.5.0, 0.6.0, 0.7.0, 0.8.0, 0.9.0, 0.10.0, 0.11.0, 1.0.0-rc.1, 1.0.0, 1.1.0, 1.2.0 or 1.3.0), issue a fresh URL and inspect a task ID, history and attachment. Keep sessions out of the restore. Never replace individual files of an open database. If interrupted, inspect both directory trees before resuming.

@@ -136,8 +136,7 @@ def validate(reply,request):
 
 
 def run(jid,route,text,signal,deadline):
-    # Intentionally no live binding until the operator authorizes an isolated
-    # runtime. Never resolve a class, path, service or target from JSON.
+    # This diagnostic is deliberately independent of the owner-only CPU route.
     checkpoint(signal,deadline)
     adapter: Adapter=Synthetic()
     report=inspect(adapter.capabilities())
@@ -150,3 +149,87 @@ def run(jid,route,text,signal,deadline):
     checkpoint(signal,deadline)
     validate(response,request)
     return dict(text=response["text"],cost=0,usage=dict(inputBytes=len(text.encode()),outputTokens=0))
+
+# The optional operator entry point supplies a single fixed binding in memory.
+# Normal, container and pilot launches never import the Docker client.
+QWEN = "qwen2.5-0.5b-instruct-q4_k_m"
+Q_LIMITS = dict(LIMITS, memoryMiB=1536)
+Q_CAPS = dict(EXAMPLE, model=QWEN, limits=Q_LIMITS)
+Q_SAMPLE = "Монтаж завершён. Осталось проверить подсветку. Назови одно предстоящее действие"
+Q_SYSTEM = "Ответь по-русски одной короткой фразой. Используй только сведения из сообщения."
+Q_AUTHOR = "Qwen2.5-0.5B-Instruct · Q4_K_M · CPU"
+Q_OFF = "Локальный запуск не включён / Local launch is off"
+Q_UNAVAILABLE = "Проверьте файлы, Docker и память / Check assets, Docker and memory"
+Q_FINGERPRINT = digest(encode(Q_CAPS))
+
+
+def q_status(runtime):
+    reason = Q_OFF
+    if disabled():
+        reason = "Локальные вычисления отключены / Local computation disabled"
+    elif runtime is not None:
+        try:
+            if encode(runtime.capabilities()) == encode(Q_CAPS) and runtime.available() is True:
+                reason = ""
+            else:
+                reason = Q_UNAVAILABLE
+        except Exception:
+            reason = Q_UNAVAILABLE
+    return dict(ready=not reason, reason=reason, model=QWEN, limits=Q_LIMITS.copy(), sample=Q_SAMPLE)
+
+
+def q_prompt(card, selection):
+    # The empty selection is ALWAYS a fixed example, never the whole task.
+    raw = brief(card, selection)
+    payload = raw if selection else Q_SAMPLE
+    st.require("<|" not in payload and "|>" not in payload and
+               not any(0x202a <= ord(c) <= 0x202e or 0x2066 <= ord(c) <= 0x2069 for c in payload),
+               "Уберите управляющие маркеры из текста / Remove control markers from text")
+    text = (f"<|im_start|>system\n{Q_SYSTEM}<|im_end|>\n"
+            f"<|im_start|>user\n{payload}<|im_end|>\n<|im_start|>assistant\n")
+    st.require(len(text.encode()) <= 1536, INVALID, 413)
+    return text
+
+
+def q_route(card, selection, runtime, held=False):
+    st.require(not disabled() and runtime is not None, Q_OFF, 409)
+    if not held:
+        status = q_status(runtime)
+        st.require(status["ready"], status["reason"], 409)
+    return dict(kind="qwen", model=QWEN, selection=list(selection) if isinstance(selection,list) else [],
+                limits=Q_LIMITS.copy(), fingerprint=Q_FINGERPRINT, synthetic=False, reserve=0), q_prompt(card, selection)
+
+
+def q_receipt_id(jid, input_sha):
+    return digest("qwen/1:" + jid + ":" + input_sha)[:32]
+
+
+def q_metrics(usage):
+    return (type(usage) is dict and set(usage) == {"inputTokens","outputTokens","peakBytes","totalMs"}
+            and all(type(v) is int and v > 0 for v in usage.values())
+            and usage["inputTokens"] <= 480 and usage["outputTokens"] <= 32
+            and usage["peakBytes"] <= Q_LIMITS["memoryMiB"]*2**20 and usage["totalMs"] <= 30000)
+
+
+def q_run(runtime, jid, route, prompt, signal, deadline):
+    checkpoint(signal, deadline)
+    st.require(q_status(runtime)["ready"] and route["fingerprint"] == Q_FINGERPRINT
+               and route["model"] == QWEN and route["limits"] == Q_LIMITS
+               and route["synthetic"] is False and len(prompt.encode()) <= 1536, Q_UNAVAILABLE, 409)
+    sha = digest(prompt)
+    req = dict(schema=SCHEMA, model=QWEN, requestId=q_receipt_id(jid,sha), inputSha256=sha,
+               input=prompt, limits=Q_LIMITS.copy())
+    r = runtime.generate(json.loads(encode(req)), signal, deadline)
+    checkpoint(signal, deadline)
+    st.require(type(r) is dict and set(r) == {"schema","model","requestId","inputSha256","synthetic",
+                                              "finish","text","usage","outputTokens"}
+               and all(req[k] == r[k] for k in ("schema","model","requestId","inputSha256"))
+               and r["synthetic"] is False and r["finish"] in ("stop","unknown")
+               and type(r["text"]) is str and r["text"].strip() and "\0" not in r["text"]
+               and len(r["text"].encode()) <= 4096 and type(r["usage"]) is dict, INVALID, 409)
+    u = r["usage"]
+    metrics = {k:u.get(k) for k in ("inputTokens","totalMs","peakBytes")}
+    metrics["outputTokens"] = r["outputTokens"]
+    st.require(q_metrics(metrics) and u.get("network") is False and u.get("threads")==1
+               and u.get("swapBytes")==0 and u.get("memoryBytes")==Q_LIMITS["memoryMiB"]*2**20, INVALID, 409)
+    return dict(text=r["text"], cost=0, usage=metrics, finish=r["finish"], requestId=req["requestId"])

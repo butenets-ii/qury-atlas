@@ -1,4 +1,4 @@
-# Security model · 1.3.0
+# Security model · 1.4.0
 
 **Private handoffs.** An owner can submit a task ZIP up to 10 MiB to a trusted Atlas for in-memory review. No archive extraction or project creation occurs. The selected server can read the contents. Treat attachments as untrusted. A manifest detects corruption but cannot identify the sender. Verify a separate trusted digest and confirm the author of each returned JSON file. Closing the dialog discards the draft. Clear private downloads when finished. Do not upload database files as assignment packets.
 
@@ -12,12 +12,20 @@ Use the repository's private vulnerability reporting form when enabled. Otherwis
 
 - Loopback by default. Local cookies are HttpOnly and SameSite Strict. Different ports on the same host share a cookie boundary. Avoid untrusted local servers and browser extensions. Use a dedicated browser profile. For private deployments require a dedicated HTTPS hostname and a proxy that authenticates users, preserves Host and restricts clients. Limit body size, rate and timeouts at the proxy. The Python HTTP service is intended for modest private use.
 - A five-minute one-use link grants owner access. A fragment keeps it out of normal HTTP access logs. OS process arguments or browser history may temporarily expose the link. Sessions expire after twelve hours, on logout or restart. Private HTTPS cookies are Secure. A new link is required after restarting.
-- Project grants and task ownership are verified on the server. Changes to project records and execution permissions require the owner. Granted readers can update their own read markers. No new user management, tenant sandbox, remote shell, plugins, command execution, or arbitrary network targets. Agents are labels until a project-specific connection is approved. All connections run inside the trusted Atlas process. Do not grant an untrusted worker access to this process or the SQLite volume.
+- Project grants and task ownership are verified on the server. Changes to project records and execution permissions require the owner. Granted readers can update their own read markers. No new user management, tenant sandbox, remote shell, plugins, user-supplied commands, or arbitrary network targets. Agents are labels until a project-specific connection is approved. The optional Windows launcher controls Docker locally for a fixed model job. Do not grant an untrusted worker access to this process or the SQLite volume.
 - Treat pasted text, model outputs, URLs and files as untrusted. Files are data in SQLite. Name and format checks are basic safeguards, not antivirus. Do not run downloaded content or open untrusted CSVs with formulas enabled. Task briefs omit raw messages and binary files. Check the summary and free-text fields before any sharing. Project exports contain the full history, links and materials. Keep them private.
 - Keep external model access disabled unless you understand the provider, payload, pricing, network policy, and resource limits. Use separate restricted credentials per project, only on the server. Use provider-side caps where available. Local estimates cannot guarantee the provider's final invoice. A pending cancellation or ambiguous failure requires reconciliation. Never automatically retry a potentially submitted request.
 - Restore trusted backups under a new directory. Verify the project history before re-enabling external calls. Never import a database from an untrusted sender. If you suspect compromise, stop Atlas, revoke the provider credentials separately, preserve a private copy for investigation and recover into a clean installation.
 
 [Deployment](docs/DEPLOYMENT.md) · [Backups](docs/BACKUP-RESTORE.md) · [Provider policy](docs/PROVIDERS.md)
+
+## Optional Windows Qwen / Локальная Qwen в Windows
+
+Only the owner should run the [local launcher](docs/GENERATION.md#english). Docker control privileges are powerful. Use a trusted local Linux engine in Docker Desktop and verified assets outside the application and data directories. Keep Atlas on loopback. Never forward this instance, expose it through a reverse proxy, give Docker privileges to web clients or mount a Docker control socket into the server or model container. Standard startup, the Docker server, `--pilot` and `ATLAS_DISABLE_LOCAL=1` leave Qwen unavailable.
+
+Check the selected text for private data. No fields selected means the built-in sample only. A single approval covers one reviewed request. A cancelled run still consumes the assignment. Treat the response as untrusted text. The local snapshot includes more data than the model input. Protect exports and backups. Stop this process and use the ordinary launcher to remove the Qwen binding.
+
+**RU** · Только владелец запускает [локальную Qwen](docs/GENERATION.md) через доверенный Linux-движок Docker Desktop. Сверьте файлы вне каталогов приложения и данных. Управление Docker даёт широкие права. Не открывайте этот экземпляр из сети, через прокси или туннель. Не передавайте управление Docker клиентам и контейнерам. Проверьте выбранный текст на наличие секретов. Относитесь к ответу как к непроверенному тексту. Защитите экспорт и резерв. Для отключения остановите этот процесс и запустите Atlas обычным способом.
 
 ## Generation contract
 
@@ -37,7 +45,7 @@ Only the owner can configure [test runners](docs/RUNS.md), review input and auth
 
 A preview expires after 90 seconds. One approval starts a 20-second cancellation window. Cancellation or a server stop before completion releases the practice reservation and leaves the original assignment used. Sign-in cannot reset that decision. Project transfer resets permissions while preserving the accounting history. Restored execution stays paused.
 
-For a [future live language model runtime](docs/PROVIDERS.md), require an isolated project identity, a verified peer on an approved local channel, denied outbound network access and explicit resource and permission limits. A backup runtime requires new consent. If submission may have occurred, retain the reservation and reconcile before any new attempt. No automatic failover.
+For any [additional language model runtime](docs/PROVIDERS.md), require an isolated project identity, a verified peer on an approved local channel, denied outbound network access and explicit resource and permission limits. A backup runtime requires new consent. If submission may have occurred, retain the reservation and reconcile before any new attempt. No automatic failover.
 
 ## Handoff and server boundaries
 

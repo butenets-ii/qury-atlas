@@ -1,6 +1,6 @@
 <img src="web/mark.svg" width="52" alt="Qury Atlas mark">
 
-# Qury Atlas · 1.3.0
+# Qury Atlas · 1.4.0
 
 **One task, one history, different reviewers.** Keep the original card, decisions and evidence in one primary Atlas. A reviewer can open a single assignment in another Atlas and send back a reply for you to check.
 
@@ -8,7 +8,7 @@
 
 ## Quick start
 
-Extract the entire release ZIP to a new folder. You need Python 3.11+ with SQLite and a current browser. No account, separate model download or package installation is required.
+Extract the entire release ZIP to a new folder. For standard use you need Python 3.11+ with SQLite and a current browser. No account, model download or package installation is required.
 
 - **Windows** · Double-click `Start-Atlas.cmd`. With only the Python launcher, use `py -3 -B atlas.py --open`.
 - **Linux desktop** · Run `python3 -B atlas.py --open` in the extracted folder as a regular user.
@@ -17,11 +17,17 @@ A new database opens empty. **Create project and task** saves both from one form
 
 [Welcome screen](docs/welcome.png) · [Assignment on a narrow screen](docs/assignment-mobile.png) · [Example projects](tests/preview-en.png)
 
-## Check a generation adapter offline
+## Generate a short reply with local Qwen on Windows
 
-On a manual task, open **Generation → Check contract**. For the first check, leave all task fields unselected to use the built-in sample. Review the input and approve once. You have **5 seconds** to cancel. Look for a **synthetic** reply in the task history. The working result stays unchanged.
+Standard startup leaves Qwen off. The owner can enable it from a local console using Docker Desktop with a local Linux engine, a pinned image and [three separately supplied files](docs/GENERATION.md#assets). Stop the earlier Atlas instance. From the extracted directory, replace `PATH_TO_ASSETS` with the absolute path to the private asset folder.
 
-**Not connected** is the expected state. The [generation contract](docs/GENERATION.md) validates a capability description offline. It uses no model, downloads no weights and costs $0. A live call requires a separately approved runtime. The limits for a future runtime are 600 MiB of downloads and 2,048 MiB of RAM. The built-in action finder operates independently.
+```powershell
+python -I -B qwen_atlas.py --assets "PATH_TO_ASSETS" --open
+```
+
+Keep this instance on loopback. On a fresh manual assignment, open **Generation**, choose Qwen and preview. Leave all fields unchecked for the fictional sample. Approve once within 90 seconds. You have five seconds to cancel before execution. Read the response and source in history. The working result stays intact. Even after cancellation, use **Hand off** before another attempt.
+
+**Check contract** remains available without Qwen. It records a synthetic receipt without inference. The [setup guide](docs/GENERATION.md#english) explains Docker privileges, input limits and how to disable Qwen. Release checks use synthetic scenarios only. API cost is $0.
 
 ## Find an upcoming action in a task
 
@@ -32,7 +38,7 @@ The built-in [local model](docs/LOCAL-MODEL.md) `atlas-action-v1` looks for a li
 3. Open **Preview**. Review the text, then choose **Allow once**. You have **5 seconds** to cancel.
 4. Read the result on the same card. Check any quote against the source. A prediction can be wrong, especially if the text includes abandoned plans. The decision history and the next-step field stay unchanged.
 
-Only `facts`, `summary` and `next` are considered. Put one candidate per line. The combined JSON values must fit in 8,192 bytes, with at most 96 lines and 512 characters per line. The feature is unavailable in `--pilot`. A general-purpose language model needs its own authorized runtime and separate testing.
+Only `facts`, `summary` and `next` are considered. Put one candidate per line. The combined JSON values must fit in 8,192 bytes, with at most 96 lines and 512 characters per line. The feature is unavailable in `--pilot`.
 
 ## Try the two test runners
 
@@ -192,7 +198,7 @@ Retain the same environment for subsequent commands. The sample `.env.example` i
 | Mode | Access | Scope and limits |
 | --- | --- | --- |
 | Manual | Always available offline | Browser handoff, restart, import and export |
-| [Generation](docs/GENERATION.md) | One approved contract check | Offline JSON validation and a synthetic journal entry. No live runtime configured |
+| [Generation](docs/GENERATION.md#english) | Owner, one manual assignment | Offline contract check or optional local Qwen via Windows launcher. Both keep the working result intact |
 | [Local model](docs/LOCAL-MODEL.md) | One owner approval on a manual task | Quotes an existing line or abstains. Up to 1,000 successful requests per project, separate from practice units and money |
 | [Test runners](docs/RUNS.md) | Owner approval for one manual assignment | Two local checks with a shared project limit from 0 to 10,000 practice units |
 | Loopback test | Explicit per-project test profile | Tested against a synthetic local HTTP server |
@@ -203,11 +209,11 @@ There is no autonomous scheduler. An execution job can use an assignment only on
 
 ## Back up, upgrade, recover
 
-**1.3.0 keeps SQLite schema 3.** Use the complete release. Leave space for the backup, temporary restore and optional rollback copy, including attachments.
+**1.4.0 keeps SQLite schema 3.** Use the complete release. Leave space for the backup, temporary restore and optional rollback copy, including attachments.
 
-1. Stop Atlas 1.2.0. Keep its code and settings. With its original data environment, run `python3 -B storage.py backup new-copy.sqlite3` on Linux or `python -B storage.py backup new-copy.sqlite3` on Windows. Choose a new private file and keep a verified copy separately.
-2. Extract 1.3.0 into a separate directory. Set `ATLAS_DATA` to the existing data directory, including the old `state/` if you used the default. A 1.2.0 database needs no schema change. Atlas saves a verified copy before migrating schema 1 or 2.
-3. For rollback, stop 1.3.0 and preserve its database. Use the original 1.2.0 release to [restore the pre-upgrade backup](docs/BACKUP-RESTORE.md) into a separate empty directory. Verify the records before switching. Later edits and model results remain in the 1.3.0 database.
+1. Stop Atlas 1.3.0. Keep its code and settings. With its original data environment, run `python3 -B storage.py backup new-copy.sqlite3` on Linux or `python -B storage.py backup new-copy.sqlite3` on Windows. Choose a new private file and keep a verified copy separately.
+2. Extract 1.4.0 into a separate directory. Set `ATLAS_DATA` to the existing data directory, including the old `state/` if you used the default. A 1.3.0 database needs no schema change. Atlas saves a verified copy before migrating schema 1 or 2.
+3. For rollback, stop 1.4.0 and preserve its database. Use the original 1.3.0 release to [restore the pre-upgrade backup](docs/BACKUP-RESTORE.md) into a separate empty directory. Verify the records before switching. Later edits and model results remain in the 1.4.0 database.
 
 [Recovery procedure](docs/BACKUP-RESTORE.md) · [Private deployment and Docker](docs/DEPLOYMENT.md) · [Contributing and tests](CONTRIBUTING.md)
 

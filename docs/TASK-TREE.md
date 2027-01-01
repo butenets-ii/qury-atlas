@@ -1,4 +1,4 @@
-# Release tree · 1.3.0
+# Release tree · 1.4.0
 
 - [Start here](START.md) · standalone release for local use
   - An empty database by default, one **Create project and task** form, **Load example** only while empty
@@ -69,10 +69,10 @@
   - Context check (1 unit) and Handoff check (2 units) in server memory without networking
   - Exact preview for 90 seconds, explicit one-time approval, 20 seconds to cancel
   - A used assignment requires a handoff even after cancellation or restart
-- [Generation](GENERATION.md) · offline capabilities JSON, one-time contract check and five seconds to cancel
-  - Not connected to a live runtime. A synthetic history entry preserves the working result
+- [Generation](GENERATION.md#english) · offline contract check or optional local Qwen via the Windows launcher
+  - One owner approval per manual assignment, five seconds before dispatch, source and response in history
 - Execution
-  - [1.3 scope and future work](ROADMAP.md) · live providers and real Office connections require separate validation.
+  - [1.4 scope and future work](ROADMAP.md) · live model acceptance and Office connections require separate validation
   - Offline-first manual assignment and private provider readiness calculator
   - Loopback test and opt-in HTTPS adapter
   - Reservation, single submission, pause, cancellation and settlement

@@ -1,4 +1,17 @@
-# Qury Atlas 1.3.0 — сторонние компоненты и первоисточники
+# Qury Atlas 1.4.0 — сторонние компоненты и первоисточники
+
+## 1.4.0
+
+The [Windows launcher](../qwen_atlas.py) and Atlas integration are original [MIT](../LICENSE) code. The operator separately provides the optional components below. Atlas neither bundles nor downloads them. See [exact filenames, sizes, image digest and SHA-256](GENERATION.md#assets). Verify the applicable license and notices before use or redistribution.
+
+[Запуск для Windows](../qwen_atlas.py) и интеграция с Atlas написаны авторами проекта под [MIT](../LICENSE). Внешние компоненты владелец предоставляет отдельно. Atlas их не распространяет и не скачивает. См. [имена, размеры и контрольные суммы](GENERATION.md#assets). Перед использованием или передачей проверьте лицензии и уведомления.
+
+| Компонент / Component | Версия / Version | Условия / Terms |
+|---|---|---|
+| [Qwen2.5-0.5B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/commit/9217f5db79a29953eb74d5343926648285ec7e67) | Q4_K_M · `9217f5db79a29953eb74d5343926648285ec7e67` | [Apache-2.0](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/blob/9217f5db79a29953eb74d5343926648285ec7e67/LICENSE) |
+| [llama.cpp](https://github.com/ggml-org/llama.cpp/releases/tag/b13880) | b13880 · Ubuntu x64 CPU | [MIT](https://github.com/ggml-org/llama.cpp/blob/b13880/LICENSE) |
+| [Debian trixie libgomp1](https://deb.debian.org/debian/pool/main/g/gcc-14/libgomp1_14.2.0-19_amd64.deb) | `14.2.0-19` · amd64 · `libgomp.deb` | [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html) WITH [GCC-exception-3.1](https://www.gnu.org/licenses/gcc-exception-3.1.html) |
+| [Docker Desktop](https://docs.docker.com/subscription/desktop-license/) · [Python image](https://hub.docker.com/_/python) | local Linux engine · [digest](GENERATION.md#assets) | Docker Desktop terms and individual image component licenses / Условия Docker Desktop и лицензии компонентов образа |
 
 ## 1.3.0
 
@@ -28,7 +41,7 @@ Qury Atlas is original code under the [MIT license](../LICENSE). The references 
 
 ## Состав поставки
 
-Серверный код Atlas, разметка HTML, стили CSS, JavaScript и графика SVG написаны с нуля. Не включены фрагменты чужого кода, фирменное оформление, модели и компоненты Enterprise. Для перечисленных ниже проектов нет скопированных файлов или модификаций. Названия приведены для идентификации источников. Ссылки на лицензии относятся к указанным версиям исходных проектов.
+Серверный код Atlas, разметка HTML, стили CSS, JavaScript и графика SVG написаны с нуля. Не включены фрагменты чужого кода, фирменное оформление, сторонние модели и компоненты Enterprise. Для перечисленных ниже проектов нет скопированных файлов или модификаций. Названия приведены для идентификации источников. Ссылки на лицензии относятся к указанным версиям исходных проектов.
 
 Владелец предоставляет [Python 3.11+](https://docs.python.org/3/license.html) с модулем [sqlite3](https://docs.python.org/3/library/sqlite3.html), встроенной [SQLite](https://sqlite.org/copyright.html) и современный браузер. Зависимости устанавливать через pip не требуется. Базовый образ для серверной сборки поставляется отдельно. До распространения собранного образа нужно проверить лицензии его конкретного состава.
 

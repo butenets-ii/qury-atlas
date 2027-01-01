@@ -1,4 +1,8 @@
-# Qury Atlas · 1.3.0
+# Qury Atlas · 1.4.0
+
+## 1.4 · Optional local Qwen
+
+[Windows launch procedure](GENERATION.md#english). Synthetic checks cover the release path. A separate live acceptance would require owner approval, verified assets, a real reply and source in history, intact working result and no replay after cancellation or restart.
 
 ## 1.3 · Review a contract and incoming changes
 
@@ -32,6 +36,10 @@ Owners can try two [test runners](RUNS.md) on manual assignments. Each requires 
 
 - **Multiple models** · With separate authorization, validate two official adapters on one synthetic task. Check context, cost limits and cancellation, then return to the first profile without duplicating work.
 - **Office** · Validate one explicitly approved read-only source against a synthetic project. Check stable identifiers, selective import, conflicts, stale input and replay. Preserve the manual file workflow.
+
+## 1.4 · Локальная Qwen по выбору владельца
+
+[Порядок запуска в Windows](GENERATION.md). Проверки выпуска ограничены синтетическими сценариями. Для отдельной приёмки с реальной моделью нужны разрешение владельца, сверенные файлы, ответ с источником в истории, неизменный рабочий результат и отсутствие повторов после отмены или перезапуска.
 
 ## 1.3 · Проверка контракта и очередь изменений
 

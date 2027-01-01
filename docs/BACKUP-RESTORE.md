@@ -1,4 +1,10 @@
-# Qury Atlas 1.3.0 · Копия и восстановление / Backup and restore
+# Qury Atlas 1.4.0 · Копия и восстановление / Backup and restore
+
+## 1.4.0
+
+**RU** · Схема SQLite 3 сохранена. Дождитесь завершения запусков, сохраните комплект 1.3.0 и [проверьте полный резерв](RECOVERY.md). История и снимки карточек входят в базу. Внешние файлы Qwen храните отдельно. Для отката остановите 1.4.0, сохраните новые данные отдельно и восстановите прежний резерв средствами 1.3.0 в пустой каталог. Сверьте историю перед переключением.
+
+**EN** · SQLite schema 3 is unchanged. Finish running jobs, keep 1.3.0 and [verify its full backup](RECOVERY.md). History and card snapshots belong to the database. Keep Qwen assets separately. To roll back, stop 1.4.0, preserve newer data separately and restore the earlier backup with 1.3.0 to an empty directory. Check history before switching.
 
 ## 1.3.0
 

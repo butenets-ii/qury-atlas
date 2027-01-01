@@ -31,6 +31,7 @@
 !/docs/DECISIONS.md
 !/docs/DEPLOYMENT.md
 !/docs/GENERATION.md
+!/docs/qwen.png
 !/docs/contract.png
 !/docs/contract-mobile.png
 !/docs/HANDOFF.md
@@ -64,6 +65,11 @@
 !/docs/welcome.png
 !/execution.py
 !/generation.py
+!/qwen_atlas.py
+!/qwen_cpu.py
+!/qwen_worker.py
+!/tests/check_qwen.py
+!/tests/qwen.js
 !/handoff.py
 !/local_model.py
 !/model_routes.py

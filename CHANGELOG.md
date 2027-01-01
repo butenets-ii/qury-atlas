@@ -1,5 +1,12 @@
 # Changes
 
+## 1.4.0 · Optional local Qwen / Локальная Qwen по выбору владельца
+
+- Add a [Windows-only launcher](docs/GENERATION.md#english) for a pinned Qwen model in an offline Docker container. The owner previews a sample or selected fields and authorizes one run per manual assignment. History records the source and text. The working result stays intact.
+- Keep the offline contract check and standard startup without Qwen. No assets are bundled or downloaded. Verification scope is synthetic. SQLite schema 3 is unchanged.
+
+Владелец может [включить Qwen](docs/GENERATION.md) в локальной консоли Windows и разрешить один запрос из карточки. Ввод ограничен выбранными полями или учебным примером. В истории остаются источник и ответ. Обычный запуск и проверка контракта обходятся без модели Qwen. Веса и среду выполнения нужно предоставить отдельно. Проверки ограничены синтетическими сценариями. Схема SQLite 3 сохранена.
+
 ## 1.3.0 · Generation contract and Office review / Контракт генерации и сверка Office
 
 - Add a [common generation adapter contract](docs/GENERATION.md) and offline capability JSON validation. A one-time check on a manual task allows five seconds to cancel and records a synthetic reply in history. It leaves the working result intact. No model is connected to this check. API cost is $0.

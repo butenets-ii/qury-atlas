@@ -44,7 +44,7 @@ def start():
         stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf-8",
         creationflags=subprocess.CREATE_NO_WINDOW)
     line=proc.stdout.readline()
-    assert line.startswith("Qury Atlas 1.3.0 http://127.0.0.1:"),line
+    assert line.startswith("Qury Atlas 1.4.0 http://127.0.0.1:"),line
     address=line.split()[-1]
     try:
         yield
@@ -130,7 +130,41 @@ if __name__=="__main__":
         for f in ["atlas.py","storage.py","adapters.py","execution.py","handoff.py","office.py","operations.py","calendar_export.py","project_changes.py","owner_requests.py","reply_merge.py","project_transfer.py","transfer_validation.py","recovery.py","received.py","permits.py","model_routes.py","local_model.py","generation.py","Start-Atlas.cmd"]:
             shutil.copy2(ROOT/f,work/f)
         shutil.copytree(ROOT/"web",work/"web")
-        if "--generation" in sys.argv:
+        if "--qwen" in sys.argv:
+            # Test-only injection in a disposable copy, never in the source web server.
+            # No Docker transport, assets or live operator endpoint are in this build.
+            os.environ["ATLAS_EMPTY"]="1"
+            server=work/"atlas.py"
+            assert not (work/"qwen_cpu.py").exists() and work.name.startswith("qa-check-")
+            start_code=server.read_text("utf8")
+            anchor="        main()\n"
+            assert start_code.count(anchor)==1
+            mock="""        class Stub:
+            def available(self):
+                return True
+            def capabilities(self):
+                return permits.generation.Q_CAPS
+            def generate(self,request,signal,deadline):
+                raise AssertionError("no inference")
+        main(Stub())
+"""
+            server.write_text(start_code.replace(anchor,mock),"utf8")
+            app=work/"web/app.js"
+            source=app.read_bytes()
+            fixture=(TESTS/"qwen.js").read_bytes()
+            def qwen_step(phase,width,capture=False):
+                app.write_bytes(source+b"\nconst qwenMock=true,phase="+json.dumps(phase).encode()+b";\n"+fixture)
+                browser(width,"qwen-"+phase,None if capture else "qwen-ok")
+            with start():
+                cookie=send("login",code=ticket())
+                send("firstProject",cookie=cookie,name="Световая мастерская",title="План выставки",
+                     goal="Проверить освещение витрин.",role="Редактор",profile="Локальная модель",
+                     next="Для владельца")
+                if "--preview" in sys.argv:
+                    qwen_step("preview",1340,True)
+                qwen_step("preview",1340)
+                qwen_step("cancel",500)
+        elif "--generation" in sys.argv:
             os.environ["ATLAS_EMPTY"]="1"
             app=work/"web/app.js"
             source=app.read_bytes()

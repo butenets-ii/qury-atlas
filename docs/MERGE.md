@@ -1,4 +1,4 @@
-# Сверка запоздалого ответа / Review a late reply · 1.3.0
+# Сверка запоздалого ответа / Review a late reply · 1.4.0
 
 [RU](#ru) · [EN](#en) · [Пакет / Packet](HANDOFF.md) · [Резерв / Backup](BACKUP-RESTORE.md)
 

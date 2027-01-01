@@ -2,7 +2,7 @@
 
 [Интерфейс](local.png) · [Preview](local-mobile.png) · [MIT](../LICENSE) · [Model and training set](../local_model.py) · [Adapter](../adapters.py)
 
-[Генерация](GENERATION.md) проверяет контракт отдельного адаптера. Она не меняет работу `atlas-action-v1`. The [generation check](GENERATION.md) is independent of this action finder and uses no model.
+[Генерация](GENERATION.md) предлагает отдельную проверку контракта и дополнительный запуск Qwen в Windows. Обе функции независимы от `atlas-action-v1`. The [contract check and optional Windows Qwen adapter](GENERATION.md#english) operate independently of this action finder.
 
 ## Какой шаг ещё предстоит?
 

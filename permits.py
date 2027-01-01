@@ -19,6 +19,8 @@ CONFIRM=90  # Keep the cancellation window inside the original lifetime.
 OPS={"trialPreview","trialSettings","trialAllow","trialCancel","providerPreview","execute"}
 
 
+QWEN=generation.QWEN
+OPS.update({"qwenPreview","qwenAllow","qwenCancel"})
 CONTRACT=generation.MODEL
 OPS.update({"generationPreview","generationAllow","generationCancel"})
 LOCAL=adapters.ACTION_MODEL
@@ -108,7 +110,7 @@ def configure(actor,d):
 
 
 def stop_waiting(db,p=None,jid=None,reason="cancelled"):
-    clauses=["kind IN ('fixture','local','contract')","state IN ('running','cancelling')"]
+    clauses=["kind IN ('fixture','local','contract','qwen')","state IN ('running','cancelling')"]
     params=[]
     for col,v in (("p",p),("id",jid)):
         if v is not None:
@@ -120,6 +122,11 @@ def stop_waiting(db,p=None,jid=None,reason="cancelled"):
         local=j["kind"]=="local"
         label=("Локальная модель остановлена / Local run stopped" if local else "Тест отменён / Test cancelled")
         metadata=dict(kind="local",reason=reason) if local else dict(fixture=True,usedUnits=0)
+        if j["kind"]=="qwen":
+            label={"cancelled":"Qwen · отменено / Cancelled","timeout":"Qwen · время истекло / Timed out",
+                   "invalid":"Qwen · ответ не принят / Response rejected",
+                   "unavailable":"Qwen · недоступна / Unavailable"}.get(reason,"Qwen · прервано / Interrupted")
+            metadata=dict(kind="qwen",synthetic=False,reason=reason,schema=generation.SCHEMA)
         if j["kind"]=="contract":
             label="Проверка контракта остановлена / Contract check stopped"
             metadata=dict(kind="contract",synthetic=True,reason=reason,schema=generation.SCHEMA)
@@ -130,10 +137,10 @@ def stop_waiting(db,p=None,jid=None,reason="cancelled"):
 
 
 def kind_of(model):
-    return "contract" if model==CONTRACT else "local" if model==LOCAL else "fixture"
+    return "qwen" if model==QWEN else "contract" if model==CONTRACT else "local" if model==LOCAL else "fixture"
 
 
-def scope_for(db,p,t,model,held=None,selection=None):
+def scope_for(db,p,t,model,held=None,selection=None,runtime=None):
     pr=st.get_project(db,"owner",p)
     a=st.get_task(db,p,t)
     require(not pr["archived"] and not pr["paused"] and not a["archived"])
@@ -148,9 +155,12 @@ def scope_for(db,p,t,model,held=None,selection=None):
     else:
         require(current and current["id"]==held and current["state"]=="running"
                 and current["kind"]==kind_of(model) and current["model"]==model)
-    if model==CONTRACT:
+    if model in (QWEN,CONTRACT):
         require(a["model"]=="manual")
-        route,prompt=generation.readiness(a,selection)
+        if model==QWEN:
+            route,prompt=generation.q_route(a,selection,runtime,held is not None)
+        else:
+            route,prompt=generation.readiness(a,selection)
         stats=dict(limit=1,spent=0,held=1 if held else 0)
     elif model==LOCAL:
         stats=local_budget(db,p)
@@ -172,7 +182,7 @@ def scope_for(db,p,t,model,held=None,selection=None):
         route={k:info[k] for k in ("kind","model","reserve","fingerprint")}
         stats=dict(limit=pr["budget"],spent=pr["spent"],held=pr["held"])
     try:
-        if model!=CONTRACT:
+        if model not in (CONTRACT,QWEN):
             prompt=adapters.action.brief(a) if model==LOCAL else execution.prompt(a)
     except adapters.AdapterError:
         raise st.Problem("Нужен текст до 8 КиБ, 96 строк по 512 символов / Add text up to 8 KiB, 96 lines of 512 characters")
@@ -185,25 +195,45 @@ def scope_for(db,p,t,model,held=None,selection=None):
 
 
 class Desk:
-    def __init__(self,active):
+    def __init__(self,active,runtime=None):
+        self.runtime=runtime
+        self.executing=set()
         self.lock=RLock()
         self.pending={}
         self.armed={}
         self.active=active
         self.closed=False
 
+    def annotate(self,op,result):
+        if op=="task":
+            result["qwen"]=generation.q_status(self.runtime)
+            tasks=[result["task"]]
+        else:
+            tasks=[a for project in result["projects"] for a in project["tasks"]]
+        with self.lock:
+            for a in tasks:
+                j=a.get("job")
+                if j and j["kind"]=="qwen" and j["state"]=="running":
+                    j["phase"]="executing" if j["id"] in self.executing else "queued"
+
     def handle(self,actor,session,d):
         st.require(actor=="owner","Только владелец / Owner only",403)
         who=digest(session)
         with self.lock:
             op=d["op"]
-            if op in ("trialCancel","localCancel","generationCancel"):
+            if op=="qwenPreview":
+                require(set(d)=={"op","p","t","rev","run","selection"})
+            if op=="qwenAllow":
+                require(set(d)=={"op","ticket","confirmed"})
+            if op=="qwenCancel":
+                require(set(d)=={"op","p","t","id"})
+            if op in ("trialCancel","localCancel","generationCancel","qwenCancel"):
                 p,t,jid=[st.clean(d,k,32,True) for k in ("p","t","id")]
                 with st.transaction(True) as db:
                     st.get_project(db,actor,p)
                     a=st.get_task(db,p,t)
                     current=st.job(db,p,t,a["run"])
-                    require(current and current["id"]==jid and current["kind"]=={"localCancel":"local","trialCancel":"fixture","generationCancel":"contract"}[op]
+                    require(current and current["id"]==jid and current["kind"]=={"localCancel":"local","trialCancel":"fixture","generationCancel":"contract","qwenCancel":"qwen"}[op]
                             and stop_waiting(db,p,jid)==1)
                 self.forget(jid)
                 return dict(ok=True)
@@ -214,30 +244,30 @@ class Desk:
                 return result
             now=monotonic()
             self.pending={k:v for k,v in self.pending.items() if v[1]>now}
-            if op in ("trialPreview","providerPreview","localPreview","generationPreview"):
+            if op in ("trialPreview","providerPreview","localPreview","generationPreview","qwenPreview"):
                 p,t=[st.clean(d,k,32,True) for k in ("p","t")]
-                model=CONTRACT if op=="generationPreview" else LOCAL if op=="localPreview" else None
+                model=QWEN if op=="qwenPreview" else CONTRACT if op=="generationPreview" else LOCAL if op=="localPreview" else None
                 if op=="trialPreview":
                     model=st.clean(d,"model",32,True)
                     require(model in UNITS)
                 with st.transaction() as db:
-                    scope,stats,_,a,prompt=scope_for(db,p,t,model,selection=d.get("selection"))
+                    scope,stats,_,a,prompt=scope_for(db,p,t,model,selection=d.get("selection"),runtime=self.runtime)
                     require(all(type(d.get(k)) is int and d[k]==a[k] for k in ("rev","run")))
                 require(len(self.pending)<128)
                 ticket=token_urlsafe(32)
                 self.pending[digest(ticket)]=(who,now+TTL,scope,model)
                 return dict(scope=scope,stats=stats,prompt=prompt,ticket=ticket,expiresIn=CONFIRM if model else TTL,
-                            delay=LOCAL_DELAY if model in (LOCAL,CONTRACT) else DELAY)
+                            delay=LOCAL_DELAY if model in (LOCAL,CONTRACT,QWEN) else DELAY)
             token=digest(st.clean(d,"ticket",64))
             permit=self.pending.get(token)
             require(permit and permit[0]==who)
             _,expires,scope,model=self.pending.pop(token)
             require(d.get("confirmed") is True and op==("execute" if model is None else
-                    "generationAllow" if model==CONTRACT else "localAllow" if model==LOCAL else "trialAllow"))
+                    "qwenAllow" if model==QWEN else "generationAllow" if model==CONTRACT else "localAllow" if model==LOCAL else "trialAllow"))
             p,t=scope["p"],scope["t"]
             with st.transaction(True) as db:
                 selection=scope["route"].get("selection")
-                fresh,_,pr,a,_=scope_for(db,p,t,model,selection=selection)
+                fresh,_,pr,a,_=scope_for(db,p,t,model,selection=selection,runtime=self.runtime)
                 require(fresh==scope and monotonic()<expires and self.active(who))
                 if model is None:
                     require(all(d.get(k)==scope[k] for k in ("p","t","run","rev")))
@@ -249,8 +279,9 @@ class Desk:
                     require(monotonic()<expires-TTL+CONFIRM)
                     require(db.execute("SELECT count(*) FROM jobs WHERE state IN ('running','cancelling')").fetchone()[0]<3)
                     local=model==LOCAL
-                    if local or model==CONTRACT:
-                        require(not db.execute("SELECT 1 FROM jobs WHERE kind IN ('local','contract') AND state='running'").fetchone())
+                    if local or model in (CONTRACT,QWEN):
+                        require(not self.executing)
+                        require(not db.execute("SELECT 1 FROM jobs WHERE kind IN ('local','contract','qwen') AND state='running'").fetchone())
                     jid=st.uid("J")
                     st.checkpoint(db,pr,a)
                     kind=kind_of(model)
@@ -258,8 +289,12 @@ class Desk:
                                 VALUES(?,?,?,?,'running',?,?,?,0)""",
                                (jid,p,t,a["run"],kind,model,st.now()))
                     details=(dict(fingerprint=scope["route"]["fingerprint"],inputSha256=scope["context"])
-                             if local or model==CONTRACT else dict(reservedUnits=UNITS[model]))
+                             if local or model in (CONTRACT,QWEN) else dict(reservedUnits=UNITS[model]))
                     label="Локальная модель в очереди / Local run queued" if local else "Тест в очереди / Test queued"
+                    if model==QWEN:
+                        details.update(synthetic=False,selection=selection,schema=generation.SCHEMA,
+                                       requestId=generation.q_receipt_id(jid,scope["context"]))
+                        label="Qwen · разовое разрешение / Single use"
                     if model==CONTRACT:
                         details.update(synthetic=True,selection=selection,schema=generation.SCHEMA)
                         label="Учебная проверка контракта / Synthetic contract check"
@@ -268,13 +303,14 @@ class Desk:
                                   profile=a["profile"],role=a["role"],snapshot=a["snapshot"],reserve=0,**details),
                              author=actor)
                     execution.save(db,a)
-                    armed=scope_for(db,p,t,model,jid,selection)[0]
+                    armed=scope_for(db,p,t,model,jid,selection,self.runtime)[0]
             if model is None:
                 return execution.dispatch(result)
-            delay=LOCAL_DELAY if model in (LOCAL,CONTRACT) else DELAY
+            delay=LOCAL_DELAY if model in (LOCAL,CONTRACT,QWEN) else DELAY
             timer=Timer(delay,self.deliver,args=(jid,))
-            timer.daemon=True
-            self.armed[jid]=(timer,who,armed,min(expires,monotonic()+delay+10),Event())
+            timer.daemon=model!=QWEN
+            deadline=monotonic()+delay+(30 if model==QWEN else 10)
+            self.armed[jid]=(timer,who,armed,deadline if model==QWEN else min(expires,deadline),Event())
             try:
                 timer.start()
             except RuntimeError:
@@ -300,7 +336,7 @@ class Desk:
         local=model==LOCAL
 
         def verify(db):
-            fresh,_,_,a,prompt=scope_for(db,p,t,model,jid,scope["route"].get("selection"))
+            fresh,_,_,a,prompt=scope_for(db,p,t,model,jid,scope["route"].get("selection"),self.runtime)
             require(not self.closed and not execution._fault.is_set() and not execution._closing.is_set())
             require(scope==fresh and self.active(who) and monotonic()<deadline and not signal.is_set())
             return a,prompt
@@ -310,7 +346,12 @@ class Desk:
             # session lock. A cancellation wins until the commit check.
             with st.transaction() as db:
                 _,prompt=verify(db)
-            if model==CONTRACT:
+            if model==QWEN:
+                with self.lock:
+                    require(jid in self.armed and not signal.is_set() and not self.executing)
+                    self.executing.add(jid)
+                result=generation.q_run(self.runtime,jid,scope["route"],prompt,signal,deadline)
+            elif model==CONTRACT:
                 result=generation.run(jid,scope["route"],prompt,signal,deadline)
             elif local:
                 result=adapters.action.run(p,scope["route"],prompt,signal)
@@ -322,22 +363,28 @@ class Desk:
                 a,_=verify(db)
                 db.execute("UPDATE jobs SET state='completed',finished=?,cost=0 WHERE id=?",(st.now(),jid))
                 source="Atlas CPU" if local else "TEST"
-                if model!=CONTRACT:
+                if model not in (CONTRACT,QWEN):
                     a.update(result=result["text"],result_run=a["run"],result_version=a["version"],
                              result_source=source+" · "+model+" · #"+str(a["run"]))
                 extra=(dict(kind=kind_of(model),usage=result["usage"],snapshot=a["snapshot"],
                             fingerprint=scope["route"]["fingerprint"],inputSha256=scope["context"])
-                       if local or model==CONTRACT else dict(kind="fixture",usedUnits=UNITS[model]))
+                       if local or model in (CONTRACT,QWEN) else dict(kind="fixture",usedUnits=UNITS[model]))
+                if model==QWEN:
+                    extra.update(synthetic=False,selection=scope["route"]["selection"],schema=generation.SCHEMA,
+                                 requestId=result["requestId"],finish=result["finish"],outputSha256=digest(result["text"]))
                 if model==CONTRACT:
                     extra.update(synthetic=True,selection=scope["route"]["selection"],schema=generation.SCHEMA)
                 st.event(db,p,t,"jobResult",result["text"],
                          dict(id=jid,model=model,run=a["run"],version=a["version"],
                               profile=a["profile"],role=a["role"],cost=0,**extra),
-                         author=source if local else "Atlas · TEST")
+                         author=generation.Q_AUTHOR if model==QWEN else source if local else "Atlas · TEST")
                 execution.save(db,a)
         except Exception as exc:
-            # All bundled routes are pure and free. Nothing to reconcile externally.
             reason=exc.code if isinstance(exc,adapters.AdapterError) else "interrupted"
+            if model==QWEN:
+                reason=("timeout" if monotonic()>=deadline else "cancelled" if signal.is_set()
+                        else "invalid" if isinstance(exc,st.Problem) and str(exc)==generation.INVALID
+                        else "unavailable" if isinstance(exc,(OSError,RuntimeError)) else "interrupted")
             try:
                 with st.transaction(True) as db:
                     stop_waiting(db,p,jid,reason=reason)
@@ -345,6 +392,7 @@ class Desk:
                 execution._fault.set()
         finally:
             with self.lock:
+                self.executing.discard(jid)
                 self.forget(jid)
 
     def prune(self):

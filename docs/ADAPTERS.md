@@ -1,12 +1,12 @@
 # Interfaces and ownership
 
-## 1.3.0 · Generation and Office
+## 1.4.0 · Generation and Office
 
-[Generation](GENERATION.md) defines a common adapter contract. A capability JSON document can be checked offline. The owner can allow one synthetic check on a manual task and cancel within five seconds. Its journal entry preserves the working result. The live runtime stays unconfigured pending approval.
+[Generation](GENERATION.md#english) offers an offline capability check and a separate Windows-only Qwen adapter. The check records a synthetic receipt. Only the local console launcher can bind Qwen. The owner previews and approves one request on a manual assignment. Both paths record the source in history and preserve the working result.
 
 [Office](OFFICE.md) accepts read-only configuration without endpoints or secrets. Filter the queue and confirm local changes. The source retains its records unchanged.
 
-[Генерация](GENERATION.md) проверяет JSON с описанием возможностей адаптера без сети. Синтетический ответ остаётся в журнале, рабочий результат не меняется. Для живого вызова требуется отдельное согласование. Конфигурация [Office](OFFICE.md) для чтения не содержит адресов или секретов. Владелец фильтрует очередь и подтверждает изменения только в Atlas.
+[Генерация](GENERATION.md) поддерживает автономную проверку контракта с синтетической квитанцией и отдельный вызов Qwen после запуска из локальной консоли Windows. Владелец подтверждает один запрос на ручное назначение. Источник остаётся в истории, рабочий результат сохраняется. Конфигурация [Office](OFFICE.md) для чтения не содержит адресов или секретов. Владелец фильтрует очередь и подтверждает изменения только в Atlas.
 
 ## Provider interface implemented in 0.2.0
 

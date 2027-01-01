@@ -528,7 +528,7 @@ function overview(page){
     return `<div class="title"><div><h1>${queue?tr("Очередь","Queue"):tr("Все задачи","All tasks")}</h1>
       ${queue?`<p>${tr("Сначала показаны задачи с выполненными зависимостями. Автозапуск выключен.","Tasks with completed dependencies appear first. Automatic runs are off.")}</p>`:""}</div>
       ${projects().length?createTask():B.owner?createProject():""}</div>
-      ${queue?genQueue(items)+localQueue(items)+trialQueue(items):""}<section class="panel"><div class="panelhead"><h2>${queue?tr("Готовы к работе","Ready to start"):tr("Задачи проектов","Project tasks")}</h2>${filters(true,queue)}</div>
+      ${queue?qwenQueue(items)+genQueue(items)+localQueue(items)+trialQueue(items):""}<section class="panel"><div class="panelhead"><h2>${queue?tr("Готовы к работе","Ready to start"):tr("Задачи проектов","Project tasks")}</h2>${filters(true,queue)}</div>
       ${queue?queueRows(items):rows(items)}</section>`;
   }
   if(!B.projects.length&&!search)return welcome();
@@ -554,6 +554,10 @@ function evidenceLink(ref,task){
 
 // Translate only system labels. Free-form messages and user-provided values stay verbatim.
 function eventBody(e){
+  if(e.meta?.kind==="qwen"){
+    if(e.kind==="settle")return "Qwen · "+qwenStopped(e.meta.reason);
+    if(e.kind==="execute")return tr("Разовое разрешение для Qwen","Qwen authorized once");
+  }
   if(language!=="en")return e.body;
   const m=e.meta||{};
   switch(e.kind){
@@ -602,7 +606,8 @@ function timeline(items){
     }
     if(!T&&e.t)details+=link(taskURL(P,e),e.t+" →","link");
     if(e.kind==="project"||e.kind==="create")details+=`<details><summary>${tr("При сохранении","Saved values")}</summary><pre>${esc(JSON.stringify(m,null,2))}</pre></details>`;
-    const name=e.kind==="jobResult"&&m.kind==="contract"?tr("Синтетический ответ","Synthetic reply"):e.kind==="jobResult"&&m.kind==="local"?tr("Локальная модель · CPU","Local model · CPU"):e.kind==="jobResult"&&m.kind==="fixture"?tr("Тест · без модели","Test · no AI"):e.kind==="jobResult"&&m.kind==="test"?tr("Проверка адаптера · без модели","Adapter test · no model"):eventName(e.kind);
+    if(e.kind==="jobResult"&&m.kind==="qwen")details+=qwenUsage(m);
+    const name=m.kind==="qwen"&&["jobResult","settle"].includes(e.kind)?qwenTitle():e.kind==="jobResult"&&m.kind==="contract"?tr("Синтетический ответ","Synthetic reply"):e.kind==="jobResult"&&m.kind==="local"?tr("Локальная модель · CPU","Local model · CPU"):e.kind==="jobResult"&&m.kind==="fixture"?tr("Тест · без модели","Test · no AI"):e.kind==="jobResult"&&m.kind==="test"?tr("Проверка адаптера · без модели","Adapter test · no model"):eventName(e.kind);
     const run=D.runs?.find(r=>r.n===m.run);
     const info=[m.run?"№"+m.run:"",m.profile||run?.profile,m.role||run?.role,m.model||run?modelName(m.model||runModel(run)):"",m.version,m.usedUnits!=null?m.usedUnits+" "+trialUnit():m.cost!=null?usd(m.cost):""].filter(Boolean).join(" · ");
     return `<div id="event-${esc(e.id)}" class="entry ${esc(e.kind)}"><div class="meta"><b>${esc(e.author)}</b><span>${e.kind==="handoff"?icon("swap",16):""} ${esc(name)}</span><time datetime="${esc(e.at)}">${stamp(e.at)}</time></div>
@@ -1035,8 +1040,147 @@ function project(tab){
     <section class="panel">${content}</section>`;
 }
 
-const genTitle=()=>tr("Генерация","Generation");
-const disconnected=()=>tr("Не подключён","Not connected");
+// Qwen is a local, one-shot generation route. Contract checks never start it.
+const qwenTitle=()=>tr("Генерация · Qwen","Qwen generation");
+const qwenStopped=reason=>({
+  cancelled:tr("Отменено","Cancelled"),interrupted:tr("Прервано","Interrupted"),
+  timeout:tr("Время истекло","Timed out"),unavailable:tr("Модель недоступна","Model unavailable"),
+  invalid:tr("Ответ не прошёл проверку","Response rejected")
+})[reason]||tr("Запуск остановлен","Run stopped");
+function qwenState(job){
+  if(job.state==="running")return job.phase==="executing"?tr("Генерация","Generating"):
+    job.phase==="queued"?tr("В очереди","Queued"):tr("Запуск","Starting");
+  return {completed:tr("Ответ получен","Reply saved"),settled:tr("Остановлено","Stopped"),
+    cancelling:tr("Отмена запрошена","Cancellation requested")}[job.state]||tr("Проверьте журнал","Check history");
+}
+function qwenBlock(){
+  const q=D.qwen;
+  if(B.runtime==="pilot"||!q?.ready){
+    const parts=q?.reason?.split(" / ");
+    return parts?.[language==="en"?1:0]||q?.reason||tr("Локальный запуск отключён","Local launch is off");
+  }
+  if(paused(P))return tr("Запуски приостановлены","Runs paused");
+  if(!allowed(P).includes(T.profile))return tr("Профиль отключён","Profile disabled");
+  if(blocked(T)||T.deps.some(id=>!P.tasks.some(t=>t.t===id&&closed(t))))return tr("Сначала устраните блокер и закройте зависимости.","Clear blockers and finish dependencies first.");
+  if(P.tasks.some(t=>t.job?.state==="unknown"))return tr("Сначала сверьте расходы.","Reconcile costs first.");
+  return "";
+}
+function qwenUsage(m){
+  const u=m.usage;
+  if(!u)return "";
+  return `<small class="qwen-usage">${tr("Токены · вход / выход","Tokens · in / out")} ${esc(u.inputTokens)} / ${esc(u.outputTokens)}
+    · ${esc(u.totalMs)} ${tr("мс","ms")} · ${tr("Пик RAM","Peak RAM")} ${(u.peakBytes/1048576).toFixed(1)} MiB${m.finish==="unknown"?" · "+tr("Проверьте полноту ответа","Check for truncation"):""}</small>`;
+}
+const qwenStop=(p,t)=>t.job.state==="running"?btn("qwenCancel",tr("Отменить запуск","Cancel run"),"close","",p.p+"/"+t.t+"/"+t.job.id):"";
+function qwenQueue(items){
+  const jobs=items.filter(([,t])=>t.job?.kind==="qwen"&&locked(t));
+  if(!B.owner||!jobs.length)return "";
+  return `<section class="trial-box qwen-box" id="qwen-queue"><strong>${qwenTitle()} · ${jobs.length}</strong>
+    ${jobs.map(([p,t])=>`<div class="trial-line"><div>${link(taskURL(p,t),t.title,"link")}
+      <small>${esc(p.name)} · №${esc(t.run)} · ${qwenState(t.job)}</small></div>${qwenStop(p,t)}</div>`).join("")}</section>`;
+}
+function qwenPanel(){
+  const q=D.qwen,j=T.job;
+  if(!B.owner||(j?j.kind!=="qwen":P.archived||!active(T)||T.model!=="manual"))return "";
+  const reason=j?"":qwenBlock();
+  const entry=j&&D.events.find(e=>e.meta?.id===j.id&&e.meta.kind==="qwen"&&["jobResult","settle"].includes(e.kind));
+  const state=j?(entry?.kind==="settle"?qwenStopped(entry.meta.reason):qwenState(j)):
+    reason?tr("Недоступно","Unavailable"):tr("Готово к предпросмотру","Ready to preview");
+  let action="",body="";
+  if(!j){
+    if(!reason)action=btn("qwenSetup",tr("Выбрать контекст","Choose context"),"arrow","primary");
+    body=`<small>${reason?esc(reason):tr("Одна короткая фраза на русском. Выберите поля или используйте встроенный пример.","One short reply in Russian. Choose fields or use the built-in sample.")}</small>`;
+  }else if(locked(T)){
+    action=`<div class="actions">${qwenStop(P,T)}${!P.paused?btn("pauseProject",tr("Пауза проекта","Pause project"),"pause","plain",P.p):""}</div>`;
+    body=`<small>${tr("Отмена доступна в очереди и во время обработки.","Cancel while queued or generating.")} · ${link("queue",tr("Очередь","Queue"),"link")}</small>`;
+  }else{
+    if(entry)action=link(taskURL(P,T)+"/"+entry.id,tr("К записи","View event"),"link");
+    if(entry?.kind==="jobResult")body=`<blockquote class="qwen-answer">${esc(entry.body)}</blockquote>${qwenUsage(entry.meta)}`;
+    body+=`<small>${tr("Рабочий результат не изменён. Для нового запуска передайте задачу.","Working result unchanged. Hand off for another run.")}</small>`;
+  }
+  const model=j?.model||q?.model;
+  return `<section class="trial-box qwen-box" id="qwen-panel"><div class="trial-line"><div>
+    <div class="actions"><strong>${qwenTitle()}</strong><span role="status" class="${reason||j?.state==="settled"?"gen-off":"trial-tag"}">${esc(state)}</span></div>
+    <small>${model?esc(model)+" · ":""}CPU · ${tr("без сети","offline")} · $0 · №${esc(T.run)}</small></div>${action}</div>${body}</section>`;
+}
+const qwenChanged=()=>tr("Карточка или разрешение изменились. Откройте новый предпросмотр.","Task or permission changed. Open a new preview.");
+function qwenCurrent(r){
+  return B.owner&&P?.p===r.p&&T?.p===r.p&&T.t===r.t&&T.rev===r.rev&&T.run===r.run
+    &&location.hash.slice(1).split("/").slice(0,3).join("/")===taskURL(P,T)
+    &&!T.job&&!P.archived&&active(T)&&T.model==="manual"&&!qwenBlock();
+}
+function qwenLimits(route){
+  const l=route.limits;
+  return `<div class="qwen-spec">
+    <div class="trial-line"><strong>${esc(route.model)}</strong><span class="trial-tag">${tr("Локально","Local")} · $0</span></div>
+    <div class="gen-meters"><span>RAM<b>≤ ${esc(l.memoryMiB)} MiB</b></span>
+    <span>CPU<b>${esc(l.threads)} × ${esc(l.seconds)} ${tr("с","s")}</b></span>
+    <span>${tr("Контекст","Context")}<b>${esc(l.contextTokens)} ${tr("токенов","tokens")}</b></span>
+    <span>${tr("Ответ","Output")}<b>≤ ${esc(l.outputTokens)} ${tr("токенов","tokens")}</b></span></div></div>`;
+}
+function qwenSetup(){
+  const r=ident(),fields=Object.entries(genFields()).filter(([k])=>T[k]?.trim());
+  if(!qwenCurrent(r))throw Error(qwenChanged());
+  present("qwenPreview",qwenTitle(),qwenLimits(D.qwen)+
+    `<fieldset class="gen-pick"><legend>${tr("Поля для Qwen","Fields for Qwen")}</legend>
+      <small>${tr("Без отметок модель получит только пример. Выбор поля заменит пример.","Leave all unchecked for the sample alone. Selected fields replace the sample.")}</small>
+      <div class="actions">${fields.map(([k,n])=>tick("selection",n,k)).join("")}</div>
+      <blockquote class="qwen-answer">${esc(D.qwen.sample)}</blockquote>
+      <small class="qwen-picked">${tr("Вход заменён выбранными полями. До 1024 байт вместе с ключами JSON.","The selected fields replace the sample. Up to 1,024 bytes including JSON keys.")}</small></fieldset>
+     <small>${tr("До подтверждения модель не запускается. Проверьте точный текст на следующем экране.","The model waits for approval. Review the exact input on the next screen.")}</small>`,
+    tr("Предпросмотр","Preview"),r);
+}
+function qwenReview(data,v){
+  const s=v.scope,r=s?.route;
+  if(!qwenCurrent(data)||!s||s.p!==data.p||s.t!==data.t||s.rev!==data.rev||s.run!==data.run
+    ||s.profile!==T.profile||s.role!==T.role||s.version!==T.version||r?.model!==D.qwen.model
+    ||!Object.keys(D.qwen.limits).every(k=>D.qwen.limits[k]===r?.limits?.[k])
+    ||JSON.stringify(r?.selection)!==JSON.stringify(data.selection)
+    ||typeof v.prompt!=="string"||!v.prompt||typeof v.ticket!=="string"||!v.ticket
+    ||v.expiresIn!==90||v.delay!==5)throw Error(qwenChanged());
+  const deadline=Date.now()+v.expiresIn*1000;
+  present("qwenReview",tr("Перед запуском Qwen","Review Qwen input"),qwenLimits(r)+
+    `<div class="qwen-scope"><strong>${esc(P.name)} · ${esc(T.title)}</strong>
+      <small>${esc(s.t)} · r${esc(s.rev)} · №${esc(s.run)} · ${esc(s.profile)} · ${esc(s.role)} · ${esc(s.version||"—")}</small></div>
+     <div class="qwen-input"><b>${tr("Точный вход","Exact input")}</b> · ${r.selection.map(k=>genFields()[k]).join(" · ")||tr("Встроенный пример","Built-in sample")}
+       <pre id="qwen-prompt" dir="ltr" tabindex="0"></pre></div>
+     <small>${tr("Модель работает локально без сети и отвечает на русском. В Atlas останутся снимок карточки и запись в истории. Проверьте ответ перед использованием.",
+       "The model runs offline and replies in Russian. Atlas saves a task snapshot and a history entry. Verify the reply before using it.")}</small>
+     <div class="qwen-confirm"><b>${tr("Один запуск на назначение","One run per assignment")}</b>
+       <small role="status" id="qwen-expiry">${tr("Подтвердите за 90 с. После 5 с в очереди начнётся обработка. Отменить можно на обоих этапах.",
+         "Approve within 90 s. Processing starts after 5 s in the queue. Cancel at either stage.")}</small>
+       <div class="actions">${btn("close",tr("Закрыть","Close"))}${btn("qwenAllow",tr("Разрешить один раз","Allow once"),"play","primary")}</div></div>`,"");
+  const editor=$("#editor"),prompt=$("#qwen-prompt"),allow=editor.querySelector("[data-a=qwenAllow]");
+  prompt.textContent=v.prompt;
+  prompt.focus({preventScroll:true});
+  // The ticket only lives in this dialog. No submit path, implicit Enter or retry.
+  const expire=setTimeout(()=>{
+    if(editor.isConnected&&dialog.open){
+      allow.disabled=true;
+      $("#qwen-expiry").textContent=tr("Срок истёк. Повторите предпросмотр.","Expired. Open a new preview.");
+    }
+  },v.expiresIn*1000);
+  dialog.addEventListener("close",()=>clearTimeout(expire),{once:true});
+  editor.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.dataset.a!=="close")e.preventDefault()});
+  allow.addEventListener("click",async e=>{
+    e.stopPropagation();
+    if(busy||allow.disabled||e.detail>1||!dialog.open||!editor.isConnected||formState?.op!=="qwenReview")return;
+    busy=true;
+    allow.disabled=true;
+    clearTimeout(expire);
+    try{
+      if(!qwenCurrent(data)||Date.now()>=deadline||prompt.textContent!==v.prompt)throw Error(qwenChanged());
+      await api("qwenAllow",{ticket:v.ticket,confirmed:true});
+      if(editor.isConnected)dialog.close();
+      await render();
+      toast(tr("Запуск Qwen разрешён","Qwen run authorized"));
+    }catch(err){
+      fail(err);
+    }finally{busy=false}
+  });
+}
+const genTitle=()=>tr("Тест контракта","Contract test");
+const disconnected=()=>tr("Без модели","No model");
 const genStop=(p,t)=>btn("generationCancel",tr("Отменить проверку","Cancel check"),"close","",p.p+"/"+t.t+"/"+t.job.id);
 function genQueue(items){
   const running=items.filter(([,t])=>t.job?.kind==="contract"&&locked(t));
@@ -1056,7 +1200,7 @@ function genPanel(){
     ${busyNow?`<small>${tr("Синтетическая проверка в очереди. 5 секунд на отмену.","Synthetic check queued. Cancel within 5 seconds.")} · ${link("queue",tr("Очередь","Queue"),"link")}</small>`:entry?
     `<div class="gen-result"><b>${esc(jobName(j))} · №${T.run}</b><p>${esc(entry.body)}</p>
     <small>${tr("Рабочий результат сохранён без изменений","Working result unchanged")} · ${link(taskURL(P,T)+"/"+entry.id,tr("К записи","View event"),"link")}</small></div>`:
-    `<small>${tr("Модель не установлена. Можно проверить возможности и пройти весь путь с тестовым ответом.","No model installed. Review capabilities and try a synthetic reply.")}</small>`}</section>`;
+    `<small>${tr("Проверьте описание возможностей на синтетическом ответе.","Review capabilities using a synthetic reply.")}</small>`}</section>`;
 }
 const genFields=()=>({goal:tr("Цель","Goal"),criteria:tr("Критерии","Criteria"),summary:tr("Сводка","Summary"),next:tr("Дальше","Next step")});
 function genSetup(r){
@@ -1068,8 +1212,8 @@ function genSetup(r){
      <div class="gen-meters"><span>${tr("Загрузка","Download")}<b>≤ ${lim.downloadMiB} MiB</b></span>
      <span>RAM<b>≤ ${lim.memoryMiB} MiB</b></span><span>CPU<b>1 × ${lim.seconds} ${tr("с","s")}</b></span>
      <span>${tr("Токены","Tokens")}<b>${lim.contextTokens} / ${lim.outputTokens}</b></span></div>
-     <small>${tr("Пределы будущего запуска. Потребление памяти не измерено. Без сети, инструментов и облачного резерва.",
-        "Planned limits, including context / output tokens. Memory use unmeasured. No network, tools or cloud fallback.")}</small></div>
+     <small>${tr("Лимиты тестового контракта. Модель не запускается, память не измеряется.",
+        "Test contract limits. No inference or memory measurement.")}</small></div>
      <details class="gen-document"><summary>${tr("Проверить JSON возможностей","Check capabilities JSON")}</summary>
       <p>${tr("Только описание. Проверка не устанавливает подключение и не доказывает изоляцию. Не добавляйте адреса и ключи.",
         "Declaration only. Validation cannot connect or verify isolation. Do not include URLs or keys.")}</p>
@@ -1096,7 +1240,7 @@ function genPreview(v){
      "Approve within 90 seconds. You have 5 seconds to cancel. The private snapshot also retains the other task fields.")}</p>`,
      tr("Разрешить один раз","Allow once"),{ticket:v.ticket,confirmed:true});
 }
-const localTitle=()=>tr("Локальная модель","Local model");
+const localTitle=()=>tr("Извлечение шага","Step extraction");
 const localField=k=>({facts:tr("Факты","Facts"),summary:tr("Сводка","Summary"),next:tr("Следующий шаг","Next step")})[k]||"";
 const localStop=(p,t)=>btn("localCancel",tr("Отменить запуск","Cancel run"),"close","",p.p+"/"+t.t+"/"+t.job.id);
 function localQueue(items){
@@ -1245,6 +1389,7 @@ function trialReview(view){
     tr("Разрешить один раз","Allow once"),{ticket:view.ticket,confirmed:true});
 }
 function jobName(j){
+  if(j.kind==="qwen")return "Qwen · "+qwenState(j);
   if(j.kind==="contract")return j.state==="completed"?tr("Контракт проверен","Contract checked"):j.state==="settled"?tr("Проверка остановлена","Check stopped"):tr("Тест контракта в очереди","Contract check queued");
   if(j.kind==="local")return j.state==="completed"?tr("Локальный ответ","Local result"):j.state==="settled"?tr("Локальный запуск остановлен","Local run stopped"):tr("Локальный запрос в очереди","Local request queued");
   if(j.kind==="fixture")return j.state==="completed"?tr("Тест завершён","Test complete"):j.state==="settled"?tr("Тест отменён","Test cancelled"):tr("Тест в очереди","Test queued");
@@ -1258,7 +1403,7 @@ function jobName(j){
 }
 function jobPanel(){
   const j=T.job,c=P.connection;
-  if(["fixture","local","contract"].includes(j?.kind))return "";
+  if(["fixture","local","contract","qwen"].includes(j?.kind))return "";
   if(!j&&(!T.model||T.model==="manual"||closed(T)||P.archived||T.archived))return "";
   const reason=!c?.enabled||T.model!==c.model?tr("Модель недоступна. Проверьте настройки проекта.","Model unavailable. Check project settings."):
     !allowed(P).includes(T.profile)?tr("Профиль отключён в проекте.","Profile disabled in this project."):
@@ -1618,7 +1763,7 @@ function task(){
   return `<div class="crumb">${link("home",home())} / ${link(projectURL(P),P.name)} / ${esc(P.p)} · ${esc(T.t)}</div>
     <div class="title"><div><h1>${esc(T.title)}</h1><div class="actions">${dot(T.status)}${person(T.profile)}<span>${esc(T.role)} · №${esc(T.run)} · ${esc(modelName(T.model))}</span></div></div>
     <div class="actions">${btn("schedule",tr("Срок и история","Date & history"),"clock","",P.p+"/"+T.t)}${archive}${actions}</div></div>
-    ${archived?`<div class="notice">${P.archived?tr("Проект в архиве","Project archived"):tr("Задача в архиве","Task archived")}</div>`:""}${jobPanel()}${genPanel()}${localPanel()}${trialPanel()}
+    ${archived?`<div class="notice">${P.archived?tr("Проект в архиве","Project archived"):tr("Задача в архиве","Task archived")}</div>`:""}${jobPanel()}${qwenPanel()}${genPanel()}${localPanel()}${trialPanel()}
     ${mergePanel(editable)}
     ${reqPanel(editable)}
     ${handoffPanel(editable)}
@@ -1851,7 +1996,7 @@ function composeReply(record,f){
   toast(tr("Верните JSON в исходную карточку через «Ответ по пакету».","Return the JSON to the original task using Packet reply."));
 }
 dialog.addEventListener("close",()=>{
-  if(!dialog.open&&["readPacket","composeReply","trialAllow","localAllow","generationAllow","generationPreview","execute"].includes(formState?.op)){formState=null;dialog.replaceChildren()}
+  if(!dialog.open&&["readPacket","composeReply","trialAllow","localAllow","generationAllow","generationPreview","qwenPreview","qwenReview","execute"].includes(formState?.op)){formState=null;dialog.replaceChildren()}
 });
 
 function projectForm(p){
@@ -2017,6 +2162,15 @@ async function click(a,k){
       field("source",tr("Источник","Source"),T.profile,"input",120,true)+two(field("version",tr("Версия","Version"),T.version,"input",100,true),field("role",tr("Роль","Role"),T.role,"input",65,true))+
       field("text",tr("Текст или замечание","Response or comment"),"","area",6000,true),tr("Сохранить результат","Save result"),ident());
     case "handoff":return handoff();
+    case "qwenSetup":return qwenSetup();
+    case "qwenCancel":{
+      const [p,t,id]=k.split("/");
+      const card=location.hash==="#queue"?byId(p)?.tasks.find(x=>x.t===t):
+        T?.p===p&&location.hash.slice(1).split("/").slice(0,3).join("/")===taskURL(P,T)?T:null;
+      if(!B.owner||card?.t!==t||card.job?.kind!=="qwen"||card.job.id!==id||card.job.state!=="running")
+        throw Error(qwenChanged());
+      await api(a,{p,t,id});await render();return toast(tr("Запрошена отмена Qwen","Qwen cancellation requested"));
+    }
     case "generationStatus":{
       const ids=ident(),r=await api(a,{p:ids.p});
       if(T?.p===ids.p&&T.t===ids.t&&T.rev===ids.rev)genSetup(r);
@@ -2209,6 +2363,11 @@ function micros(s){
   return value;
 }
 async function dataFor(op,record,f){
+  if(op==="qwenPreview"){
+    const selection=f.getAll("selection");
+    if(!qwenCurrent(record)||!selection.every(k=>Object.hasOwn(genFields(),k)&&T[k]?.trim()))throw Error(qwenChanged());
+    return {...record,selection};
+  }
   if(op==="generationPreview")return {...record,selection:f.getAll("selection")};
   if(op==="generationAllow")return record;
   if(op==="localSettings")return {...record,limit:Number(f.get("limit"))};
@@ -2312,7 +2471,7 @@ document.addEventListener("submit",async e=>{
   e.preventDefault();if(busy)return;
   const form=e.target, f=new FormData(form);
   const {op,record}=form.id==="note"?{op:"note",record:ident()}:formState;
-  if(!op)return;
+  if(!op||op==="qwenReview"||op==="qwenAllow")return;
   busy=true;
   try{
     if(op==="composeReply")return composeReply(record,f);
@@ -2323,6 +2482,10 @@ document.addEventListener("submit",async e=>{
       return;
     }
     const res=["inspectTransfer","applyTransfer"].includes(op)?await uploadProject(op,data):await api(op,data);
+    if(op==="qwenPreview"){
+      if(form.isConnected&&dialog.open)qwenReview(data,res);
+      return;
+    }
     if(op==="generationPreview"){
       if(form.isConnected&&dialog.open&&T?.p===record.p&&T.t===record.t&&T.rev===record.rev)genPreview(res);
       return;

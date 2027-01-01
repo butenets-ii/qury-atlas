@@ -1,6 +1,6 @@
 # A handoff you can check / Проверяемая передача
 
-**1.3.0** · [First steps / Первые шаги](START.md)
+**1.4.0** · [First steps / Первые шаги](START.md)
 
 **Open assignment** on a second trusted Atlas reads a task ZIP in memory. Provide the sender’s SHA-256 separately. Inspect the current and cancelled decisions. Choose **Download reply** to fill the template in the browser. The manual JSON option below is still available.
 
