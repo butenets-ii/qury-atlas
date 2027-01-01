@@ -1,5 +1,11 @@
 # Changes
 
+## 1.0.0 · Standalone
+
+- Promote the local single-owner workflow after a Linux installation, task exchange and detached restore. No schema or provider changes.
+- Allow immediate reuse of the same port on Linux after closed HTTP connections. Refuse a live listener. Windows binding behavior is unchanged.
+- Document desktop and headless startup, upgrade and rollback. See [First steps](docs/START.md).
+
 ## 1.0.0-rc.1
 
 - Start empty by default, save the first project and task in a single transaction and load optional synthetic examples. Existing records and SQLite schema 3 are preserved.

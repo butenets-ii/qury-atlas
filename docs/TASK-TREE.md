@@ -1,6 +1,6 @@
-# Release tree · 1.0.0-rc.1
+# Release tree · 1.0.0
 
-- [Start here](START.md) · release candidate for local use
+- [Start here](START.md) · standalone release for local use
   - An empty database by default, one **Create project and task** form, **Load example** only while empty
   - [Welcome screen](welcome.png) and [assignment on a narrow screen](assignment-mobile.png)
 - One private assignment between two installations
@@ -60,7 +60,7 @@
   - Snapshot, handoff, stale-write protection and explicit acceptance
   - Brief ZIP, [evidence packet and verified re-import](HANDOFF.md), full project export
 - Execution
-  - Acceptance covers local work and recovery. Live providers and network deployment remain outside the run. Office uses manual file exchange
+  - [1.0 scope and 1.1 proposals](ROADMAP.md) · local use and recovery, manual Office file exchange. Live providers and network deployment require separate validation.
   - Offline-first manual assignment and private provider readiness calculator
   - Loopback test and opt-in HTTPS adapter
   - Reservation, single submission, pause, cancellation and settlement
@@ -69,7 +69,7 @@
   - Operations history and Linux preflight
   - [Office comparison](../tests/preview-diff.png) with independent choices, stable IDs and proof digests
   - Retained missing cards, explicit rejection, private input audit and counts-only receipt
-  - One-click Windows launch and headless Python CLI
+  - Windows and Linux desktop launch, [headless Linux](START.md) with `--serve` and `--issue` on the same machine
   - [Private manual pilot](PILOT.md), Docker deployment template, recovery and clean release packaging
 
 ## Synthetic example

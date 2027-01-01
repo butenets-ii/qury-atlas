@@ -121,3 +121,9 @@ The [ICS export](CALENDAR.md) is a local download. It needs no account, subscrip
 | Keep schema 3 and restrict acceptance to offline use and recovery | Retain the 0.11.0 code and pre-upgrade backup. Live models and network deployment require separate validation. Office remains a manual exchange. |
 
 Новая база открывается пустой. Владелец может создать проект и задачу в одной форме или загрузить примеры. Для ответа на одно задание достаточно доверенного экземпляра Atlas и ZIP из исходной карточки. Владелец сверяет результат в основном экземпляре. Базы не синхронизируются. Для возврата к 0.11.0 сохраняются прежний код и резерв до обновления.
+
+## 1.0.0 · Standalone
+
+Linux builds set SO_REUSEADDR for immediate restart after shutdown. A test of the candidate found 15 TIME_WAIT sockets, no listener and a failed restart on the same port. No SO_REUSEPORT is set. A live listener still blocks startup. Other platforms keep their existing behavior. A one-time wait may be necessary when switching from an older Linux version.
+
+Граница выпуска — локальная работа одного владельца и ручная передача. Модели, публикация сервера и доступ к рабочим Office требуют отдельного допуска. Новый запуск на Linux после закрытия HTTP-соединений использует тот же порт. Если порт занят другим процессом, Atlas прекращает запуск.

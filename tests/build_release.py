@@ -21,7 +21,7 @@ tests/check_backup.py tests/scenario.js tests/preview-card.png tests/preview-des
 def build():
     if not __debug__:
         raise SystemExit("Run without optimization to enable verification")
-    target=ROOT/"Qury-Atlas-1.0.0-rc.1.zip"
+    target=ROOT/"Qury-Atlas-1.0.0.zip"
     content={}
     for name in FILES:
         path=ROOT/name

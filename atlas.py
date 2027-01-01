@@ -75,7 +75,9 @@ def identify(value,exchange=False):
 
 class AtlasHTTP(ThreadingHTTPServer):
     daemon_threads=False
-    allow_reuse_address=False
+    # Linux retains closed HTTP sockets in TIME_WAIT. Allow immediate restarts
+    # without SO_REUSEPORT or changes to Windows' exclusive binding behavior.
+    allow_reuse_address=sys.platform.startswith("linux")
     slots=threading.BoundedSemaphore(12)
 
     def process_request(self,request,address):

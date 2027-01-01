@@ -1,26 +1,32 @@
-# Qury Atlas · 1.0.0-rc.1 to 1.0
+# Qury Atlas · standalone 1.0.0
 
-## One acceptance run for everyday use and recovery
+## What 1.0 covers
 
-The candidate covers local use. The decision on 1.0 depends on reproducible results and independent review. Live models and network deployment are outside this run. Office exchange remains manual.
+[Local use](START.md) with one primary instance per project, manual [assignment exchange](HANDOFF.md), reviewed replies, project transfer and [recovery](RECOVERY.md). Office data enters through a manual file review. Live provider calls, a network deployment and automatic synchronization are outside this acceptance scope.
 
-1. Verify the candidate ZIP against the published SHA-256. Follow [First steps](START.md) on a clean installation without credentials. Confirm an empty workspace, then create a project and task in one form. Keep this instance as the primary copy.
-2. In the primary Atlas, create a second test project to check isolation. In the first project record a dependency, decision and evidence file. Send a [handoff packet](HANDOFF.md) to a second clean Atlas. Return a JSON reply using **Open assignment** and **Download reply** without creating a second project. Check that the primary owner can review it, retain a local edit and avoid applying the same answer twice.
-3. Verify the original ID, assignment, history and project separation after restart. Create a panel backup and record one later edit. Run [Test restore](RECOVERY.md) and prepare a paused rollback copy. Check the saved task, links and attachment bytes separately. The primary database must retain the later edit.
-4. Have an independent reviewer check the release contents and acceptance evidence. Record the archive digest, expected and actual results, unresolved issues and limits without private records or credentials.
+### Verification by build
 
-## Proposed follow-up work
+| Build | Environment | Evidence |
+| --- | --- | --- |
+| 1.0.0-rc.1 | Windows | Desktop workflow checked on the candidate. |
+| Published 1.0.0-rc.1 ZIP | Debian 13 x86_64, Python 3.13.18, no external network | Independent headless acceptance through `--serve`, `--issue` and local HTTP. A test `BROWSER` handler received the one-time link from `--open`. There was no graphical browser. A rapid restart exposed a port check that treated lingering TCP connections as a live listener. |
+| 1.0.0 | Isolated Debian 13, Python 3.13.18 | Immediate restart succeeded with 15 connections in `TIME_WAIT` and no listener. Startup refused an occupied port. Checks covered `--open` with a test handler, Host and Origin validation, one-time sign-in and CLI backup with overwrite refusal. An empty-directory restore retained the original ID and left execution paused. |
 
-- **Multiple models** · With separate authorization, validate two official adapters on one synthetic task. Check what each receives, confirm cost limits and cancellation, then return to the first profile without duplicating work.
-- **Office** · Start with a separately authorized read-only source and a synthetic project. Check stable IDs, selective import, rejection of stale input, conflict review and a repeat with no duplicate. Keep the manual file path available.
+## Proposed 1.1 work
 
-## Путь к 1.0
+- **Multiple models** · With separate authorization, validate two official adapters on one synthetic task. Check context, cost limits and cancellation, then return to the first profile without duplicating work.
+- **Office** · Validate one explicitly approved read-only source against a synthetic project. Check stable identifiers, selective import, conflicts, stale input and replay. Preserve the manual file workflow.
 
-Критерий выпуска — воспроизводимая локальная приёмка и независимая проверка. На чистой установке по [инструкции](START.md) создают проект и задачу одной формой. В основном Atlas добавляют второй учебный проект для проверки изоляции. Между двумя экземплярами Atlas передают одно задание из первого проекта и возвращают ответ без ручного редактирования JSON. В основной карточке нужно сохранить свои правки, исключить повторное применение ответа и проверить историю после перезапуска.
+## Что входит в 1.0
 
-После создания резерва вносят ещё одну правку и выполняют [пробное восстановление](RECOVERY.md). В отдельной копии проверяют исходную задачу, связи и байты вложения. В рабочей базе должна остаться последняя правка. Независимый проверяющий сверяет состав выпуска, результаты и ограничения. Запуск моделей и сетевого сервера в приёмку не входит. Office пока работает через ручной обмен файлами.
+[Локальная работа](START.md) с одним основным экземпляром на проект, обмен заданиями и проверка ответов, перенос проекта и [восстановление](RECOVERY.md). Данные Office принимаются через ручную сверку файла. Живые модели, сетевое развёртывание и автоматическая синхронизация в приёмку не входят.
 
-### Возможные следующие шаги
+### Что проверено
 
-- **Модели** · При отдельном разрешении проверить два официальных адаптера на одном учебном задании. Сверить переданный контекст, лимиты расходов и отмену. Вернуться к первому профилю без повторного выполнения.
-- **Office** · При отдельном разрешении подключить один источник только для чтения к учебному проекту. Проверить постоянные ID, выбор полей, запоздалые данные, конфликты и повтор без дублей. Сохранить ручной обмен.
+- **1.0.0-rc.1** · Рабочий стол проверяли в Windows. Опубликованный ZIP независимо проверили в Debian 13 x86_64 с Python 3.13.18 без внешней сети. Вход проверяли через `--serve`, `--issue` и локальный HTTP. Для `--open` одноразовую ссылку получил тестовый обработчик `BROWSER`. Графический браузер в Linux не запускали. При быстром перезапуске выявили ошибку распознавания занятого порта.
+- **1.0.0** · В изолированном Debian 13 с Python 3.13.18 после исправления Atlas запустился сразу при 15 соединениях в `TIME_WAIT` и отсутствии слушателя. На занятом порту запуск отклонён. Проверены `--open` с тестовым обработчиком, Host и Origin, одноразовый вход, создание резерва через CLI и отказ перезаписать файл. В пустом каталоге восстановлена копия с прежним ID и приостановленным выполнением.
+
+## Предложения для 1.1
+
+- **Модели** · При отдельном разрешении проверить два официальных адаптера на одной учебной задаче. Сверить переданный контекст, лимиты затрат и отмену. Вернуться к первому исполнителю без повторной работы.
+- **Office** · По отдельному разрешению проверить один источник только для чтения с учебным проектом. Сверить постоянные ID, выбор полей, конфликты, запоздалые данные и повтор без дублей. Сохранить обмен файлами.

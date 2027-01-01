@@ -44,7 +44,7 @@ def start():
         stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf-8",
         creationflags=subprocess.CREATE_NO_WINDOW)
     line=proc.stdout.readline()
-    assert line.startswith("Qury Atlas 1.0.0-rc.1 http://127.0.0.1:"),line
+    assert line.startswith("Qury Atlas 1.0.0 http://127.0.0.1:"),line
     address=line.split()[-1]
     try:
         yield

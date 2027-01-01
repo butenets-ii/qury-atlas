@@ -1,4 +1,8 @@
-# Qury Atlas 1.0.0-rc.1 — сторонние компоненты и первоисточники
+# Qury Atlas 1.0.0 — сторонние компоненты и первоисточники
+
+## 1.0.0
+
+The Linux restart change uses Python's standard socket server. No additional runtime, container images or third-party code are included.
 
 ## 1.0.0-rc.1
 

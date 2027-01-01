@@ -1,4 +1,4 @@
-# Security model · 1.0.0-rc.1
+# Security model · 1.0.0
 
 **Private handoffs.** An owner can submit a task ZIP up to 10 MiB to a trusted Atlas for in-memory review. No archive extraction or project creation occurs. The selected server can read the contents. Treat attachments as untrusted. A manifest detects corruption but cannot identify the sender. Verify a separate trusted digest and confirm the author of each returned JSON file. Closing the dialog discards the draft. Clear private downloads when finished. Do not upload database files as assignment packets.
 
@@ -6,7 +6,7 @@ Qury Atlas is a single-owner application for a trusted workstation or a private 
 
 ## Report an issue
 
-Use the repository's private vulnerability reporting form when enabled. Otherwise contact the maintainer privately before sharing details. If no private channel is available, request a contact method in an issue without publishing exploit details, private data or logs. Include the build, platform, affected operation, and a minimal reproduction using only invented data. Never send login links, real prompts, provider responses, keys, state or database files. Report whether you used the stable release or the candidate.
+Use the repository's private vulnerability reporting form when enabled. Otherwise contact the maintainer privately before sharing details. If no private channel is available, request a contact method in an issue without publishing exploit details, private data or logs. Include the build, platform, affected operation, and a minimal reproduction using only invented data. Never send login links, real prompts, provider responses, keys, state or database files. Include the exact release number and platform.
 
 ## Boundaries
 

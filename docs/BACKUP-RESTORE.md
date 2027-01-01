@@ -1,4 +1,10 @@
-# Qury Atlas 1.0.0-rc.1 · Копия и восстановление / Backup and restore
+# Qury Atlas 1.0.0 · Копия и восстановление / Backup and restore
+
+## 1.0.0
+
+**RU** Схема 3 сохраняется. Выполните [проверку копии](RECOVERY.md). При возврате к 0.11.0 или 1.0.0-rc.1 используйте именно предыдущую версию и её резерв, сделанный до обновления. После остановки старой версии на Linux дождитесь освобождения порта. Если порт занят работающей службой, выберите другой свободный `ATLAS_PORT`. Не останавливайте чужой процесс.
+
+**EN** Schema 3 is unchanged. [Test the backup](RECOVERY.md). To return to 0.11.0 or 1.0.0-rc.1, use that version with its matching pre-upgrade backup. On Linux, allow closed connections from the older release to expire. If another service is listening, choose a free `ATLAS_PORT`. Leave other processes running.
 
 ## 1.0.0-rc.1
 

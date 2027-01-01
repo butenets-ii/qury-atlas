@@ -1,7 +1,7 @@
 name: qury-atlas
 services:
   atlas:
-    image: qury-atlas:1.0.0-rc.1
+    image: qury-atlas:1.0.0
     pull_policy: never
     build:
       context: ..

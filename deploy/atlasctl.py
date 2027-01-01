@@ -40,6 +40,7 @@ RELEASE_FILES = {
     "0.10.0": WITH_TRANSFER,
     "0.11.0": WITH_RECOVERY,
     "1.0.0-rc.1": RUNTIME,
+    "1.0.0": RUNTIME,
 }
 FILES = RUNTIME + ("deploy/" + UNIT, "deploy/pilot-admin.sh", "deploy/atlasctl.py")
 MIB = 1024 * 1024
@@ -109,7 +110,7 @@ def package():
             if sums.get(name) != hashlib.sha256(data).hexdigest():
                 return "mismatch", {}
             content[name] = data  # Stage precisely these verified bytes.
-        if source_version(content["storage.py"]) != "1.0.0-rc.1":
+        if source_version(content["storage.py"]) != "1.0.0":
             return "mismatch", {}
         return "verified", content
     except (OSError, ValueError):
