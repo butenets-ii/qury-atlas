@@ -1,15 +1,20 @@
-# Office · выборочный импорт / selective offline import
+# Office 1.2.0 · Учебное чтение и импорт / Offline samples and file import
 
 ## По-русски
 
 Atlas сравнивает технический JSON с последней принятой сводкой одного проекта. Владелец решает, какие сведения сохранить. Atlas не опрашивает Office, не скачивает доказательства и не пишет в исходную систему. Предметные записи остаются у источника. Будущая [сетевая интеграция](ADAPTERS.md) потребует отдельного согласования.
 
-### Попробовать на примерах
+### Прочитать учебный снимок без сети
 
-1. Возьмите два **отдельных тестовых проекта**. Предпросмотр ничего не записывает. Примите первый пример целиком в одном проекте, второй — в другом. У них совпадает `TASK-101`, но карточки и доказательства независимы.
-2. В первом проекте переименуйте локальную карточку `TASK-101`. Откройте третий пример, обновление первого источника до второй ревизии. Сравните пять строк. Изменение названия конфликтует с вашей правкой.
-3. Выберите состояние источника, название `TASK-101` и статус `TASK-102`. Подтвердите выбор. В принятой сводке появятся `ready`, `Verify restore` и `review`. Сборка и доказательство останутся прежними. Ваш заголовок сохранится в карточке.
-4. Повторите тот же импорт. Новых задач и записей журнала не появится. Для пересмотра отклонённых значений нужен пакет с большей ревизией.
+Владелец выбирает версию встроенного источника в открытом проекте. Atlas получает те же данные при каждом чтении этой версии. Сетевых запросов к Office нет. Все изменения поступают на обычную сверку. Создание карточек и привязка источника требуют подтверждения. Для каждого примера нужен отдельный учебный проект.
+
+1. В первом проекте откройте **Office → Получить снимок · Пример А · r1**. Проверьте данные и примите все четыре строки. В **Карточки в Atlas** найдите соответствие между внешним `TASK-101` и локальной карточкой. Перейдите в неё, задайте своё название и срок.
+2. Вернитесь в Office. Откройте **Сравнить с примером А · r2**. Сравните пять строк. Изменение названия конфликтует с вашей правкой. Отметьте состояние источника, название `TASK-101` и статус `TASK-102`. Подтвердите выбор. В сводке появятся `ready`, `Verify restore` и `review`. Сборка и доказательство останутся прежними. В карточке сохранятся ваши название и срок.
+3. Нажмите **Получить обновление А · r3**. У источника `TASK-101` закрыта, `TASK-102` отсутствует и появилась `TASK-103`. Отметьте статус `TASK-101` и создание `TASK-103`. Подтвердите выбор. В Atlas первая задача сохраняет свой статус, вторая остаётся доступной по прежнему ID. Третья получает собственную карточку.
+4. Нажмите **Повторить чтение А · r3**. Счётчики сверок и число карточек не изменятся. После полного отказа можно повторно прочитать рассмотренную версию или проверить следующую, если она есть. Для нового выбора нужна более высокая ревизия.
+5. Во втором проекте выберите **Получить снимок · Пример Б · r1**, затем проверьте обновление до r2. У этой серии собственная карточка `TASK-101` и свои доказательства. Сверка не меняет первый проект.
+
+Если карточка изменилась после предпросмотра, повторите чтение перед подтверждением. Для собственных файлов используйте **Выбрать пакет**. Встроенные версии служат для проверки обмена на вымышленных сведениях.
 
 ### Свой пакет
 
@@ -26,12 +31,17 @@ Atlas сравнивает технический JSON с последней п�
 
 Atlas compares a technical JSON snapshot with the selected project's last accepted summary. The owner chooses what to keep. Office retains its business records. Atlas never polls the source, downloads proof files or writes back. A future [live adapter](ADAPTERS.md) would require separate approval.
 
-### Try the samples
+### Read an offline sample
 
-1. Use **two disposable projects**. Preview writes nothing. Accept all of sample one in one project and sample two in the other. Their `TASK-101` IDs refer to independent cards and evidence.
-2. Rename the local `TASK-101` card in the first project. Preview sample three, an update of the first source to revision two. Compare the five changes. The external title conflicts with your edit.
-3. Select source health, the title of `TASK-101` and the status of `TASK-102`. Confirm. The summary should show `ready`, `Verify restore` and `review`. The previous build and evidence remain. The local card keeps your title.
-4. Repeat the same import. Atlas creates no additional tasks or events. To reconsider declined values, request a higher revision from the source.
+The owner requests a built-in revision from the project's Office tab. The same revision always returns identical bytes. Atlas makes no network request to Office. All observations use the regular review process. A preview creates no cards and binds no source. Use a separate disposable project for each sample.
+
+1. In the first project, choose **Office → Fetch snapshot · Sample A · r1**. Accept all four rows. Open **Cards in Atlas** to find the local task linked to `TASK-101`. Follow the link and change the task title and due date.
+2. Return to Office and select **Compare sample A · r2**. Inspect five changes. The incoming title conflicts with your edit. Select source health, the title of `TASK-101` and status of `TASK-102`. Confirm. The summary shows `ready`, `Verify restore` and `review`. Earlier build and evidence remain. The local task keeps your title and due date.
+3. Choose **Fetch update A · r3**. The source marks `TASK-101` done, omits `TASK-102` and adds `TASK-103`. Select the new status and creation of `TASK-103`. Confirm. In Atlas, the first card retains its local status, the second keeps its ID and the third gets its own card.
+4. Choose **Read again A · r3**. Review totals and card count stay the same. After a full rejection you can repeat the read or check the next available revision. Reconsidering a declined change requires a newer revision.
+5. In the second project, choose **Fetch snapshot · Sample B · r1** and review its r2 update. The same external `TASK-101` belongs to a different local card and evidence set. The first project remains unchanged.
+
+If a task changes between preview and confirmation, read again for a fresh comparison. Use **Select packet** for your own files. The built-in observations are fictional.
 
 ### Review a package
 
@@ -89,14 +99,18 @@ Use approved anonymous aliases. Never encode names, addresses, case numbers or s
 ```powershell
 Get-FileHash -LiteralPath .\office.json -Algorithm SHA256
 python -B tests\check_office.py
+python -B tests\check_office_read.py
 ```
 
 ```sh
 sha256sum office.json
 python3 -B tests/check_office.py
+python3 -B tests/check_office_read.py
 ```
 
 ### API · совместимость / compatibility
+
+`officeSample` · 1 = A r1, 2 = B r1, 3 = A r2, 4 = B r2, 5 = A r3. Значения 1–3 сохраняют исходные байты / IDs 1–3 retain their original bytes.
 
 `officePreview` принимает `p`, `raw` и `sha256`. В ответе `changes` каждая строка содержит `key, id, field, before, after, local, conflict, selectable`. Для `officeApply` добавьте `confirmed: true`, точное значение `preview` и массив уникальных ключей `accepted`. Разрешены только строки с `selectable: true`. Пустой массив означает явный отказ. Клиент 0.4 может опустить массив только при первом импорте, когда подтверждает всё.
 
@@ -110,6 +124,6 @@ python3 -B tests/check_office.py
 
 The server rechecks project and task state. Revision and `checkedAt` are compared against the last review of that source and scope in the project, including rejections. There is no wall-clock expiry. Exact replay returns `duplicate` without writing. Stale revisions, changing a recorded decision, binding conflicts, stale previews and duplicate evidence IDs after merging return HTTP 409.
 
-Журнал хранит `officeBinding`, `officeImport`, `officeRejected` и `officeStatus`. Версия 1.1.0 использует схему БД 3. Формат JSON версии 2 сохранён. Отчёт считает выбранные и отклонённые строки. Конфликты учитываются отдельно и могут входить в любую из двух групп. Для событий 0.4 число принятых строк восстанавливается сравнением сводок. Отказы и конфликты в старых записях не фиксировались.
+Журнал хранит `officeBinding`, `officeImport`, `officeRejected` и `officeStatus`. Версия 1.2.0 использует схему БД 3. Формат JSON версии 2 сохранён. Отчёт считает выбранные и отклонённые строки. Конфликты учитываются отдельно и могут входить в любую из двух групп. Для событий 0.4 число принятых строк восстанавливается сравнением сводок. Отказы и конфликты в старых записях не фиксировались.
 
-The log records `officeBinding`, `officeImport`, `officeRejected` and `officeStatus`. Atlas 1.1.0 uses database schema 3. The version 2 JSON format is unchanged. Reports count accepted and rejected rows. Conflicts can overlap either group. For 0.4 events the accepted count is reconstructed from consecutive summaries. Earlier events had no rejection or conflict counters.
+The log records `officeBinding`, `officeImport`, `officeRejected` and `officeStatus`. Atlas 1.2.0 uses database schema 3. The version 2 JSON format is unchanged. Reports count accepted and rejected rows. Conflicts can overlap either group. For 0.4 events the accepted count is reconstructed from consecutive summaries. Earlier events had no rejection or conflict counters.

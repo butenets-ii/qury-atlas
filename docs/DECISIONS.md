@@ -135,3 +135,11 @@ Keep schema 3. Only the owner enables test runners and sets a cumulative limit i
 Review tickets live only in memory. The server binds them to the authenticated session, project revision, assignment, dependency revisions, exact brief and execution policy. The work queue preserves one job per assignment. Delay only the fixtures to give the owner time to cancel. A fixture has no external side effect, so an interrupted test can safely release its hold. An ambiguous network outcome stays on hold until reconciled.
 
 Никакого автоматического выбора запасного исполнителя. При смене маршрута нужен новый допуск. Локальная модель и источник Office требуют отдельного разрешения.
+
+## 1.2.0 · Select an upcoming action / Поиск предстоящего действия
+
+Use a [specialized local model](LOCAL-MODEL.md) trained on original synthetic RU/EN examples. It selects an existing line from three fields or abstains. Keep result text and a snapshot in task history. Leave decisions and the next step unchanged. Count successful requests per project separately from practice units and money. The limit defaults to zero and stays behind on transfer. An owner approves one request at a time, with five seconds to cancel. The manual pilot and `ATLAS_DISABLE_LOCAL=1` always block the adapter. Keep schema 3 and require a full pre-upgrade backup for rollback.
+
+Локальная модель выбирает строку с указанием поля или воздерживается от ответа. Она работает в процессе Atlas без сетевых вызовов. Текст и снимок сохраняются в истории задачи. Решения и следующий шаг остаются под контролем владельца. Отдельный лимит успешных запросов на проект по умолчанию равен нулю и не переносится. На отмену после однократного подтверждения есть пять секунд. В ручном пилоте и при `ATLAS_DISABLE_LOCAL=1` запуск заблокирован. Схема SQLite 3 сохранена. Для отката нужен полный резерв предыдущего выпуска.
+
+The [Office review exercise](../tests/check_office_read.py) uses two synthetic projects. Check previews, owner edits and replay across revisions. Работа с реальным Office требует отдельного разрешения и проверки.

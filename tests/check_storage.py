@@ -76,7 +76,7 @@ def check():
     global ids
     ids=dict(p="P-STUDIO",t="T-101")
     with serve():
-        assert send("board")["version"]=="1.1.0"
+        assert send("board")["version"]=="1.2.0"
         send("probe",p="P-FIELD",status=409)
         assert send("probe",p="P-STUDIO")["kind"]=="test"
         send("attach",400,**revision(),name="../x.txt",content="YQ==")
@@ -143,7 +143,7 @@ if __name__=="__main__":
         assert work.parent==ROOT/"tests"
         package=work/"package"
         package.mkdir()
-        for name in ("atlas.py","storage.py","execution.py","adapters.py","handoff.py","office.py","operations.py","calendar_export.py","project_changes.py","owner_requests.py","reply_merge.py","project_transfer.py","transfer_validation.py","recovery.py","received.py","permits.py","model_routes.py"):
+        for name in ("atlas.py","storage.py","execution.py","adapters.py","handoff.py","office.py","operations.py","calendar_export.py","project_changes.py","owner_requests.py","reply_merge.py","project_transfer.py","transfer_validation.py","recovery.py","received.py","permits.py","model_routes.py","local_model.py"):
             shutil.copyfile(ROOT/name,package/name)
         shutil.copytree(ROOT/"web",package/"web")
         server.calls,server.mode,server.model=[],4,"atlas-loopback"

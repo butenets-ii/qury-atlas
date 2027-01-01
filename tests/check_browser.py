@@ -44,7 +44,7 @@ def start():
         stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf-8",
         creationflags=subprocess.CREATE_NO_WINDOW)
     line=proc.stdout.readline()
-    assert line.startswith("Qury Atlas 1.1.0 http://127.0.0.1:"),line
+    assert line.startswith("Qury Atlas 1.2.0 http://127.0.0.1:"),line
     address=line.split()[-1]
     try:
         yield
@@ -127,10 +127,43 @@ if __name__=="__main__":
         sys.path.insert(0,str(ROOT))
         import atlas
         assert atlas.DATA==work/"state"
-        for f in ["atlas.py","storage.py","adapters.py","execution.py","handoff.py","office.py","operations.py","calendar_export.py","project_changes.py","owner_requests.py","reply_merge.py","project_transfer.py","transfer_validation.py","recovery.py","received.py","permits.py","model_routes.py","Start-Atlas.cmd"]:
+        for f in ["atlas.py","storage.py","adapters.py","execution.py","handoff.py","office.py","operations.py","calendar_export.py","project_changes.py","owner_requests.py","reply_merge.py","project_transfer.py","transfer_validation.py","recovery.py","received.py","permits.py","model_routes.py","local_model.py","Start-Atlas.cmd"]:
             shutil.copy2(ROOT/f,work/f)
         shutil.copytree(ROOT/"web",work/"web")
-        if "--permits" in sys.argv:
+        if "--local-model" in sys.argv:
+            import time
+            os.environ["ATLAS_EMPTY"]="1"
+            app=work/"web/app.js"
+            source=app.read_bytes()
+            fixture=(TESTS/"local_model.js").read_bytes()
+            def local_step(step):
+                app.write_bytes(source+b"\nconst localStep="+json.dumps(step).encode()+b";\n"+fixture)
+            with start():
+                cookie=send("login",code=ticket())
+                p=send("newProject",cookie=cookie,name="Световая мастерская")["p"]
+                step="Проверить схему освещения в третьем зале."
+                ids=send("newTask",cookie=cookie,p=p,role="Редактор",title="Открытие выставки",
+                         status=send("board",cookie=cookie)["states"][1],profile="Astra",summary=step,
+                         facts="Старая заявка отменена.",next="Плакаты уже готовы.")
+                send("decision",cookie=cookie,**ids,rev=1,run=1,text="Сохранить мягкий свет в зале графики",version="gallery-2")
+                if "--preview" in sys.argv:
+                    local_step("mobile")
+                    browser(500,"local-mobile")
+                local_step("allow")
+                browser(500,"local-allow","local-ok")
+                for _ in range(50):
+                    card=send("task",cookie=cookie,**ids)["task"]
+                    if card["job"]["state"]!="running":break
+                    time.sleep(.2)
+                assert card["result"]==step and card["job"]["state"]=="completed"
+                assert card["job"]["kind"]=="local" and card["job"]["cost"]==0
+                print("Saved CPU result",card["job"]["model"],"snapshot",card["snapshot"])
+                if "--preview" in sys.argv:
+                    local_step("desktop")
+                    browser(1440,"local")
+                local_step("office")
+                browser(1220,"office-read","office-ok")
+        elif "--permits" in sys.argv:
             os.environ["ATLAS_EMPTY"]="1"
             app=work/"web/app.js"
             source=app.read_bytes()

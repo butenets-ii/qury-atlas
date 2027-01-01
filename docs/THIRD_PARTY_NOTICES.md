@@ -1,4 +1,10 @@
-# Qury Atlas 1.1.0 — сторонние компоненты и первоисточники
+# Qury Atlas 1.2.0 — сторонние компоненты и первоисточники
+
+## 1.2.0
+
+The Atlas contributors created [`atlas-action-v1`](../local_model.py) and its synthetic English and Russian training examples for this project. The model, code and new synthetic Office scenario are covered by the [MIT license](../LICENSE). Inference uses the Python standard library on CPU. This release adds no third-party model weights, external training corpus, provider SDK or additional Python package.
+
+Авторы Atlas создали [модель](../local_model.py) и синтетические обучающие примеры на русском и английском для этого проекта. На модель, код и новый учебный сценарий Office распространяется лицензия MIT. Для вычислений на процессоре достаточно стандартной библиотеки Python. Сторонние веса, внешние обучающие наборы и дополнительные библиотеки в выпуск не добавлялись.
 
 ## 1.1.0
 

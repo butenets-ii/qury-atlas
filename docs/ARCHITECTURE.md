@@ -1,4 +1,4 @@
-# Qury Atlas 1.1.0 · architecture / карта
+# Qury Atlas 1.2.0 · architecture / карта
 
 ```text
 Browser   web/           hash routes, forms, project map, two UI languages
@@ -16,6 +16,7 @@ storage.py ─── SQLite    projects + grants → tasks → runs, history, sn
     └── calendar_export.py   single-project preview → confirmed ICS file
 recovery.py              backup → private test restore → optional paused copy
 permits.py               one-use approval → cancellable queue → model_routes.py (local checks)
+local_model.py           in-process action selection → source quote or abstention
 execution.py             explicit approval → reservation → one submission
     │
 adapters.py              disabled / local test / optional OpenAI Responses
@@ -29,7 +30,7 @@ adapters.py              disabled / local test / optional OpenAI Responses
 4. A job is unique by project, task and assignment. Before a provider worker starts, the server checks the model and profile, project and global pauses, dependencies and conservative reservation. Each job needs a fresh explicit approval. A second request cannot resubmit it. Workers do not have shell or file tools. The web server and adapters are trusted code in one process.
 5. For provider calls, cancellation interrupts local waiting. An ambiguous charge holds the reservation until the owner reconciles it. On restart, interrupted provider jobs become unknown and execution pauses. A failed persistence attempt never repeats a model call. No new calls are automatically scheduled.
 6. Files remain in the scoped database. Brief ZIPs contain an assignment and JSON. The owner-only [packet workflow](HANDOFF.md) in handoff.py freezes a snapshot, decision states, selected attachment references and the expected reply revision in a single transaction. Its separate ZIP includes a reply template and selected file contents. Project ZIPs contain project records, event history and binary artifacts keyed by generated IDs. The mapping to original names and hashes is in each card. Database backups include file contents but exclude connection keys, browser sessions and deployment configuration.
-7. New databases start at schema 3. On startup `storage.initialize()` validates an existing schema 1 or 2 database and saves a verified copy in its data directory before migration. Schema 1 first runs `UPGRADE`. Both paths run `UPGRADE3` to add the read markers. Restore checks schema, integrity, foreign keys, attachment hashes and the project of each marker. It requires an empty target and leaves external execution paused. Version 1.1.0 retains schema 3. For rollback, use 1.0.0 with the matching pre-upgrade backup and a separate empty data directory.
+7. New databases start at schema 3. On startup `storage.initialize()` validates an existing schema 1 or 2 database and saves a verified copy in its data directory before migration. Schema 1 first runs `UPGRADE`. Both paths run `UPGRADE3` to add the read markers. Restore checks schema, integrity, foreign keys, attachment hashes and the project of each marker. It requires an empty target and leaves external execution paused. Version 1.2.0 retains schema 3. For rollback, use 1.1.0 with its full pre-upgrade backup and a separate empty data directory.
 
 ## First run and one assignment between two instances
 
@@ -39,13 +40,19 @@ Keep one primary Atlas for each project. Instance A creates a [handoff packet](H
 
 The two instances exchange files manually. Transferring an entire project is a separate operation. Neither path synchronizes edits. Project transfer and automated restore rehearsal each support up to **500 tasks per project including archived tasks**. Exceeding that limit cannot cause Atlas to remove an existing task.
 
+## Local action finder
+
+The [local model](LOCAL-MODEL.md) `atlas-action-v1` runs on the CPU inside the Atlas process. It scores lines from `facts`, `summary` and `next` without network access, returning a verbatim quote with a field reference or abstaining. The owner reviews one request on a manual task. The project limit counts successful requests, from 0 by default to 1,000. After approval the owner has five seconds to cancel.
+
+The task and its history retain text and a snapshot. No decision or next step is overwritten. A project transfer omits the limit. `ATLAS_DISABLE_LOCAL=1` disables the adapter. An unset variable or `0` permits it subject to the usual checks. The `--pilot` service always blocks execution.
+
 ## Local test runners
 
 For a manual assignment, `permits.py` handles owner approval and the queue. `model_routes.py` supplies the two local functions. Both are off by default and unavailable under `--pilot`. The task profile and selected check must be allowed for the project. A [preview](RUNS.md) shows the exact content for up to 90 seconds. A single approval places the run in a 20-second cancellation window. No network calls, model inference or autonomous retries occur.
 
 The two checks share the project's 0–10,000 practice-unit limit. `fixture-a` uses 1 unit and `fixture-b` uses 2. Cancellation or interruption before completion releases the reservation but keeps the run number and used assignment. A new session cannot reuse it. A fresh handoff and approval are required. Transfers retain the job history used for accounting and reset permissions. Restored execution stays paused.
 
-A [future local adapter](PROVIDERS.md) requires isolation, peer verification, a separate resource budget and fresh authorization to change runtimes. An uncertain external submission retains its reservation until reconciliation. Office and live models are disconnected in this release's exercise.
+A [future general-purpose language model adapter](PROVIDERS.md) requires isolation, peer verification, a separate resource budget and fresh authorization to change runtimes. An uncertain external submission retains its reservation until reconciliation. Live Office sources and external models require a separate connection and validation.
 
 ## Local startup
 
@@ -129,9 +136,11 @@ Python и SQLite позволяют начать с одного процесс�
 
 Приложение не читает файлы по ссылкам. Материал добавляется явной загрузкой и выдаётся как данные. Система хранит поля решений и последнее заключение. Старые сведения остаются в истории. При смене провайдера переносится только проверенная сводка.
 
-В 1.1.0 [тестовые исполнители](RUNS.md) доступны только владельцу при ручном назначении. Проверки выполняются в памяти сервера без подключения к моделям. Передача проекта сохраняет историю расходов учебных единиц и сбрасывает разрешения. Новое назначение и смена исполнителя требуют повторного согласования.
+В 1.2.0 [локальная модель](LOCAL-MODEL.md) `atlas-action-v1` оценивает строки из полей `facts`, `summary` и `next` на процессоре в том же процессе без сети. Она возвращает цитату и поле источника или воздерживается от ответа. Владелец задаёт отдельный лимит до 1 000 успешных запросов на проект (по умолчанию 0), сверяет текст и разрешает один запуск. На отмену есть 5 секунд. Текст и снимок сохраняются в истории карточки. Решения и следующий шаг не меняются. Перенос проекта не копирует лимит. При `ATLAS_DISABLE_LOCAL=1` адаптер заблокирован. При отсутствии переменной или значении `0` остаются проверки разрешений и лимита. В `--pilot` запуск всегда заблокирован.
 
-Версия 1.1.0 рассчитана на автономную работу. В Linux [без графической среды](START.md) запустите `--serve` и выполните `--issue` в другом терминале той же машины с теми же настройками. Завершённые соединения в `TIME_WAIT` не мешают перезапуску при свободном порту. Действующий слушатель блокирует запуск.
+С версии 1.1.0 [тестовые исполнители](RUNS.md) доступны только владельцу при ручном назначении. Проверки выполняются в памяти сервера без подключения к моделям. Передача проекта сохраняет историю расходов учебных единиц и сбрасывает разрешения. Новое назначение и смена исполнителя требуют повторного согласования.
+
+Версия 1.2.0 рассчитана на автономную работу. В Linux [без графической среды](START.md) запустите `--serve` и выполните `--issue` в другом терминале той же машины с теми же настройками. Завершённые соединения в `TIME_WAIT` не мешают перезапуску при свободном порту. Действующий слушатель блокирует запуск.
 
 [Первый запуск](START.md) по умолчанию открывает пустую базу. Проект и первую задачу можно создать в одной форме. Примеры добавляются только в пустую базу. В основном Atlas владелец готовит «Пакет передачи». Получатель открывает ZIP до 10 МиБ в доверенном экземпляре Atlas, где данные проверяются в памяти. Форма создаёт файл ответа без добавления проекта. Владелец вручную сверяет JSON в исходной карточке. Права на исходный проект не передаются.
 

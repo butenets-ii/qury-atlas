@@ -1,6 +1,10 @@
-# Проверка резерва / Test restore · 1.1.0
+# Проверка резерва / Test restore · 1.2.0
 
 [Русский](#ru) · [English](#en) · [Лимиты / Limits](#limits)
+
+**1.2.0** · После восстановления и запуска отдельной копии проверьте текст результата и снимок в истории карточки. Для отката на 1.1.0 используйте [полный резерв до обновления](BACKUP-RESTORE.md) и соответствующий комплект 1.1.0. Схема SQLite 3 сохранена.
+
+After starting a separate restored copy, check the result text and snapshot in task history. To roll back to 1.1.0 use the [full pre-upgrade backup](BACKUP-RESTORE.md) with the matching 1.1.0 release. SQLite schema 3 is unchanged.
 
 ## RU
 

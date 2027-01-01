@@ -67,7 +67,7 @@ def change(db,project,a,d):
     require(d.get("run")==n and d.get("rev")==a["rev"],"Карточка изменилась",409)
     current=job(db,p,t,n)
     op=d["op"]
-    require(not current or current["kind"]!="fixture","Use test cancellation",409)
+    require(not current or current["kind"] not in ("fixture","local"),"Use the matching cancellation action",409)
     meta=dict(run=n,role=a["role"],profile=a["profile"],model=a["model"])
     if op=="execute":
         require(not current and not a["archived"] and a["status"] not in (STATES[-1],STATES[2]),

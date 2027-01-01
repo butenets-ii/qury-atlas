@@ -528,7 +528,7 @@ function overview(page){
     return `<div class="title"><div><h1>${queue?tr("Очередь","Queue"):tr("Все задачи","All tasks")}</h1>
       ${queue?`<p>${tr("Сначала показаны задачи с выполненными зависимостями. Автозапуск выключен.","Tasks with completed dependencies appear first. Automatic runs are off.")}</p>`:""}</div>
       ${projects().length?createTask():B.owner?createProject():""}</div>
-      ${queue?trialQueue(items):""}<section class="panel"><div class="panelhead"><h2>${queue?tr("Готовы к работе","Ready to start"):tr("Задачи проектов","Project tasks")}</h2>${filters(true,queue)}</div>
+      ${queue?localQueue(items)+trialQueue(items):""}<section class="panel"><div class="panelhead"><h2>${queue?tr("Готовы к работе","Ready to start"):tr("Задачи проектов","Project tasks")}</h2>${filters(true,queue)}</div>
       ${queue?queueRows(items):rows(items)}</section>`;
   }
   if(!B.projects.length&&!search)return welcome();
@@ -569,12 +569,12 @@ function eventBody(e){
     case "confirm":return "Confirmed complete";
     case "edit":return "Task updated";
     case "reopen":return "Returned to queue";
-    case "execute":return m.kind==="fixture"?"Test queued":"One run authorized";
+    case "execute":return m.kind==="local"?"Local request queued":m.kind==="fixture"?"Test queued":"One run authorized";
     case "cancelJob":return "Cancellation requested";
     case "jobUnknown":return "Review the result and cost before continuing.";
     case "pause":return e.body==="Общая пауза"?"All runs paused":"Global pause lifted";
     case "probe":return m.ok?"Connection checked":e.body;
-    case "settle":return m.fixture?"Test cancelled":"Owner verified the cost · "+usd(m.cost);
+    case "settle":return m.kind==="local"?"Local run stopped":m.fixture?"Test cancelled":"Owner verified the cost · "+usd(m.cost);
     default:return e.body;
   }
 }
@@ -602,7 +602,7 @@ function timeline(items){
     }
     if(!T&&e.t)details+=link(taskURL(P,e),e.t+" →","link");
     if(e.kind==="project"||e.kind==="create")details+=`<details><summary>${tr("При сохранении","Saved values")}</summary><pre>${esc(JSON.stringify(m,null,2))}</pre></details>`;
-    const name=e.kind==="jobResult"&&m.kind==="fixture"?tr("Тест · без модели","Test · no AI"):e.kind==="jobResult"&&m.kind==="test"?tr("Проверка адаптера · без модели","Adapter test · no model"):eventName(e.kind);
+    const name=e.kind==="jobResult"&&m.kind==="local"?tr("Локальная модель · CPU","Local model · CPU"):e.kind==="jobResult"&&m.kind==="fixture"?tr("Тест · без модели","Test · no AI"):e.kind==="jobResult"&&m.kind==="test"?tr("Проверка адаптера · без модели","Adapter test · no model"):eventName(e.kind);
     const run=D.runs?.find(r=>r.n===m.run);
     const info=[m.run?"№"+m.run:"",m.profile||run?.profile,m.role||run?.role,m.model||run?modelName(m.model||runModel(run)):"",m.version,m.usedUnits!=null?m.usedUnits+" "+trialUnit():m.cost!=null?usd(m.cost):""].filter(Boolean).join(" · ");
     return `<div id="event-${esc(e.id)}" class="entry ${esc(e.kind)}"><div class="meta"><b>${esc(e.author)}</b><span>${e.kind==="handoff"?icon("swap",16):""} ${esc(name)}</span><time datetime="${esc(e.at)}">${stamp(e.at)}</time></div>
@@ -677,15 +677,44 @@ function reviewHistory(){
 
 function officeTab(){
   const x=D.office,write=B.owner&&!P.archived;
-  return `<div class="panelhead"><h2>Office · ${tr("Импорт из файла","File import")}</h2>
+  function channel(suffix,name,slots){
+    const belongs=m=>m?.source==="office-"+suffix&&m.scope==="demo-scope-"+suffix;
+    if(x&&!belongs(x))return "";
+    // A rejection advances the review cursor without changing the accepted snapshot.
+    const last=[...(D.events||[])].reverse().find(e=>["officeImport","officeRejected"].includes(e.kind)&&belongs(e.meta));
+    const rev=last?.meta.revision??x?.revision??0;
+    if(rev>slots.length||(!rev&&(last||x)))return "";
+    const next=slots[rev],again=slots[rev-1],label=rev===0?tr("Получить снимок · Пример ","Fetch snapshot · Sample ")+name+" · r1":
+      rev===1&&suffix==="a"?tr("Сравнить с примером А · r2","Compare sample A · r2"):
+      tr("Получить обновление ","Fetch update ")+name+" · r"+(rev+1);
+    return `<div class="actions">
+      ${next?btn("officeDemo",label,rev?"layers":"book","",String(next)):`<b>${tr("Все версии рассмотрены","All revisions reviewed")}</b>`}
+      ${again?btn("officeDemo",tr("Повторить чтение ","Read again ")+name+" · r"+rev,"book","plain",String(again)):""}
+      ${last?.kind==="officeRejected"?`<small>r${rev} · ${tr("Отклонено","Declined")}</small>`:""}
+    </div>`;
+  }
+  const reads=write?channel("a",tr("А","A"),[1,3,5])+channel("b",tr("Б","B"),[2,4]):"";
+  const links=(x?.items||[]).map(item=>{
+    const t=(P.tasks||[]).find(t=>t.t===item.t);
+    if(!t)return "";
+    const local=[item.id,stateName(t.status),t.due].filter(Boolean).join(" · ");
+    return `<div class="office-row"><div><small>${esc(local)}</small><strong>${esc(t.title)}</strong></div>
+      ${link(taskURL(P,t),t.t+" →","link")}</div>`;
+  }).join("");
+  return `<div class="panelhead"><h2>Office · ${tr("Снимки","Snapshots")}</h2>
     ${write?btn("officeFile",tr("Выбрать пакет","Select packet"),"attach","primary"):""}</div>
-    <div class="pad"><p>${tr("Здесь виден последний принятый снимок. Живого подключения нет. Статус источника хранится отдельно от статуса вашей задачи.",
-    "This is the last accepted snapshot. No live connection. External status is separate from your own workflow.")}</p>
-    ${write&&x?.source==="office-a"&&x?.scope==="demo-scope-a"&&x.revision===1?btn("officeDemo",tr("Сравнить с примером А · r2","Compare sample A · r2"),"layers","","3"):""}
+    <div class="pad">
+    ${reads?`<section class="office-intro"><h3>${tr("Учебное чтение · без сети","Read a sample · offline")}</h3>
+      <p>${x?tr("Повторное чтение не меняет карточки. Новая версия требует подтверждения.",
+        "Reading again leaves cards unchanged. New versions need confirmation."):
+        tr("Для каждого примера выберите отдельный учебный проект. Получите снимок и проверьте его до привязки.",
+        "Use a separate sandbox project per sample. Fetch a snapshot and review it before linking.")}</p>${reads}</section>`:""}
+    <p>${tr("Нет подключения к Office. Статус источника и статус карточки Atlas учитываются отдельно.",
+      "No live Office connection. Source status and Atlas task status are separate.")}</p>
+    ${links?`<details class="office-history"><summary>${tr("Карточки в Atlas","Cards in Atlas")} · ${x.items.length}</summary>${links}</details>`:""}
     ${totalsView()}${x?officeView(x):`<div class="office-empty"><h3>${tr("Источник пока не привязан","No source linked yet")}</h3>
-    <p>${tr("Нужны JSON и SHA-256, полученный отдельно. Просмотр ничего не записывает. Для примеров используйте два отдельных учебных проекта.",
-    "Use JSON and a separately supplied SHA-256. Preview makes no changes. Try each sample in its own sandbox project.")}</p>
-    ${write?`<div class="actions">${btn("officeDemo",tr("Пример А","Sample A"),"book","","1")}${btn("officeDemo",tr("Пример Б","Sample B"),"book","","2")}</div>`:""}</div>`}
+    <p>${tr("Для импорта файла нужны JSON и отдельно полученный SHA-256.",
+    "File import needs JSON and an independently supplied SHA-256.")}</p></div>`}
     ${reviewHistory()}</div>`;
 }
 function officeUpload(){
@@ -698,15 +727,21 @@ function officeUpload(){
 function officeReview(data,x,demo=false){
   if(P?.p!==data.p)return;
   if(x.state==="duplicate"){
-    dialog.close();toast(tr("Этот пакет уже рассмотрен. Повторной записи нет.","Already reviewed. No changes."));return;
+    dialog.close();toast(tr("Этот пакет уже рассмотрен. Повторной записи нет.","Already reviewed. No changes.")+" · "+x.source+" · r"+x.revision);return;
   }
   const first=!D.office;
+  const affected=new Set(x.changes.map(c=>c.id).filter(Boolean));
+  const local=(D.office?.items||[]).filter(i=>affected.has(i.id)).map(i=>i.id+" → "+i.t);
+  const mapping=local.length?`<small>${tr("Связанные карточки Atlas","Linked Atlas cards")} · ${esc(local.join(" · "))}</small>`:"";
   const label=first?tr("Принятие закрепит этот источник за проектом. Для примера нужен учебный проект.","Accepting binds this source to the project. Use samples in a sandbox project."):
     tr("Выберите изменения источника. Ваши правки и сроки сохранятся.","Choose source changes. Local edits and dates stay intact.");
   present("officeApply",tr("Сверка Office","Review Office changes"),
     `<div class="diff-caption"><small>${demo?tr("Учебный пример","Demo sample"):"JSON"} · ${esc(P.name)} · ${esc(P.p)}</small>
       <h3>${esc(x.source+" / "+x.scope)} · r${x.revision}</h3>
-      <small>${stamp(x.checkedAt)}</small><p>${label}</p><details><summary>SHA-256</summary><code>${esc(x.sha256)}</code></details></div>
+      <small>${stamp(x.checkedAt)}</small><p>${label}</p>${mapping}
+      ${demo?`<p>${tr("Учебный снимок из Atlas. Закрытие задачи в источнике не закрывает карточку. Пропущенные карточки сохраняются.",
+        "Built-in sample. Closing a task at the source leaves the Atlas card open. Missing cards are kept.")}</p>`:""}
+      <details><summary>SHA-256</summary><code>${esc(x.sha256)}</code></details></div>
     <div class="between"><b>${tr("Было → Пришло","Previous → Incoming")}</b>
     <div class="actions">${btn("pickClean",tr("Без конфликтов","Non-conflicting"),"check","plain")}${btn("pickNone",tr("Снять выбор","Clear"),"close","plain")}</div></div>
     <div class="deltas">${x.changes.map(c=>changeView(c,first)).join("")}</div>
@@ -742,8 +777,11 @@ async function systemStatus(){
     <small>${B.runtime==="pilot"?tr("Только ручная работа. Вызовы моделей запрещены.","Manual only. Provider calls are blocked."):
     B.paused||x?.fault?tr("Запуски на паузе","Runs paused"):B.projects.some(p=>p.connection.enabled)?
     tr("Доступны настроенные профили. Запуск требует подтверждения.","Configured profiles available. Each run needs approval."):
-    tr("Ручной режим · нет настроенных подключений","Manual mode · no providers configured")}</small>`;
-  const details=x?`<div class="ops"><h3>${tr("Хранилище","Storage")}</h3>
+    tr("Внешние провайдеры не настроены","No external providers configured")}</small>`;
+  const localStatus=B.runtime==="pilot"||!B.projects.length?"":`<small>${localTitle()} · ${B.projects.some(p=>p.localModel?.enabled)?
+    tr("Проверена · проекты с лимитом","Verified · projects with a limit")+" "+B.projects.filter(p=>p.localModel?.limit>0).length:
+    tr("Отключена или недоступна","Disabled or unavailable")}</small>`;
+  const details=x?`<div class="ops">${localStatus}<h3>${tr("Хранилище","Storage")}</h3>
     <small>${tr("С момента","Started")} ${stamp(x.started)} · SQLite ${(x.dbBytes/1048576).toFixed(2)} MiB · ${tr("свободно","free")} ${x.freeMiB} MiB</small>
     ${x.check?operationLine(x.check):""}
     <div class="actions">${btn("checkDatabase",tr("Проверить БД","Check database"),"check")}
@@ -895,6 +933,76 @@ function project(tab){
     <section class="panel">${content}</section>`;
 }
 
+const localTitle=()=>tr("Локальная модель","Local model");
+const localField=k=>({facts:tr("Факты","Facts"),summary:tr("Сводка","Summary"),next:tr("Следующий шаг","Next step")})[k]||"";
+const localStop=(p,t)=>btn("localCancel",tr("Отменить запуск","Cancel run"),"close","",p.p+"/"+t.t+"/"+t.job.id);
+function localQueue(items){
+  const jobs=items.filter(([,t])=>t.job?.kind==="local"&&locked(t));
+  if(!B.owner||!jobs.length)return "";
+  return `<section class="trial-box" id="local-queue"><h2>${localTitle()} · ${jobs.length}</h2>
+    ${jobs.map(([p,t])=>`<div class="trial-line"><div>${link(taskURL(p,t),t.title,"link")}
+      <small>${esc(p.name)} · ${esc(t.job.model)} · №${t.run}</small></div>${localStop(p,t)}</div>`).join("")}</section>`;
+}
+function localPanel(){
+  const s=P.localModel,j=T.job;
+  if(!B.owner||B.runtime==="pilot"||!s||T.archived||P.archived||T.model!=="manual"||j&&j.kind!=="local"||!j&&closed(T))return "";
+  const free=Math.max(0,s.limit-s.spent-s.held);
+  const reason=!s.enabled?tr("Модель отключена или не прошла проверку. Доступен ручной режим.","Model disabled or failed verification. Manual work remains available."):
+    paused(P)?tr("Запуски приостановлены.","Runs paused."):
+    !allowed(P).includes(T.profile)?tr("Профиль отключён.","Profile disabled."):
+    blocked(T)||T.deps.some(id=>!P.tasks.some(t=>t.t===id&&closed(t)))?tr("Устраните блокер и закройте зависимости.","Clear blockers and dependencies."):
+    P.tasks.some(t=>t.job?.state==="unknown")?tr("Сначала сверьте расходы.","Reconcile costs first."):
+    !s.limit?tr("Для этого проекта установите лимит от 1 до 1000.","Set a project limit from 1 to 1,000."):
+    !free?tr("Лимит проекта исчерпан.","Project limit reached."):
+    ![T.facts,T.summary,T.next].some(x=>x?.trim())?tr("Добавьте факты, сводку или следующий шаг. Каждое действие пишите с новой строки.","Add facts, a summary or a next step. Use a new line per action."):"";
+  const info=(D.events||[]).find(e=>e.meta?.id===j?.id&&["jobResult","settle"].includes(e.kind)&&e.meta?.kind==="local");
+  const usage=info?.meta.usage;
+  const cap=btn("localSettings",tr("Лимит","Limit"),"edit","plain");
+  let content="";
+  if(j&&locked(T)){
+    content=`<div class="trial-line"><div><b>${jobName(j)}</b><small>${tr("5 секунд на отмену","5 seconds to cancel")} · ${stamp(j.created)}</small></div>
+      <div class="actions">${link("queue",tr("Очередь","Queue"),"link")}${localStop(P,T)}</div></div>`;
+  }else if(j){
+    const outcome=usage?.label==="action"?tr("Предложенный шаг","Suggested action")+" · "+localField(usage.field):
+      usage?tr("Уверенного выбора нет","No confident match"):jobName(j);
+    content=`<div class="trial-line"><div><b>${outcome}</b><small>${esc(j.model)} · №${T.run}${usage?" · "+tr("Снимок","Snapshot")+" "+info.meta.snapshot:""}</small></div>
+      ${info?link(taskURL(P,T)+"/"+info.id,tr("К записи","View event"),"link"):""}</div>
+      ${usage?.label==="action"?`<blockquote class="local-quote">${esc(info.body)}</blockquote>`:""}
+      ${info?.meta.reason&&info.meta.reason!=="cancelled"?`<p>${tr("Обработка прервана. Проверьте контекст и доступность модели.","Processing stopped. Check the brief and model availability.")}</p>`:""}
+      <small>${tr("Для нового запроса передайте задачу. Решения и план не менялись.","Hand off to run again. Decisions and plan remain unchanged.")}</small>`;
+  }else{
+    content=`<div class="trial-line"><div><b>${tr("Какой шаг ещё предстоит?","Which step is still pending?")}</b>
+      <small>${tr("Выбирает одну строку из фактов, сводки и плана. Может ошибиться или не выбрать ни одной.","Selects one line from facts, summary and next step. May miss context or abstain.")}</small></div>
+      ${reason?"":btn("localPreview",tr("Предпросмотр","Preview"),"arrow","primary")}</div>${reason?`<p>${reason}</p>`:""}`;
+  }
+  return `<section class="trial-box local-box"><div class="trial-line"><div class="actions">
+    <strong>${localTitle()}</strong><span class="trial-tag">CPU · ${tr("без сети","offline")} · $0</span></div>${cap}</div>
+    ${content}<div class="local-meta"><small>${esc(s.model)}</small>
+    <small>${tr("Выполнено","Completed")} ${s.spent} · ${tr("В очереди","Held")} ${s.held} · ${tr("Доступно","Available")} ${free}</small></div></section>`;
+}
+function localSettings(){
+  const s=P.localModel;
+  return present("localSettings",localTitle()+" · "+tr("Лимит","Limit"),
+    `<div class="trial-review"><b>${esc(P.name)}</b><small>${esc(s.model)} · CPU · $0</small>
+     <p>${tr("Выполнено запросов","Completed in this project")} · ${s.spent}</p></div>
+     <label class="field">${tr("Общий лимит проекта · 0 выключает модель","Project lifetime limit · 0 disables the model")}
+     <input name="limit" type="number" required min="0" max="1000" step="1" value="${s.limit}"></label>
+     <p>${tr("Каждый завершённый запрос занимает одну единицу, даже если модель воздержалась. Сохранение отменит ожидающие локальные запуски проекта.","Each completed request counts once, including abstentions. Saving cancels queued offline runs in this project.")}</p>
+     <small>${tr("Обучение только на встроенных примерах. Вложения и переписка не читаются.","Trained on bundled examples only. No attachments or chat history.")}</small>`,
+     tr("Сохранить лимит","Save limit"),{p:P.p,rev:P.rev});
+}
+function localReview(v){
+  const s=v.scope,data=JSON.parse(v.prompt);
+  present("localAllow",tr("Проверить следующий шаг","Review next action"),
+    `<div class="trial-review local-review"><div class="actions"><b>${esc(s.route.model)}</b><span class="trial-tag">CPU · $0</span></div>
+    <small>${esc(P.name)} · ${esc(s.t)} · r${s.rev} · №${s.run} · ${esc(s.profile)}</small>
+    <b>${tr("Один запрос из доступных","One request from balance")} · ${v.stats.limit-v.stats.held-v.stats.spent}</b></div>
+    <div class="trial-fields">${Object.entries(data).map(([k,val])=>val?`<div><small>${localField(k)}</small><p>${esc(val)}</p></div>`:"").join("")}</div>
+    <details><summary>${tr("Точный вход и версия","Exact input and version")}</summary><pre>${esc(v.prompt)}</pre><code>${esc(s.route.fingerprint)}</code></details>
+    <p>${tr("Подтвердите за 90 секунд. На отмену будет 5 секунд. Результат останется в карточке. Модель не выполняет предложенное действие.","Approve within 90 seconds. Cancel within 5 seconds. The result stays on the card. The model cannot perform the proposed action.")}</p>
+    ${T.result?`<small>${tr("Прежний результат сохранится в снимке.","The previous result stays in the snapshot.")}</small>`:""}`,
+    tr("Разрешить один раз","Allow once"),{ticket:v.ticket,confirmed:true});
+}
 const trialTitle=()=>tr("Тестовые исполнители","Test runners");
 const trialName=m=>m==="fixture-a"?tr("Проверка контекста","Context check"):tr("Проверка передачи","Handoff check");
 const trialCost=m=>m==="fixture-a"?1:2;
@@ -974,6 +1082,7 @@ function trialReview(view){
     tr("Разрешить один раз","Allow once"),{ticket:view.ticket,confirmed:true});
 }
 function jobName(j){
+  if(j.kind==="local")return j.state==="completed"?tr("Локальный ответ","Local result"):j.state==="settled"?tr("Локальный запуск остановлен","Local run stopped"):tr("Локальный запрос в очереди","Local request queued");
   if(j.kind==="fixture")return j.state==="completed"?tr("Тест завершён","Test complete"):j.state==="settled"?tr("Тест отменён","Test cancelled"):tr("Тест в очереди","Test queued");
   return {
     running:j.kind==="test"?tr("Проверка адаптера","Testing adapter"):tr("Модель выполняет задание","Model running"),
@@ -985,7 +1094,7 @@ function jobName(j){
 }
 function jobPanel(){
   const j=T.job,c=P.connection;
-  if(j?.kind==="fixture")return "";
+  if(j?.kind==="fixture"||j?.kind==="local")return "";
   if(!j&&(!T.model||T.model==="manual"||closed(T)||P.archived||T.archived))return "";
   const reason=!c?.enabled||T.model!==c.model?tr("Модель недоступна. Проверьте настройки проекта.","Model unavailable. Check project settings."):
     !allowed(P).includes(T.profile)?tr("Профиль отключён в проекте.","Profile disabled in this project."):
@@ -1345,7 +1454,7 @@ function task(){
   return `<div class="crumb">${link("home",home())} / ${link(projectURL(P),P.name)} / ${esc(P.p)} · ${esc(T.t)}</div>
     <div class="title"><div><h1>${esc(T.title)}</h1><div class="actions">${dot(T.status)}${person(T.profile)}<span>${esc(T.role)} · №${esc(T.run)} · ${esc(modelName(T.model))}</span></div></div>
     <div class="actions">${btn("schedule",tr("Срок и история","Date & history"),"clock","",P.p+"/"+T.t)}${archive}${actions}</div></div>
-    ${archived?`<div class="notice">${P.archived?tr("Проект в архиве","Project archived"):tr("Задача в архиве","Task archived")}</div>`:""}${jobPanel()}${trialPanel()}
+    ${archived?`<div class="notice">${P.archived?tr("Проект в архиве","Project archived"):tr("Задача в архиве","Task archived")}</div>`:""}${jobPanel()}${localPanel()}${trialPanel()}
     ${mergePanel(editable)}
     ${reqPanel(editable)}
     ${handoffPanel(editable)}
@@ -1578,7 +1687,7 @@ function composeReply(record,f){
   toast(tr("Верните JSON в исходную карточку через «Ответ по пакету».","Return the JSON to the original task using Packet reply."));
 }
 dialog.addEventListener("close",()=>{
-  if(!dialog.open&&["readPacket","composeReply","trialAllow","execute"].includes(formState?.op)){formState=null;dialog.replaceChildren()}
+  if(!dialog.open&&["readPacket","composeReply","trialAllow","localAllow","execute"].includes(formState?.op)){formState=null;dialog.replaceChildren()}
 });
 
 function projectForm(p){
@@ -1744,6 +1853,16 @@ async function click(a,k){
       field("source",tr("Источник","Source"),T.profile,"input",120,true)+two(field("version",tr("Версия","Version"),T.version,"input",100,true),field("role",tr("Роль","Role"),T.role,"input",65,true))+
       field("text",tr("Текст или замечание","Response or comment"),"","area",6000,true),tr("Сохранить результат","Save result"),ident());
     case "handoff":return handoff();
+    case "localSettings":return localSettings();
+    case "localPreview":{
+      const ids=ident(),r=await api(a,ids);
+      if(T?.p===ids.p&&T.t===ids.t&&T.rev===ids.rev)localReview(r);
+      return;
+    }
+    case "localCancel":{
+      const [p,t,id]=k.split("/");
+      await api(a,{p,t,id});await render();return toast(tr("Запрос отменён","Request cancelled"));
+    }
     case "trialSettings":return trialSettings();
     case "trialPreview":{
       const ids=ident(),r=await api(a,{...ids,model:k});
@@ -1853,8 +1972,18 @@ async function click(a,k){
     }
     case "officeFile":return officeUpload();
     case "officeDemo":{
-      const p=P.p;
-      const data={p,...await api("officeSample",{p,index:Number(k)})};
+      const p=P.p,index=Number(k);
+      if(!B.owner||P.archived)return;
+      const data={p,...await api("officeSample",{p,index})};
+      if(P?.p!==p)return;
+      const sample=JSON.parse(data.raw),same=m=>m?.source===sample.source&&m.scope===sample.scope;
+      const prior=[...(D.events||[])].reverse().find(e=>["officeImport","officeRejected"].includes(e.kind)&&same(e.meta))?.meta||D.office;
+      // Never offer a synthetic continuation of a different file with a similar source label.
+      if(prior&&prior.revision<sample.revision){
+        const prev=await api("officeSample",{p,index:index-2});
+        if(P?.p!==p)return;
+        if(prior.sha256!==prev.sha256)throw Error(tr("Последний снимок получен из другого пакета. Выберите файл.","Last snapshot differs from this sample. Select a file instead."));
+      }
       return officeReview(data,await api("officePreview",data),true);
     }
     case "stop":return present(a,tr("Остановить Atlas?","Stop Atlas?"),`<p>${tr("Карточки сохранятся. Для нового входа запустите","All records will be kept. To sign in again, run")} Start-Atlas.cmd.</p>`,tr("Остановить","Stop"));
@@ -1887,6 +2016,8 @@ function micros(s){
   return value;
 }
 async function dataFor(op,record,f){
+  if(op==="localSettings")return {...record,limit:Number(f.get("limit"))};
+  if(op==="localAllow")return record;
   if(op==="trialSettings")return {...record,limit:Number(f.get("limit")),enabled:f.getAll("enabled")};
   if(op==="trialAllow")return record;
   if(op==="inspectTransfer"||op==="readPacket"){
@@ -1985,6 +2116,10 @@ document.addEventListener("submit",async e=>{
       return;
     }
     const res=["inspectTransfer","applyTransfer"].includes(op)?await uploadProject(op,data):await api(op,data);
+    if(["localAllow","localSettings"].includes(op)){
+      dialog.close();formState=null;await render();
+      return toast(op==="localAllow"?tr("Запрос в очереди. На отмену 5 секунд.","Queued. You have 5 seconds to cancel."):tr("Лимит сохранён","Limit saved"));
+    }
     if(["trialAllow","trialSettings"].includes(op)){
       dialog.close();formState=null;await render();
       return toast(op==="trialAllow"?tr("Тест в очереди. На отмену есть 20 секунд.","Queued. You have 20 seconds to cancel."):tr("Настройки сохранены","Settings saved"));

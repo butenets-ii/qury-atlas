@@ -86,11 +86,11 @@ def worker():
             if not within_limits(db,schema):
                 return dict(ok=False,reason="capacity")
             before = summary(db) if schema >= 2 else None
-            # In-flight fixtures are settled locally during restore. Network
+            # In-flight offline jobs are settled locally during restore. Network
             # jobs retain their hold and live rollback still requires idle state.
             if before:
                 before["unknown"] -= db.execute(
-                    "SELECT count(*) FROM jobs WHERE kind='fixture' AND state IN ('running','cancelling')"
+                    "SELECT count(*) FROM jobs WHERE kind IN ('fixture','local') AND state IN ('running','cancelling')"
                 ).fetchone()[0]
         step = "restore"
         st.maintenance("restore", source)
@@ -159,7 +159,7 @@ def compare(source,db,schema):
                                    db.execute("SELECT * FROM jobs ORDER BY rowid")):
                 st.require(a and b)
                 if a["state"] in ("running","cancelling"):
-                    if a["kind"]=="fixture":
+                    if a["kind"] in ("fixture","local"):
                         st.require(dict(a,state="settled",finished=b["finished"],cost=0)==dict(b))
                     else:
                         st.require(dict(a,state="unknown",finished=b["finished"],error="interrupted")==dict(b))

@@ -152,6 +152,8 @@ def validate(data, blobs, *, rehearsal=False):
     for t, d in cards.items():
         check(all(runs[t,d["run"]][k] == d[k] for k in ("profile","role")))
     fixtures={}
+    local_jobs={}
+    entries={}
     assignments=set()
     for row in data["jobs"]:
         keys(row, "id p t n state kind model created finished reserve cost error")
@@ -163,6 +165,10 @@ def validate(data, blobs, *, rehearsal=False):
         assignment=(row["t"],row["n"])
         check(assignment not in assignments)
         assignments.add(assignment)
+        if row["kind"]=="local":
+            check(row["model"]=="atlas-action-v1" and row["reserve"]==row["cost"]==0
+                  and row["state"] in ("completed","settled"))
+            local_jobs[row["id"]]=row
         if row["kind"]=="fixture":
             from permits import UNITS
             check(row["model"] in UNITS and row["reserve"]==row["cost"]==0 and
@@ -188,8 +194,39 @@ def validate(data, blobs, *, rehearsal=False):
             continue
         m=e["meta"]
         jid=m["id"]
+        if jid in local_jobs:
+            row=local_jobs[jid]
+            check(m["model"]==row["model"] and m["kind"]=="local" and m["run"]==row["n"]
+                  and e["t"]==row["t"] and jid not in done)
+            if e["kind"]=="execute":
+                check(jid not in entries and m["reserve"]==0 and
+                      all(re.fullmatch("[0-9a-f]{64}",m[k]) for k in ("scope","fingerprint","inputSha256")))
+                c=snapshots[e["t"],m["snapshot"]]
+                fields={k:c[k] for k in ("facts","summary","next")}
+                brief=json.dumps(fields,ensure_ascii=False,separators=(",",":"))
+                check(c["run"]==row["n"] and hashlib.sha256(brief.encode()).hexdigest()==m["inputSha256"])
+                entries[jid]=(m,fields)
+            elif row["state"]=="completed":
+                check(jid in entries and e["kind"]=="jobResult" and m["cost"]==0)
+                request,fields=entries[jid]
+                check(all(request[k]==m[k] for k in ("inputSha256","snapshot","fingerprint")))
+                u=m["usage"]
+                keys(u,"field score label input_bytes")
+                check(integer(u["score"],0) and u["score"]<=100 and
+                      u["input_bytes"]==sum(len(x.encode()) for x in fields.values())<=8192)
+                if u["label"]=="action":
+                    check(u["field"] in fields and e["body"] and e["body"] in
+                          fields[u["field"]].splitlines())
+                else:
+                    check(u["label"]=="abstain" and u["field"]=="" and
+                          e["body"]=="Нет уверенного выбора / No confident match")
+                done.add(jid)
+            else:
+                check(jid in entries and e["kind"]=="settle" and m["cost"]==0)
+                done.add(jid)
+            continue
         if jid not in fixtures:
-            check(m.get("kind")!="fixture" and not m.get("fixture"))
+            check(m.get("kind") not in ("fixture","local") and not m.get("fixture"))
             continue
         row=fixtures[jid]
         price=UNITS[row["model"]]
@@ -206,7 +243,7 @@ def validate(data, blobs, *, rehearsal=False):
             else:
                 check(e["kind"]=="settle" and m["fixture"] is True and m["usedUnits"]==0)
             done.add(jid)
-    check(done==set(fixtures))
+    check(done==set(fixtures)|set(local_jobs))
 
 
 def journal(events,p,cards,snapshots,runs,attachments,jobs):

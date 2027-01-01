@@ -1,6 +1,12 @@
-# Qury Atlas · 1.1.0
+# Qury Atlas · 1.2.0
 
-## Available in 1.1
+## 1.2 · Find an action in existing text
+
+The [built-in model](../local_model.py) looks for an upcoming action in three fields of a manual task. It quotes a line and its field or abstains. The owner sets a separate project limit, previews the input and approves one run. The result stays on the original task. The model uses CPU only, with no network or API cost. It is unavailable in `--pilot`.
+
+**Acceptance criteria** · Compare the quote with the input or check the no-match result. Exercise cancellation and check the limit, decisions and next step. Use the [synthetic Office scenario](../tests/check_office_read.py) for two projects. Preview A r1 → r2 → r3 and B r1 → r2. Manual edits should survive and a replay should add no duplicate records. These checks cover local data only.
+
+## 1.1 · Test runners
 
 Owners can try two [test runners](RUNS.md) on manual assignments. Each requires project permission, a permitted task profile, practice units and a one-time approval. Results stay on the original card. The checks use server memory without networking or model inference. API cost is $0. No live models or Office services were connected. The OpenAI adapter from 1.0 was outside this exercise.
 
@@ -18,14 +24,20 @@ Owners can try two [test runners](RUNS.md) on manual assignments. Each requires 
 
 ## Proposed next steps
 
-- **Local model** · Apply the [proposed adapter contract](PROVIDERS.md) in an isolated project environment. Verify runtime identity, deny network egress and test failure without retry. Switching to the backup must require a fresh approval.
+- **General-purpose local LLM** · With explicit authorization, apply the [proposed adapter contract](PROVIDERS.md) to an isolated runtime. Verify its identity, deny outbound traffic and test failure without retry. Switching to a backup must require a fresh approval.
 
 - **Multiple models** · With separate authorization, validate two official adapters on one synthetic task. Check context, cost limits and cancellation, then return to the first profile without duplicating work.
 - **Office** · Validate one explicitly approved read-only source against a synthetic project. Check stable identifiers, selective import, conflicts, stale input and replay. Preserve the manual file workflow.
 
-## Что доступно в 1.1
+## 1.2 · Поиск действия в тексте карточки
 
-Только владелец может разрешить две [локальные проверки](RUNS.md) для ручных назначений. Они используют лимит учебных единиц и выполняются без сетевых запросов. Расход API — $0. Модели и Office не подключали. Адаптер OpenAI из 1.0 в этом выпуске не проверяли.
+[Встроенная модель](../local_model.py) ищет предстоящее действие в трёх полях карточки с ручным назначением. Она указывает поле и цитирует строку или воздерживается от ответа. Владелец задаёт отдельный лимит проекта, сверяет текст и одобряет один запуск. Результат остаётся в исходной задаче. Для вычислений достаточно CPU. Сеть и платные API не нужны. В режиме `--pilot` функция закрыта.
+
+**Критерии приёмки** · Сверить цитату с полем или проверить ответ без выбранной строки. Проверить отмену, лимит и неизменность решений и следующего шага. Для двух проектов пройти [учебный сценарий Office](../tests/check_office_read.py) с предпросмотром версий А r1 → r2 → r3 и Б r1 → r2. Правки владельца должны сохраниться, повторный снимок не должен создавать дублей. В сценарии используются только локальные данные.
+
+## 1.1 · Тестовые исполнители
+
+Владелец может разрешить две [учебные проверки](RUNS.md) для ручных назначений. Они используют лимит учебных единиц и выполняются без сетевых запросов. Расход API — $0. В рамках 1.1 модели и Office не подключали. Адаптер OpenAI из 1.0 в выпуске 1.1 не проверяли.
 
 ## Границы предыдущей версии 1.0
 
@@ -38,7 +50,7 @@ Owners can try two [test runners](RUNS.md) on manual assignments. Each requires 
 
 ## Предлагаемые следующие шаги
 
-- **Локальная модель** · Проверить [проект контракта](PROVIDERS.md) в изолированном окружении. Сверить идентификатор исполнителя, запретить исходящие соединения, проверить отказ без повтора и переход на запасного исполнителя только с новым разрешением.
+- **Универсальная локальная языковая модель** · По отдельному разрешению проверить [проект контракта](PROVIDERS.md) в изолированной среде. Сверить идентификатор исполнителя, запретить исходящие соединения, проверить отказ без повтора и переход на запасного исполнителя только с новым разрешением.
 
 - **Модели** · При отдельном разрешении проверить два официальных адаптера на одной учебной задаче. Сверить переданный контекст, лимиты затрат и отмену. Вернуться к первому исполнителю без повторной работы.
 - **Office** · По отдельному разрешению проверить один источник только для чтения с учебным проектом. Сверить постоянные ID, выбор полей, конфликты, запоздалые данные и повтор без дублей. Сохранить обмен файлами.

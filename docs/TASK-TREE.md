@@ -1,4 +1,4 @@
-# Release tree · 1.1.0
+# Release tree · 1.2.0
 
 - [Start here](START.md) · standalone release for local use
   - An empty database by default, one **Create project and task** form, **Load example** only while empty
@@ -59,13 +59,18 @@
   - Optional date, high/normal/low priority, decisions with evidence, file metadata, manual result import
   - Snapshot, handoff, stale-write protection and explicit acceptance
   - Brief ZIP, [evidence packet and verified re-import](HANDOFF.md), full project export
+- [Local model](LOCAL-MODEL.md) · `atlas-action-v1` on a manual task, no network or API cost
+  - Review `facts`, `summary` and `next`, approve once and allow five seconds to cancel
+  - Quote one line with its source field or abstain. Keep text and a snapshot in task history
+  - Separate project limit of 0–1,000 successful requests. Project transfer omits this limit
+  - Blocked under `--pilot` or `ATLAS_DISABLE_LOCAL=1`
 - [Test runners](RUNS.md) · owner only, disabled by default and unavailable in `--pilot`
   - Allowed task profile and local checks, one project limit of 0–10,000 practice units
   - Context check (1 unit) and Handoff check (2 units) in server memory without networking
   - Exact preview for 90 seconds, explicit one-time approval, 20 seconds to cancel
   - A used assignment requires a handoff even after cancellation or restart
 - Execution
-  - [1.1 scope and future work](ROADMAP.md) · live providers and real Office connections require separate validation.
+  - [1.2 scope and future work](ROADMAP.md) · live providers and real Office connections require separate validation.
   - Offline-first manual assignment and private provider readiness calculator
   - Loopback test and opt-in HTTPS adapter
   - Reservation, single submission, pause, cancellation and settlement
@@ -74,6 +79,7 @@
   - Operations history and Linux preflight
   - [Office comparison](../tests/preview-diff.png) with independent choices, stable IDs and proof digests
   - Retained missing cards, explicit rejection, private input audit and counts-only receipt
+  - [Synthetic Office review](../tests/check_office_read.py) · two projects, A r1 → r2 → r3 and B r1 → r2. Check preview, manual edits and replay
   - Windows and Linux desktop launch, [headless Linux](START.md) with `--serve` and `--issue` on the same machine
   - [Private manual pilot](PILOT.md), Docker deployment template, recovery and clean release packaging
 

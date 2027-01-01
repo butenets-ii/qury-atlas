@@ -1,5 +1,13 @@
 # Changes
 
+## 1.2.0 · Local action finder / Поиск предстоящего действия
+
+- Add [`atlas-action-v1`](local_model.py), an offline RU/EN model that quotes one candidate line from `facts`, `summary` or `next` with its source field or abstains. It leaves decisions and the next step unchanged.
+- Add a separate project limit for successful requests (0–1,000, off by default), one-time approval and a five-second cancellation window. The model runs inside Atlas on CPU. No network, extra packages or API charges. Disabled in `--pilot`.
+- Add a synthetic [Office read scenario](tests/check_office_read.py) for two projects, preview, local edits and repeated snapshots.
+
+В карточке появилась локальная модель для русского и английского текста. Она выбирает цитату о предстоящем действии или воздерживается от ответа. Решения и следующий шаг сохраняются. Владелец задаёт лимит успешных запросов на проект и подтверждает каждый запуск. На отмену есть пять секунд. Для двух учебных проектов добавлен сценарий повторной сверки снимков Office без подключения к рабочим системам.
+
 ## 1.1.0 · Test runners
 
 - Add two opt-in [in-process checks](docs/RUNS.md), one-use preview approval, a 20-second cancellation window and separate project limits in test units.

@@ -1,4 +1,14 @@
-# Qury Atlas 1.1.0 · Копия и восстановление / Backup and restore
+# Qury Atlas 1.2.0 · Копия и восстановление / Backup and restore
+
+## 1.2.0
+
+**RU** Схема SQLite 3 сохранена. Остановите новые запуски, дождитесь завершения текущих и сверьте спорные результаты. До обновления сохраните весь комплект 1.1.0 и [проверьте полный резерв](RECOVERY.md), созданный в 1.1.0. Текст и снимок локального результата входят в приватную историю карточки. Защитите новые резервные копии. При переносе отдельного проекта лимит локальной модели не копируется.
+
+Для отката остановите 1.2.0, сохраните новые данные отдельно и восстановите полный резерв до обновления средствами 1.1.0 в новый пустой каталог. Сверьте историю и вложения, затем переключите каталог данных. Для [ручного пилота](PILOT.md) используйте старый комплект с его резервом и маркером origin.
+
+**EN** SQLite schema 3 is unchanged. Block new runs, allow existing ones to finish and reconcile uncertain outcomes. Before upgrading, keep the complete 1.1.0 release and [verify a full backup](RECOVERY.md) made by 1.1.0. Local result text and a snapshot are part of private task history. Protect newer backups. A single-project transfer omits the local model limit.
+
+To roll back, stop 1.2.0, preserve newer data separately and use 1.1.0 to restore the full pre-upgrade backup into a new empty directory. Check history and attachments before switching data directories. For the [manual pilot](PILOT.md), use the old release with its own backup and matching origin marker.
 
 ## 1.1.0
 

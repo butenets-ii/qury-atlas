@@ -6,6 +6,7 @@ from secrets import token_urlsafe
 from threading import Event, RLock, Timer
 from time import monotonic
 
+import adapters
 import execution
 import storage as st
 import model_routes as routes
@@ -15,6 +16,43 @@ DELAY=20
 TTL=120
 CONFIRM=90  # Keep the cancellation window inside the original lifetime.
 OPS={"trialPreview","trialSettings","trialAllow","trialCancel","providerPreview","execute"}
+
+
+LOCAL=adapters.ACTION_MODEL
+LOCAL_DELAY=5
+OPS.update({"localPreview","localAllow","localCancel","localSettings"})
+
+
+def quota(limit):
+    st.require(type(limit) is int and 0<=limit<=1000,
+               "Лимит от 0 до 1000 / Limit must be 0–1000")
+    return limit
+
+
+def local_budget(db,p):
+    raw=db.execute("SELECT doc FROM projects WHERE p=?",(p,)).fetchone()
+    limit=quota(json.loads(raw[0]).get("localLimit",0))
+    stats=db.execute("""SELECT count(*) FILTER (WHERE state='completed'),
+                                count(*) FILTER (WHERE state IN ('running','cancelling'))
+                        FROM jobs WHERE p=? AND kind='local'""",(p,)).fetchone()
+    return dict(adapters.action.describe(p),limit=limit,spent=stats[0],held=stats[1])
+
+
+def local_settings(actor,d):
+    p=st.clean(d,"p",32,True)
+    with st.transaction(True) as db:
+        pr=st.get_project(db,actor,p)
+        require(not pr["archived"] and type(d.get("rev")) is int and d["rev"]==pr["rev"])
+        limit=quota(d.get("limit"))
+        stats=local_budget(db,p)
+        require(limit==0 or stats["enabled"] and limit>=stats["spent"])
+        stop_waiting(db,p)
+        doc=json.loads(db.execute("SELECT doc FROM projects WHERE p=?",(p,)).fetchone()[0])
+        doc["localLimit"]=limit
+        db.execute("UPDATE projects SET rev=rev+1,doc=? WHERE p=?",(st.dump(doc),p))
+        st.event(db,p,None,"project","Лимит локальной модели / Local model limit",
+                 dict(st.project_fields(doc),localLimit=limit))
+    return dict(ok=True,p=p)
 
 
 def require(ok):
@@ -66,8 +104,8 @@ def configure(actor,d):
         return dict(ok=True,p=p)
 
 
-def stop_waiting(db,p=None,jid=None):
-    clauses=["kind='fixture'","state IN ('running','cancelling')"]
+def stop_waiting(db,p=None,jid=None,reason="cancelled"):
+    clauses=["kind IN ('fixture','local')","state IN ('running','cancelling')"]
     params=[]
     for col,v in (("p",p),("id",jid)):
         if v is not None:
@@ -76,8 +114,11 @@ def stop_waiting(db,p=None,jid=None):
     rows=db.execute("SELECT * FROM jobs WHERE "+" AND ".join(clauses),params).fetchall()
     for j in rows:
         db.execute("UPDATE jobs SET state='settled',finished=?,cost=0 WHERE id=?",(st.now(),j["id"]))
-        st.event(db,j["p"],j["t"],"settle","Тест отменён / Test cancelled",
-                 dict(id=j["id"],run=j["n"],model=j["model"],cost=0,usedUnits=0,fixture=True),author="Atlas")
+        local=j["kind"]=="local"
+        label=("Локальная модель остановлена / Local run stopped" if local else "Тест отменён / Test cancelled")
+        metadata=dict(kind="local",reason=reason) if local else dict(fixture=True,usedUnits=0)
+        st.event(db,j["p"],j["t"],"settle",label,
+                 dict(id=j["id"],run=j["n"],model=j["model"],cost=0,**metadata),author="Atlas")
         db.execute("UPDATE tasks SET rev=rev+1 WHERE p=? AND t=?",(j["p"],j["t"]))
     return len(rows)
 
@@ -96,8 +137,15 @@ def scope_for(db,p,t,model,held=None):
         require(not current)
     else:
         require(current and current["id"]==held and current["state"]=="running"
-                and current["kind"]=="fixture" and current["model"]==model)
-    if model is not None:
+                and current["kind"]==("local" if model==LOCAL else "fixture") and current["model"]==model)
+    if model==LOCAL:
+        stats=local_budget(db,p)
+        st.require(stats["enabled"],"Локальная модель недоступна / Local model unavailable",409)
+        require(a["model"]=="manual" and stats["limit"]>0)
+        st.require(stats["limit"]-stats["spent"]-stats["held"]>=(0 if held else 1),
+                   "Исчерпан лимит запросов / Run limit reached",409)
+        route={k:stats[k] for k in ("kind","model","reserve","project","enabled","reason","fingerprint")}
+    elif model is not None:
         stats=budget(db,p)
         require(a["model"]=="manual" and model in stats["enabled"])
         price=UNITS[model]
@@ -109,8 +157,11 @@ def scope_for(db,p,t,model,held=None):
         require(pr["spent"]+pr["held"]+info["reserve"]<=pr["budget"])
         route={k:info[k] for k in ("kind","model","reserve","fingerprint")}
         stats=dict(limit=pr["budget"],spent=pr["spent"],held=pr["held"])
-    prompt=execution.prompt(a)
-    st.require(len(prompt.encode())<=16384,"Сократите текст до 16 КиБ / Limit the brief to 16 KiB",413)
+    try:
+        prompt=adapters.action.brief(a) if model==LOCAL else execution.prompt(a)
+    except adapters.AdapterError:
+        raise st.Problem("Нужен текст до 8 КиБ, 96 строк по 512 символов / Add text up to 8 KiB, 96 lines of 512 characters")
+    st.require(model==LOCAL or len(prompt.encode())<=16384,"Сократите текст до 16 КиБ / Limit the brief to 16 KiB",413)
     pause=db.execute("SELECT max(id) FROM events WHERE p=? AND kind='pause'",(p,)).fetchone()[0]
     scope=dict(p=p,t=t,actor="owner",run=a["run"],profile=a["profile"],role=a["role"],version=a["version"],
                rev=a["rev"],projectRev=pr["rev"],pause=pause,route=route,limit=stats["limit"],
@@ -131,37 +182,43 @@ class Desk:
         who=digest(session)
         with self.lock:
             op=d["op"]
-            if op=="trialCancel":
+            if op in ("trialCancel","localCancel"):
                 p,t,jid=[st.clean(d,k,32,True) for k in ("p","t","id")]
                 with st.transaction(True) as db:
                     st.get_project(db,actor,p)
                     a=st.get_task(db,p,t)
                     current=st.job(db,p,t,a["run"])
-                    require(current and current["id"]==jid and stop_waiting(db,p,jid)==1)
+                    require(current and current["id"]==jid and current["kind"]==("local" if op=="localCancel" else "fixture")
+                            and stop_waiting(db,p,jid)==1)
                 self.forget(jid)
                 return dict(ok=True)
             require(not self.closed and not execution._fault.is_set() and not execution._closing.is_set())
-            if op=="trialSettings":
-                result=configure(actor,d)
+            if op in ("trialSettings","localSettings"):
+                result=(local_settings if op=="localSettings" else configure)(actor,d)
                 self.prune()
                 return result
             now=monotonic()
             self.pending={k:v for k,v in self.pending.items() if v[1]>now}
-            if op in ("trialPreview","providerPreview"):
+            if op in ("trialPreview","providerPreview","localPreview"):
                 p,t=[st.clean(d,k,32,True) for k in ("p","t")]
-                model=st.clean(d,"model",32,True) if op=="trialPreview" else None
+                model=LOCAL if op=="localPreview" else None
+                if op=="trialPreview":
+                    model=st.clean(d,"model",32,True)
+                    require(model in UNITS)
                 with st.transaction() as db:
                     scope,stats,_,a,prompt=scope_for(db,p,t,model)
                     require(all(type(d.get(k)) is int and d[k]==a[k] for k in ("rev","run")))
                 require(len(self.pending)<128)
                 ticket=token_urlsafe(32)
                 self.pending[digest(ticket)]=(who,now+TTL,scope,model)
-                return dict(scope=scope,stats=stats,prompt=prompt,ticket=ticket,expiresIn=CONFIRM if model else TTL,delay=DELAY)
+                return dict(scope=scope,stats=stats,prompt=prompt,ticket=ticket,expiresIn=CONFIRM if model else TTL,
+                            delay=LOCAL_DELAY if model==LOCAL else DELAY)
             token=digest(st.clean(d,"ticket",64))
             permit=self.pending.get(token)
             require(permit and permit[0]==who)
             _,expires,scope,model=self.pending.pop(token)
-            require(d.get("confirmed") is True and (op=="execute")== (model is None))
+            require(d.get("confirmed") is True and op==("execute" if model is None else
+                    "localAllow" if model==LOCAL else "trialAllow"))
             p,t=scope["p"],scope["t"]
             with st.transaction(True) as db:
                 fresh,_,pr,a,_=scope_for(db,p,t,model)
@@ -175,22 +232,30 @@ class Desk:
                 else:
                     require(monotonic()<expires-TTL+CONFIRM)
                     require(db.execute("SELECT count(*) FROM jobs WHERE state IN ('running','cancelling')").fetchone()[0]<3)
+                    local=model==LOCAL
+                    if local:
+                        require(not db.execute("SELECT 1 FROM jobs WHERE kind='local' AND state='running'").fetchone())
                     jid=st.uid("J")
                     st.checkpoint(db,pr,a)
+                    kind="local" if local else "fixture"
                     db.execute("""INSERT INTO jobs(id,p,t,n,state,kind,model,created,reserve)
-                                VALUES(?,?,?,?,'running','fixture',?,?,0)""",
-                               (jid,p,t,a["run"],model,st.now()))
-                    st.event(db,p,t,"execute","Тест в очереди / Test queued",
-                             dict(id=jid,run=a["run"],scope=digest(st.dump(scope)),model=model,kind="fixture",
-                                  profile=a["profile"],role=a["role"],snapshot=a["snapshot"],reserve=0,
-                                  reservedUnits=UNITS[model]),author=actor)
+                                VALUES(?,?,?,?,'running',?,?,?,0)""",
+                               (jid,p,t,a["run"],kind,model,st.now()))
+                    details=(dict(fingerprint=scope["route"]["fingerprint"],inputSha256=scope["context"])
+                             if local else dict(reservedUnits=UNITS[model]))
+                    label="Локальная модель в очереди / Local run queued" if local else "Тест в очереди / Test queued"
+                    st.event(db,p,t,"execute",label,
+                             dict(id=jid,run=a["run"],scope=digest(st.dump(scope)),model=model,kind=kind,
+                                  profile=a["profile"],role=a["role"],snapshot=a["snapshot"],reserve=0,**details),
+                             author=actor)
                     execution.save(db,a)
                     armed=scope_for(db,p,t,model,jid)[0]
             if model is None:
                 return execution.dispatch(result)
-            timer=Timer(DELAY,self.deliver,args=(jid,))
+            delay=LOCAL_DELAY if model==LOCAL else DELAY
+            timer=Timer(delay,self.deliver,args=(jid,))
             timer.daemon=True
-            self.armed[jid]=(timer,who,armed,min(expires,monotonic()+DELAY+10))
+            self.armed[jid]=(timer,who,armed,min(expires,monotonic()+delay+10),Event())
             try:
                 timer.start()
             except RuntimeError:
@@ -198,45 +263,64 @@ class Desk:
                     stop_waiting(db,p,jid)
                 self.forget(jid)
                 raise st.Problem("Очередь недоступна / Queue unavailable",503)
-            return dict(ok=True,id=jid,delay=DELAY)
+            return dict(ok=True,id=jid,delay=delay)
 
     def forget(self,jid):
         item=self.armed.pop(jid,None)
         if item:
+            item[4].set()
             item[0].cancel()
 
     def deliver(self,jid):
-        # Only pure local functions may run under this write lock. The network
-        # provider has a separate worker and reconciliation path in execution.
         with self.lock:
             if jid not in self.armed:
                 return
-            _,who,scope,deadline=self.armed[jid]
-            p,t=scope["p"],scope["t"]
-            model=scope["route"]["model"]
+            _,who,scope,deadline,signal=self.armed[jid]
+        p,t=scope["p"],scope["t"]
+        model=scope["route"]["model"]
+        local=model==LOCAL
+
+        def verify(db):
+            fresh,_,_,a,prompt=scope_for(db,p,t,model,jid)
+            require(not self.closed and not execution._fault.is_set() and not execution._closing.is_set())
+            require(scope==fresh and self.active(who) and monotonic()<deadline and not signal.is_set())
+            return a,prompt
+
+        try:
+            # No model processing while holding a database transaction or a
+            # session lock. A cancellation wins until the commit check.
+            with st.transaction() as db:
+                _,prompt=verify(db)
+            if local:
+                result=adapters.action.run(p,scope["route"],prompt,signal)
+                require(result["cost"]==0)
+            else:
+                result=routes.run(routes.Route(**scope["route"]),prompt,signal)
+                require(result["cost"]==UNITS[model])
+            with self.lock,st.transaction(True) as db:
+                a,_=verify(db)
+                db.execute("UPDATE jobs SET state='completed',finished=?,cost=0 WHERE id=?",(st.now(),jid))
+                source="Atlas CPU" if local else "TEST"
+                a.update(result=result["text"],result_run=a["run"],result_version=a["version"],
+                         result_source=source+" · "+model+" · #"+str(a["run"]))
+                extra=(dict(kind="local",usage=result["usage"],snapshot=a["snapshot"],
+                            fingerprint=scope["route"]["fingerprint"],inputSha256=scope["context"])
+                       if local else dict(kind="fixture",usedUnits=UNITS[model]))
+                st.event(db,p,t,"jobResult",a["result"],
+                         dict(id=jid,model=model,run=a["run"],version=a["version"],
+                              profile=a["profile"],role=a["role"],cost=0,**extra),
+                         author=source if local else "Atlas · TEST")
+                execution.save(db,a)
+        except Exception as exc:
+            # Both routes are pure and free. Nothing to reconcile externally.
+            reason=exc.code if isinstance(exc,adapters.AdapterError) else "interrupted"
             try:
                 with st.transaction(True) as db:
-                    fresh,_,_,a,prompt=scope_for(db,p,t,model,jid)
-                    require(not self.closed and not execution._fault.is_set() and not execution._closing.is_set())
-                    require(scope==fresh and self.active(who) and monotonic()<deadline)
-                    result=routes.run(routes.Route(**scope["route"]),prompt,Event())
-                    require(result["cost"]==UNITS[model])
-                    db.execute("UPDATE jobs SET state='completed',finished=?,cost=0 WHERE id=?",(st.now(),jid))
-                    a.update(result=result["text"],result_run=a["run"],result_version=a["version"],
-                             result_source="TEST · "+model+" · #"+str(a["run"]))
-                    st.event(db,p,t,"jobResult",a["result"],
-                             dict(id=jid,model=model,kind="fixture",run=a["run"],version=a["version"],
-                                  profile=a["profile"],role=a["role"],usedUnits=UNITS[model],cost=0),
-                             author="Atlas · TEST")
-                    execution.save(db,a)
+                    stop_waiting(db,p,jid,reason=reason)
             except Exception:
-                # A fixture has no side effects outside the rolled-back transaction.
-                try:
-                    with st.transaction(True) as db:
-                        stop_waiting(db,p,jid)
-                except Exception:
-                    execution._fault.set()
-            finally:
+                execution._fault.set()
+        finally:
+            with self.lock:
                 self.forget(jid)
 
     def prune(self):

@@ -1,10 +1,12 @@
-# Qury Atlas 1.1.0 · Тестовые исполнители / Test runners
+# Qury Atlas 1.2.0 · Тестовые исполнители / Test runners
 
 [Карточка / Task](runners.png) · [Предпросмотр / Preview](runners-mobile.png)
 
 ## RU
 
 Владелец может проверить на учебной задаче, какой контекст получит исполнитель и как сохранится результат при передаче. Обе проверки работают в памяти сервера Atlas без сетевых вызовов. Это фиксированные проверки без генерации моделью. Расход API — $0. По умолчанию они выключены. В режиме `--pilot` они недоступны.
+
+**Поиск предстоящего действия** доступен в отдельном разделе [Локальная модель](LOCAL-MODEL.md). Для него действует свой лимит успешных запросов, а на отмену отводится 5 секунд. Учебные проверки ниже используют отдельный счётчик и дают 20 секунд на отмену.
 
 | Исполнитель | ID | Учебные единицы за завершение |
 | --- | --- | ---: |
@@ -24,6 +26,8 @@
 ## EN
 
 The owner can inspect the context for a manual assignment and follow the result across a handoff. Both built-in checks run in the Atlas server’s memory without network calls or model inference. API cost is $0. They are off by default and unavailable in `--pilot` mode.
+
+Use the separate [Local model](LOCAL-MODEL.md) section to find a possible upcoming action. It has its own successful request limit and a five-second cancellation window. The practice checks below use a separate counter and allow 20 seconds to cancel.
 
 | Runner | ID | Practice units per completed check |
 | --- | --- | ---: |

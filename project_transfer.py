@@ -63,6 +63,7 @@ def capture(db, p, *, rehearsal=False):
         if e["kind"]=="project":
             e["meta"]["office"]=""
             e["meta"].pop("trial",None)
+            e["meta"].pop("localLimit",None)
     blobs={r["id"]:r["content"] for r in db.execute("SELECT id,content FROM attachments WHERE p=?",(p,))}
     return data,blobs
 

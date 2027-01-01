@@ -15,6 +15,7 @@
 !received.py
 !model_routes.py
 !permits.py
+!local_model.py
 !adapters.py
 !execution.py
 !web/

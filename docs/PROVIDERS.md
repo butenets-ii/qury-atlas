@@ -1,10 +1,28 @@
-# Qury Atlas 1.1.0 · Подключения к моделям / Model access
+# Qury Atlas 1.2.0 · Подключения к моделям / Model access
 
 [Контракт задач и Office](ADAPTERS.md) · [Карта проекта](../README.md)
 
-**По умолчанию доступ к моделям закрыт.** [Тестовые исполнители](RUNS.md) работают внутри Atlas без сетевых вызовов. Они включаются владельцем отдельно от провайдеров. Профиль задачи, запись решения и результат проверки не дают полномочий на внешний вызов.
+**Встроенная модель, учебные проверки и сетевые подключения включаются отдельно.** По умолчанию они выключены. Профиль задачи и запись решения не дают права на внешний вызов.
 
-**Models are blocked by default.** The [test runners](RUNS.md) run in memory with a separate practice limit. They require no HTTP fixture or model profile. The existing `test` transport uses a separate loopback HTTP server. The inherited OpenAI adapter was outside the 1.1 checks. No live models or Office services were connected.
+**The built-in model, practice checks and network providers have separate permissions.** They are off by default. A profile name or a recorded decision cannot authorize an external request.
+
+## Find an action on the card / Поиск действия в карточке
+
+[Локальная модель](LOCAL-MODEL.md) `atlas-action-v1` обучена на авторских синтетических примерах RU/EN. Она оценивает строки из `facts`, `summary` и `next` и возвращает дословную цитату о возможном предстоящем действии с указанием поля либо воздерживается от ответа. Разделите кандидатов переводом строки. Лимиты на все три поля — 8 192 байт значений JSON и 96 строк, длина строки — до 512 символов.
+
+Владелец открывает карточку с ручным назначением и выбирает **Локальная модель → Лимит**. Для пробы в новом проекте задайте **1**. Откройте **Предпросмотр** и нажмите **Разрешить один раз**. В течение пяти секунд запуск можно отменить. Проверьте результат в той же карточке. Цитата может относиться к отменённому плану. Atlas не меняет решения и следующий шаг.
+
+Модель работает на CPU в процессе Atlas, без сети, дополнительных пакетов, ключа и `ATLAS_CONNECTIONS`. В режиме `--pilot` она недоступна. Лимит от 0 до 1 000 успешных запросов на проект изначально равен 0. Счётчик отделён от учебных единиц [тестовых исполнителей](RUNS.md) и денежного бюджета. Расход API — $0.
+
+The [built-in model](LOCAL-MODEL.md) `atlas-action-v1` learned from original synthetic examples in Russian and English. It either quotes one line that may describe an upcoming action and names the source field, or abstains. It considers only `facts`, `summary` and `next`. Use one candidate per line. The three JSON values together must fit in 8,192 bytes and 96 lines, with up to 512 characters per line.
+
+On a manual task, the owner chooses **Local model → Limit**. Start with **1** in a fresh project. Select **Preview → Allow once**. Cancel within five seconds or check the result on the same card. A quote can refer to an abandoned plan. Decisions and the next step stay unchanged.
+
+Inference runs on the CPU inside Atlas. It needs no network, extra packages, key or `ATLAS_CONNECTIONS`. It is disabled in `--pilot`. The project limit counts successful requests from 0 (default, off) to 1,000. This count is independent of [test runner](RUNS.md) practice units and money. API cost is $0.
+
+## Network profiles / Сетевые профили
+
+The `test` transport expects a separate local HTTP test server with synthetic responses. OpenAI Responses requires official project access, a project key, a budget and one-time approval. Live generation and billing require separate verification. Neither profile connects to Office.
 
 | Режим | Что делает Atlas | Как трактовать ответ |
 |---|---|---|
@@ -12,11 +30,11 @@
 | `test` | Обращается к согласованному локальному HTTP-стенду | Синтетический ответ, расходы $0 |
 | `openai` | После проверки прав, лимита и однократного согласования вызывает официальный Responses API по HTTPS | Подтверждение генерации требует полного ответа провайдера и счётчиков токенов |
 
-В 1.1.0 адаптер OpenAI Responses из выпуска 1.0 не проверяли. Ранее тест его логики использовал подмену транспорта на локальный HTTP-стенд. Доступ к действующему аккаунту, TLS с внешним провайдером, генерация и оплата не подтверждены. Наличие подписки в чате не подтверждает доступ к API.
+Адаптер OpenAI Responses ранее проверяли с подменой транспорта на локальный HTTP-стенд. Доступ к действующему аккаунту, TLS с внешним провайдером, генерация и оплата требуют отдельной проверки. Наличие подписки в чате не подтверждает доступ к API.
 
-## Local adapter contract · proposed / Проект контракта локального адаптера
+## Proposed runtime for a general-purpose LLM / Проект подключения универсальной языковой модели
 
-This design is for a future adapter. Atlas 1.1.0 has no local inference client, model discovery or automatic failover. The [test runners](RUNS.md) need none of these permissions.
+A general-purpose language model needs a separately authorized runtime and integration test. Atlas 1.2.0 ships the specialized action finder only. It includes no client for a local LLM service, runtime discovery or automatic failover. The following requirements describe a future adapter.
 
 1. **Identity and isolation.** Register a primary and an optional backup for one project. Pin each runtime identity, model ID, version, mode and configuration fingerprint. Use a separate unprivileged process or container per project with its own OS identity, private socket and scoped secrets. The worker has no access to Atlas storage, other projects, host keys or a container control socket.
 2. **Network and capabilities.** Deny outbound traffic by default. Allow only the configured local channel and verify the peer before dispatch. Allowlist the exact model, operations and input fields. Reject unknown IDs and unsupported tools. No shell, arbitrary paths, web-supplied endpoints or credentials. Set memory, CPU, output and time limits.
@@ -24,7 +42,7 @@ This design is for a future adapter. Atlas 1.1.0 has no local inference client, 
 4. **Reserve and dispatch once.** Persist the attempt ID and conservative reservation before submission. Track actual usage separately from practice units. Block when permission, cost bounds or capacity are unknown. Return bounded text, usage and status as data. Log the chosen identity, outcome and reservation changes without prompt bodies or secrets.
 5. **Stop safely.** Distinguish a confirmed cancellation before dispatch from an unknown outcome after dispatch. For an unknown outcome, retain the reservation, block retry and fallback and reconcile the original attempt before any new approval. A timeout, lost connection or restart cannot prove the worker stopped.
 
-Проект будущего адаптера. В 1.1.0 нет клиента локальной модели, автоматического поиска или переключения при сбое.
+Для универсальной языковой модели нужно отдельно разрешить и проверить среду выполнения. В Atlas 1.2.0 встроен поиск предстоящего действия. Клиента локального сервиса генерации текста, автоматического поиска моделей и переключения при сбое нет. Для будущего адаптера предлагаются следующие требования.
 
 1. **Изоляция.** Для проекта зафиксировать основной и при необходимости запасной исполнитель, их идентификаторы, версии модели, режимы и отпечатки конфигураций. Использовать отдельный непривилегированный процесс или контейнер с собственной системной учётной записью и закрытым сокетом. Исключить доступ к базе Atlas, другим проектам, ключам хоста и управлению контейнерами.
 2. **Доступ.** Запретить исходящие соединения по умолчанию. Разрешить только заданный локальный канал с проверкой исполнителя. Явно перечислить модели, операции и поля входа. Заблокировать произвольные пути, адреса, команды и неподдерживаемые инструменты. Ограничить время, память, процессор и объём вывода.
@@ -32,7 +50,7 @@ This design is for a future adapter. Atlas 1.1.0 has no local inference client, 
 4. **Резерв.** До единственной отправки сохранить ID попытки и резерв по верхней границе затрат. Не смешивать реальные расходы с учебными единицами. Неизвестные права, стоимость или доступные ресурсы блокируют отправку. Ответ ограничить текстом, расходом и статусом. В журнале оставить исполнителя, итог и движение резерва без содержимого запроса и секретов.
 5. **Неизвестный исход.** Если после отправки пропала связь, истёк срок ожидания или перезапустился сервер, нельзя считать выполнение отменённым. Удерживать резерв, исключить повтор и переход на запасного исполнителя. Сначала сверить исходную попытку, затем запросить новое разрешение.
 
-## Как выбрать профиль
+## Как настроить сетевой профиль
 
 Сервер читает переменную `ATLAS_CONNECTIONS` своего процесса. Укажите абсолютный путь к отдельному локальному каталогу **вне каталога приложения**, без символьных ссылок, junction и сетевых путей. По умолчанию путь отсутствует. В веб-форме нельзя менять адрес или ключ. Для каждого проекта создаётся собственный файл `<ID проекта>.json` в UTF-8 объёмом до 4096 байт. Имя и поле `project` должны совпадать с постоянным ID из Atlas. Допускается ровно одна конфигурация на проект. Дополнительные и дублирующиеся поля запрещены.
 
@@ -40,7 +58,7 @@ This design is for a future adapter. Atlas 1.1.0 has no local inference client, 
 
 ### Локальный стенд
 
-Для проверки используйте `python -B tests/check_adapter.py` из корня проекта. Тест временно выбирает свободный порт на `127.0.0.1`, создаёт собственные синтетические настройки в каталоге ОС, блокирует разрешение других сетевых адресов, после чего закрывает сервер и удаляет настройки. Менять окружение Atlas для этой команды не требуется.
+Для проверки используйте `python -B tests/check_adapter.py` из корня проекта. Тест временно выбирает свободный локальный порт, создаёт собственные синтетические настройки в каталоге ОС, блокирует разрешение других сетевых адресов, после чего закрывает сервер и удаляет настройки. Менять окружение Atlas для этой команды не требуется.
 
 Пример формата для своего временного стенда в файле `P-STUDIO.json`. Значение порта условное. Перед подключением подтвердите, что локальный порт принадлежит вашему тестовому серверу. Используйте только вымышленные данные.
 
@@ -83,7 +101,7 @@ This design is for a future adapter. Atlas 1.1.0 has no local inference client, 
 
 Проверка `GET /v1/models/{model}` сверяет точный идентификатор без передачи текста задания. С объявленной даты отключения модели по UTC запуск блокируется. Видимость модели не гарантирует право генерации. [Описание операции Models](https://developers.openai.com/api/reference/resources/models/methods/retrieve).
 
-Генерация использует только `POST https://api.openai.com/v1/responses`. Адрес фиксирован. Используется стандартная проверка TLS в Python. Заголовок Bearer формируется на сервере. Перенаправления, автоматические повторы и прокси из переменных среды не используются. Вход — одна согласованная строка до 16 384 байт UTF-8. Модуль не добавляет историю, файлы, ссылки для скачивания или содержимое рабочего каталога. Сервер включает название задачи, роль, цель, критерии, сводку, факты, ограничения, последнее решение, версию кода, предыдущий результат, вопросы и следующий шаг. Проверьте содержимое этих полей до подтверждения. Секрет или ссылка, вручную вставленные в одно из полей, попадут в отправляемый текст.
+Генерация использует только `POST /v1/responses`. Адрес фиксирован. Используется стандартная проверка TLS в Python. Заголовок Bearer формируется на сервере. Перенаправления, автоматические повторы и прокси из переменных среды не используются. Вход — одна согласованная строка до 16 384 байт UTF-8. Модуль не добавляет историю, файлы, ссылки для скачивания или содержимое рабочего каталога. Сервер включает название задачи, роль, цель, критерии, сводку, факты, ограничения, последнее решение, версию кода, предыдущий результат, вопросы и следующий шаг. Проверьте содержимое этих полей до подтверждения. Секрет или ссылка, вручную вставленные в одно из полей, попадут в отправляемый текст.
 
 Вызов задаёт `max_output_tokens=1024`, `service_tier="default"`, `tools=[]`, `tool_choice="none"`, `store=false`, `background=false`, `stream=false`. Лимит вывода учитывает внутренние токены рассуждения. Принимаются только текстовые части `output_text` из сообщений ассистента в завершённом ответе, до 12 000 символов. Ответы с вызовами инструментов, отказом, другой моделью или неполным статусом отклоняются. Текст не исполняется. [Параметры Responses](https://developers.openai.com/api/reference/python/resources/responses/methods/create) и [извлечение текста из ответа](https://developers.openai.com/api/docs/guides/text).
 
@@ -122,4 +140,6 @@ This design is for a future adapter. Atlas 1.1.0 has no local inference client, 
 
 **Команда → Рассчитать резерв** принимает лимит входных токенов и цены за миллион токенов в USD. Оценка округляется вверх до миллионной доли доллара. Цена не загружается автоматически. Черновик не активирует провайдера. В дальнейшем доступен адаптер OpenAI Responses API по инструкции выше, только при отдельном разрешении, ключе проекта, подтверждённом тарифе, бюджете и одобрении конкретного вызова. В режиме пилота подключить его нельзя.
 
-**Local / Локальный интерфейс** · `atlas-local-plan/1` specifies a dedicated project runtime with no tools, no egress and a private Unix socket. This is an offline design preview. No inference service, discovery, shared-model access or Unix socket client is enabled. Локальная модель не установлена и не обнаруживается автоматически. Учебный HTTP-стенд не является локальным ИИ.
+**Local / Локальный интерфейс** · `atlas-local-plan/1` describes a future project runtime with no tools, no egress and a private Unix socket. This offline preview cannot start inference. Use **Local model** on the task for the built-in action finder.
+
+Вкладка **Команда** показывает проект изолированной среды для универсальной языковой модели. Предпросмотр не запускает вычисления. Встроенный поиск действий доступен в разделе **Локальная модель** самой карточки.

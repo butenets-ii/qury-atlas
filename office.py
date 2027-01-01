@@ -22,26 +22,43 @@ def digest(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+# Stable identifiers of the existing officeSample operation. The first three
+# fixture bytes must stay identical for saved digests and replay detection.
+SAMPLE_READS = {1: ("a", 1), 2: ("b", 1), 3: ("a", 2), 4: ("b", 2), 5: ("a", 3)}
+
+
 def sample(index):
-    require(type(index) is int and index in (1, 2, 3))
-    if index == 3:
-        data = json.loads(sample(1))
-        data.update(revision=2, build="1.1.1", health="ready", checkedAt="2026-01-02T12:00:00Z")
-        proof = digest("synthetic a CHECK-201\n")
-        data["items"][0].update(title="Verify restore", evidence="CHECK-201@" + proof)
-        data["items"][1]["status"] = "review"
-        return json.dumps(data, indent=2)
-    suffix = "a" if index == 1 else "b"
-    checks = [("Verify backup", "queued"), ("Review deployment", "blocked")] if index == 1 else [
-        ("Check export", "review")]
-    items = []
-    for n, (title, status) in enumerate(checks, 101):
-        proof = digest(f"synthetic {suffix} TEST-{n}\n")
-        items.append(dict(id=f"TASK-{n}", title=title, status=status, evidence=f"TEST-{n}@{proof}"))
-    data = dict(schema=SCHEMA, source="office-" + suffix, scope="demo-scope-" + suffix,
-                revision=1, build=f"1.{index}.0", health="degraded" if index == 1 else "ready",
-                checkedAt="2026-01-01T12:00:00Z", items=items)
-    return json.dumps(data, indent=2)
+    require(type(index) is int and index in SAMPLE_READS)
+    suffix, revision = SAMPLE_READS[index]
+    return json.dumps(_read_fixture(suffix, revision), indent=2)
+
+
+def _read_fixture(suffix, revision):
+    """Return a fresh local observation. No clock, network or writable cursor."""
+    def check(number, title, state, proof_id):
+        evidence = proof_id + "@" + digest(f"synthetic {suffix} {proof_id}\n")
+        return dict(id=f"TASK-{number}", title=title, status=state, evidence=evidence)
+
+    if suffix == "a":
+        checks = [check(101, "Verify backup", "queued", "TEST-101"),
+                  check(102, "Review deployment", "blocked", "TEST-102")]
+        if revision == 2:
+            checks[0] = check(101, "Verify restore", "queued", "CHECK-201")
+            checks[1]["status"] = "review"
+        if revision == 3:
+            # Closing an external task must not close its card. TASK-102 is
+            # deliberately absent to demonstrate retention, not deletion.
+            checks = [check(101, "Verify restore", "done", "CHECK-301"),
+                      check(103, "Test migration", "active", "BUILD-303")]
+    else:
+        checks = [check(101, "Check export", "review", "TEST-101")]
+        if revision == 2:
+            checks = [check(101, "Verify export", "done", "CHECK-201")]
+    minor = 1 if suffix == "a" else 2
+    return dict(schema=SCHEMA, source="office-" + suffix, scope="demo-scope-" + suffix,
+                revision=revision, build=f"1.{minor}.{revision - 1}",
+                health="degraded" if suffix == "a" and revision == 1 else "ready",
+                checkedAt=f"2026-01-{revision:02d}T12:00:00Z", items=checks)
 
 
 def unique(pairs):

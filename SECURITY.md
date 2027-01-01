@@ -1,4 +1,4 @@
-# Security model · 1.1.0
+# Security model · 1.2.0
 
 **Private handoffs.** An owner can submit a task ZIP up to 10 MiB to a trusted Atlas for in-memory review. No archive extraction or project creation occurs. The selected server can read the contents. Treat attachments as untrusted. A manifest detects corruption but cannot identify the sender. Verify a separate trusted digest and confirm the author of each returned JSON file. Closing the dialog discards the draft. Clear private downloads when finished. Do not upload database files as assignment packets.
 
@@ -19,13 +19,19 @@ Use the repository's private vulnerability reporting form when enabled. Otherwis
 
 [Deployment](docs/DEPLOYMENT.md) · [Backups](docs/BACKUP-RESTORE.md) · [Provider policy](docs/PROVIDERS.md)
 
+## Built-in local model
+
+Only the owner can set the [local model](docs/LOCAL-MODEL.md) limit and approve one request on a manual task. The default project limit is zero. The five-second cancellation window applies to this model. Its successful request count is separate from practice units and provider charges. Set `ATLAS_DISABLE_LOCAL=1` before starting Atlas to block the adapter completely. An unset value or `0` allows it subject to project limits and approval. The manual `--pilot` always blocks it.
+
+`atlas-action-v1` processes only `facts`, `summary` and `next` inside Atlas without network access. It can quote a stale instruction. Review the source before acting. A quote cannot authorize an operation or change a decision or the next step. The task and its history retain text and a snapshot. Protect exports and backups accordingly. Transferring a project does not transfer the local model limit.
+
 ## Test runners
 
 Only the owner can configure [test runners](docs/RUNS.md), review input and authorize a check. They are off by default and unavailable under `--pilot`. The server processes the reviewed content in memory without network access or model calls. Results and job history persist on the task. Keep task content, exports and backups private. No practice unit grants spending authority, provider access, shell access or permission to run another job.
 
 A preview expires after 90 seconds. One approval starts a 20-second cancellation window. Cancellation or a server stop before completion releases the practice reservation and leaves the original assignment used. Sign-in cannot reset that decision. Project transfer resets permissions while preserving the accounting history. Restored execution stays paused.
 
-For a [future local model](docs/PROVIDERS.md), require an isolated project identity, a verified peer on an approved local channel, denied outbound network access and explicit resource and permission limits. A backup runtime requires new consent. If submission may have occurred, retain the reservation and reconcile before any new attempt. No automatic failover.
+For a [future general-purpose local language model](docs/PROVIDERS.md), require an isolated project identity, a verified peer on an approved local channel, denied outbound network access and explicit resource and permission limits. A backup runtime requires new consent. If submission may have occurred, retain the reservation and reconcile before any new attempt. No automatic failover.
 
 ## Handoff and server boundaries
 
@@ -33,7 +39,7 @@ Check all text, decision references and selected files before sharing. The manif
 
 ## Operations and Office files
 
-Only the owner can receive host diagnostics, create backups or import Office snapshots. Operations are not available through public health checks. The dashboard shows backup times, byte counts and checksums. It does not serve the database for download. Protect the operations ledger, backups and all data directories with OS permissions. A file digest verifies agreement with the supplied bytes, not the authority of a sender. Check the digest separately. Use only anonymous approved identifiers. A first Office import creates a durable scope binding. Back up before binding. The template in Team is inert, and no local inference or discovery endpoint is present.
+Only the owner can receive host diagnostics, create backups or import Office snapshots. Operations are not available through public health checks. The dashboard shows backup times, byte counts and checksums. It does not serve the database for download. Protect the operations ledger, backups and all data directories with OS permissions. A file digest verifies agreement with the supplied bytes, not the authority of a sender. Check the digest separately. Use only anonymous approved identifiers. A first Office import creates a durable scope binding. Back up before binding. The planning template in Team cannot activate a model service or discover other runtimes.
 
 Project history keeps source values, including rejected proposals, for audit. Protect backups and the original JSON. The owner-only receipt omits names, values, identifiers, timestamps and addresses. Counts can still reveal activity. Never treat local preview as permission to publish a snapshot.
 

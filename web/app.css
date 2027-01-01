@@ -624,6 +624,15 @@ dialog:has(.recovery){width:min(600px,95vw)}
  .received .file-receive{gap:0}.received-head,.received-decision{padding:12px}
 }
 
+.trial-box.local-box{background:linear-gradient(112deg,#eef7fe,#fff 80%);border-color:#cbdfea;gap:12px;grid-template-columns:minmax(0,1fr)}
+.local-box .trial-tag,.local-review .trial-tag{background:#deedf9;color:#224f75}
+.local-box .trial-line>div:first-child{flex:1 1 245px;min-width:0}
+.local-box .trial-line small{line-height:1.5}
+.local-meta{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;border-top:1px solid #dde9f0;padding-top:10px}
+.trial-review.local-review{background:#eff6fc}
+.local-quote{margin:0;border-left:3px solid #3a79a1;padding:11px 14px;font-size:17px;line-height:1.45;background:#fff;border-radius:0 10px 10px 0;overflow-wrap:anywhere;white-space:pre-wrap}
+.local-review~details code,.local-review~details pre{overflow-wrap:anywhere;white-space:pre-wrap;word-break:break-word}
+@media(max-width:650px){.local-box .trial-line .actions:first-child{flex-basis:auto}.local-box .trial-line button.primary{width:100%}.local-quote{font-size:16px}}
 .trial-box{display:grid;gap:14px;padding:16px 20px;border:1px solid #cddfdc;background:linear-gradient(106deg,#f4fbf7,#fff 72%);border-radius:16px;margin:0 0 17px}
 .trial-line,.trial-option,.trial-budget{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .trial-line small,.trial-option small,.trial-select small,.trial-review small{display:block;margin:4px 0 0}

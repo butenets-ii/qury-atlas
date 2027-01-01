@@ -1,7 +1,7 @@
 name: qury-atlas
 services:
   atlas:
-    image: qury-atlas:1.1.0
+    image: qury-atlas:1.2.0
     pull_policy: never
     build:
       context: ..
@@ -21,6 +21,7 @@ services:
     environment:
       ATLAS_ORIGIN: "${ATLAS_ORIGIN:?Set the HTTPS origin of the private reverse proxy}"
       ATLAS_DATA: /data
+      ATLAS_DISABLE_LOCAL: "${ATLAS_DISABLE_LOCAL:-0}"
       # Pass explicit sample preferences only. A new installation starts empty.
       ATLAS_EMPTY:
       ATLAS_SAMPLE:

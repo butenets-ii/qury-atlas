@@ -42,6 +42,85 @@ class AdapterError(Exception):
         super().__init__(_ERRORS[self.code])
 
 
+
+# This single built-in model has no URL, credentials, plug-ins or access to
+# storage. It is not selected through an external provider configuration.
+ACTION_MODEL = "atlas-action-v1"
+ACTION_ID = "8728ad37a81564094e499fad8df5e45e9031f5701bb0aa66e79f1c2156bf5d03"
+ACTION_FIELDS = ("facts", "summary", "next")
+
+
+class ActionAdapter:
+    @staticmethod
+    def _runtime():
+        if os.getenv("ATLAS_DISABLE_LOCAL","") not in ("","0") or os.getenv("ATLAS_PILOT")=="1":
+            raise AdapterError("blocked")
+        try:
+            # Only the bundled implementation, never load from a supplied path.
+            from importlib.util import find_spec
+            spec=find_spec("local_model")
+            source=ROOT / "local_model.py"
+            if not source.is_file() or not spec or Path(spec.origin).resolve()!=source:
+                raise AdapterError("unavailable")
+            import local_model
+            if (Path(local_model.__file__).resolve() == ROOT / "local_model.py"
+                    and local_model.MODEL == ACTION_MODEL):
+                return local_model
+        except (ImportError, AttributeError, SyntaxError, OSError):
+            pass
+        raise AdapterError("unavailable")
+
+    def describe(self, p):
+        descriptor = dict(project=p, kind="local", model=ACTION_MODEL, reserve=0)
+        try:
+            value = self._runtime().fingerprint()
+            if value == ACTION_ID:
+                return dict(descriptor, enabled=True, fingerprint=value, reason="")
+        except Exception:
+            # Missing or disabled model must not prevent manual access.
+            pass
+        return dict(descriptor, enabled=False, fingerprint="", reason="unavailable")
+
+    def check(self, p, expected, cancel):
+        if cancel.is_set():
+            raise AdapterError("cancelled")
+        actual = self.describe(p)
+        if not actual["enabled"]:
+            raise AdapterError("unavailable")
+        if actual != expected:
+            raise AdapterError("changed")
+
+    def brief(self, task):
+        values = {key: task[key] for key in ACTION_FIELDS}
+        try:
+            self._runtime().validate(values)
+            if not any(v.strip() for v in values.values()):
+                raise ValueError
+        except (TypeError, ValueError):
+            raise AdapterError("invalid") from None
+        return json.dumps(values,ensure_ascii=False,separators=(",",":"))
+
+    def run(self, p, expected, prompt, cancel):
+        self.check(p, expected, cancel)
+        data = json.loads(prompt,object_pairs_hook=_unique)
+        if self.brief(data) != prompt:
+            raise AdapterError("invalid")
+        result = self._runtime().infer(data, cancel)
+        self.check(p, expected, cancel)
+        field, text, label = result["field"], result["quote"], result["label"]
+        if not (_integer(result["score"],0,100) and (
+                label=="action" and field in data and text and
+                text in data[field].splitlines() or
+                label=="abstain" and field==text=="")):
+            raise AdapterError("response")
+        return dict(text=text or "Нет уверенного выбора / No confident match",
+                    cost=0, usage=dict(label=label, field=field, score=result["score"],
+                                       input_bytes=sum(len(v.encode()) for v in data.values())))
+
+
+action = ActionAdapter()
+
+
 class TextAdapter(Protocol):
     """Server-side interface. A module implementing these methods is interchangeable."""
     def describe(self, p: str) -> dict: ...

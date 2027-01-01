@@ -31,6 +31,9 @@
 !/docs/DECISIONS.md
 !/docs/DEPLOYMENT.md
 !/docs/HANDOFF.md
+!/docs/LOCAL-MODEL.md
+!/docs/local.png
+!/docs/local-mobile.png
 !/docs/MERGE.md
 !/docs/OFFICE.md
 !/docs/PILOT.md
@@ -58,6 +61,7 @@
 !/docs/welcome.png
 !/execution.py
 !/handoff.py
+!/local_model.py
 !/model_routes.py
 !/office.py
 !/operations.py
@@ -77,13 +81,16 @@
 !/tests/check_calendar.py
 !/tests/check_changes.py
 !/tests/check_handoff.py
+!/tests/check_local_model.py
 !/tests/check_merge.py
 !/tests/check_office.py
+!/tests/check_office_read.py
 !/tests/check_operations.py
 !/tests/check_recovery.py
 !/tests/check_requests.py
 !/tests/check_storage.py
 !/tests/check_transfer.py
+!/tests/local_model.js
 !/tests/merge.js
 !/tests/ops.js
 !/tests/permits.js

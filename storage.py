@@ -47,7 +47,7 @@ for table in ("events","snapshots"):
                    " BEGIN SELECT RAISE(ABORT,'append only'); END;\n")
 
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 UPGRADE = """
 CREATE TABLE controls(id INTEGER PRIMARY KEY CHECK(id=1),paused INTEGER NOT NULL);
 INSERT INTO controls VALUES(1,0);
@@ -498,6 +498,7 @@ def board(db,actor):
         if actor=="owner":
             import permits
             obj["trial"]=permits.budget(db,p)
+            obj["localModel"]=permits.local_budget(db,p)
         obj["tasks"]=[]
         refs={}
         for ev in db.execute("""SELECT t,meta FROM events WHERE p=? AND kind='officeStatus'
@@ -698,7 +699,7 @@ def api(db,actor,d):
             return dict(format="atlas-office-receipt/1",reviews=len(reviews),**counts)
         if op=="officeSample":
             index=d.get("index")
-            require(type(index) is int and index in (1,2,3))
+            require(type(index) is int and index in office.SAMPLE_READS)
             raw=office.sample(index)
             return dict(raw=raw,sha256=hashlib.sha256(raw.encode()).hexdigest())
         require(not project["archived"],"Проект в архиве / Archived project",409)
@@ -723,6 +724,8 @@ def api(db,actor,d):
             suspend(db,p)
         import permits
         original=json.loads(db.execute("SELECT doc FROM projects WHERE p=?",(p,)).fetchone()[0])
+        if "localLimit" in original:
+            doc["localLimit"]=permits.quota(original["localLimit"])
         if "trial" in original:
             doc["trial"]=permits.policy(original["trial"])
         permits.stop_waiting(db,p)
@@ -858,7 +861,7 @@ def initialize():
 
 def recover(db):
     import permits
-    permits.stop_waiting(db)
+    permits.stop_waiting(db,reason="interrupted")
     # No network operation may be reissued automatically, even after an unclean exit.
     for r in db.execute("SELECT * FROM jobs WHERE state IN ('running','cancelling')").fetchall():
         db.execute("UPDATE controls SET paused=1")
@@ -887,6 +890,9 @@ def validate(db):
         require(re.fullmatch(r"P-[A-Z0-9-]+",row["p"]))
         fields=json.loads(row["doc"])
         project_fields(fields)
+        if "localLimit" in fields:
+            import permits
+            permits.quota(fields["localLimit"])
         if "trial" in fields:
             import permits
             permits.policy(fields["trial"])
