@@ -1,19 +1,19 @@
-# Qury Atlas 0.8.0
+# Qury Atlas 0.9.0
 
-## Решения владельца
+## Сверка запоздалого ответа
 
-Откройте задачу и нажмите **Решение требуется**. Внесите вопрос вручную или проверьте заполненный исполнителем бланк JSON. В **Запросах** доступны поиск и фильтры. Сверьте варианты, доказательства, действие и его границы. Выберите один вариант, попросите уточнение, отклоните или отзовите запрос. При изменении контекста требуется новое решение. На карте видны ожидающие ответа задачи и отдельные шаги, доступные исполнителю.
+Откройте **Ответ по пакету** в исходной задаче. Сравните снимок, ответ исполнителя и текущую карточку. Для каждого предложения можно принять правку, оставить своё значение или отложить выбор. При конфликте нужно явно подтвердить замену. Отложенные поля доступны в карточке, на карте задач и в «Запросах».
 
-Ответ остаётся в Atlas. Он не запускает модель, не проводит платёж и не даёт внешних прав. Автор файла не проверен. Доступ к полному журналу запросов есть только у владельца.
+Результат связан с исходным назначением и версией. Решения, доказательства и права нельзя заменить файлом. Ответы не запускают внешние действия. Автор файла остаётся непроверенным.
 
-## Owner decisions
+## Late reply review
 
-Open a task and choose **Request decision**. Record a question manually or review a JSON form filled out by the assignee. Search **Requests**, review evidence and scope, choose one option, ask for clarification, reject or withdraw. Context changes invalidate prior acceptance. The task map distinguishes work waiting for the owner from independent steps. The activity feed omits proposal text.
+Choose **Packet reply** on the original task. Compare the frozen snapshot, assignee reply and current card. Accept, keep or defer each proposal. Replacing a conflicting edit needs explicit confirmation. Resume in the task, task map or Requests. Undo the latest applied review while its context is unchanged.
 
-Files carry no verified identity. Only the owner can record a decision. A choice cannot start a model, spend money or authorize external work.
+Results keep their original assignment and version. An unverified file cannot restore a cancelled decision, grant permission or run a model. See `docs/MERGE.md` for the optional `changes` object and rollback rules.
 
 ## Установка / Installation
 
-Распакуйте **Qury-Atlas-0.8.0.zip** в новую папку. Нужен Python 3.11+ с SQLite. Запустите `Start-Atlas.cmd` в Windows или `python3 -B atlas.py --open` в Linux. Сохраните отдельную копию до обновления. Для возврата используйте 0.7.0 вместе с прежней копией базы.
+Распакуйте **Qury-Atlas-0.9.0.zip** в новую папку. Нужен Python 3.11+ с SQLite. Используйте `Start-Atlas.cmd` в Windows или `python3 -B atlas.py --open` в Linux. До обновления сохраните резерв. Для отката используйте 0.8.0 с её копией данных.
 
-Extract **Qury-Atlas-0.8.0.zip** into a new folder. Use Python 3.11+ with SQLite. Run `Start-Atlas.cmd` on Windows or `python3 -B atlas.py --open` on Linux. Back up before upgrading. Schema 3 remains unchanged. Roll back with 0.7.0 and its pre-upgrade database. See `docs/REQUESTS.md` for the form and version rules.
+Extract **Qury-Atlas-0.9.0.zip** in a fresh folder. With Python 3.11+ and SQLite, run `Start-Atlas.cmd` on Windows or `python3 -B atlas.py --open` on Linux. Back up first. SQLite schema 3 remains unchanged. Use the original 0.8.0 release and its pre-upgrade backup for rollback.

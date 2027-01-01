@@ -1,4 +1,4 @@
-# Qury Atlas 0.8.0 · architecture / карта
+# Qury Atlas 0.9.0 · architecture / карта
 
 ```text
 Browser   web/           hash routes, forms, project map, two UI languages
@@ -11,6 +11,7 @@ storage.py ─── SQLite    projects + grants → tasks → runs, history, sn
     ├── project_changes.py   scoped feed from task and Office events
     ├── office.py        review → selected projection + immutable source audit
     ├── handoff.py       frozen packet + checked reply
+    ├── reply_merge.py   snapshot + reply + current card → field review
     └── calendar_export.py   single-project preview → confirmed ICS file
 execution.py             explicit approval → reservation → one submission
     │
@@ -25,7 +26,15 @@ adapters.py              disabled / local test / optional OpenAI Responses
 4. A job is unique by project, task and assignment. Before the worker starts, the server checks the model and profile, project and global pauses, dependencies and conservative reservation. Each job needs a fresh explicit approval. A second request cannot resubmit it. Workers do not have shell or file tools. The web server and adapters are trusted code in one process.
 5. Cancellations interrupt local waiting. An ambiguous charge holds the reservation until the owner reconciles it. On restart, interrupted jobs become unknown and execution pauses. A failed persistence attempt never repeats a model call. No new calls are automatically scheduled.
 6. Files remain in the scoped database. Brief ZIPs contain an assignment and JSON. The owner-only [packet workflow](HANDOFF.md) in handoff.py freezes a snapshot, decision states, selected attachment references and the expected reply revision in a single transaction. Its separate ZIP includes a reply template and selected file contents. Project ZIPs contain project records, event history and binary artifacts keyed by generated IDs. The mapping to original names and hashes is in each card. Database backups include file contents but exclude connection keys, browser sessions and deployment configuration.
-7. New databases start at schema 3. On startup `storage.initialize()` validates an existing schema 1 or 2 database and saves a verified copy in its data directory before migration. Schema 1 first runs `UPGRADE`. Both paths run `UPGRADE3` to add the read markers. Restore checks schema, integrity, foreign keys, attachment hashes and the project of each marker. It requires an empty target and leaves external execution paused. The 0.8.0 release keeps schema 3. To roll back to 0.7.0, use its restore tool and the pre-upgrade backup. Returning to 0.6.0 requires that release's restore tool and a pre-migration copy.
+7. New databases start at schema 3. On startup `storage.initialize()` validates an existing schema 1 or 2 database and saves a verified copy in its data directory before migration. Schema 1 first runs `UPGRADE`. Both paths run `UPGRADE3` to add the read markers. Restore checks schema, integrity, foreign keys, attachment hashes and the project of each marker. It requires an empty target and leaves external execution paused. The 0.9.0 release keeps schema 3. To roll back to 0.8.0, use its restore tool and the pre-upgrade backup. Returning to 0.6.0 requires that release's restore tool and a pre-migration copy.
+
+## Review a packet reply
+
+[Reply review](MERGE.md) starts from the recorded snapshot of the selected project, task and packet. `reply_merge.py` compares it with the returned proposal and the owner's current card. The reply's `text` is the result row. New templates also allow an optional `changes` object. Only `title`, `due`, `priority`, `goal`, `criteria`, `summary`, `questions` and `next` are eligible for that object. Unknown fields and protected data cannot be written. Older plain replies retain their original protocol.
+
+The owner can keep the current value, accept a proposal or defer each row separately. Overwriting a conflict requires explicit consent. Version, assignment, decisions and evidence stay under their existing controls. A context change invalidates previous approvals. A reply cannot authorize execution.
+
+Append-only events in schema 3 preserve review choices and deferred work across restarts. Replaying the exact same review creates no duplicate. The task, task map, requests queue and changes feed provide routes back to a deferred review. The owner can undo the last merge while its context remains unchanged. Undo leaves the packet closed and cannot restore an old approval.
 
 ## Owner decisions
 
@@ -80,6 +89,8 @@ The [manual pilot](PILOT.md) uses the same code with loopback binding, an origin
 Python и SQLite позволяют начать с одного процесса без установки пакетов. Транзакция связывает смену исполнителя, контрольный снимок и журнал. Браузер можно закрыть после записи. Привязка задачи к проекту проверяется сервером. Каждому проекту соответствует своя политика подключения и свой ключ. Физически это одна база доверенного владельца. Для недоверенных пользователей и кодовых исполнителей нужна отдельная изоляция.
 
 Приложение не читает файлы по ссылкам. Материал добавляется явной загрузкой и выдаётся как данные. Система хранит поля решений и последнее заключение. Старые сведения остаются в истории. При смене провайдера переносится только проверенная сводка.
+
+[Сверка ответа](MERGE.md) показывает исходный снимок, предложение исполнителя и текущую карточку. Владелец отдельно выбирает, какие поля сохранить, принять или отложить. Для замены конфликтующего значения нужно явное согласие. Версия, назначение, решения и доказательства защищены от записи из ответа. Журнал хранит выбор и отложенные поля. Пока контекст не изменился, можно отменить последнее применение правок. Отмена не открывает пакет повторно и не возвращает прежних разрешений.
 
 [Запрос решения](REQUESTS.md) связывает варианты, обоснование, последствия и границы действия с конкретной версией, редакцией карточки и назначением. Владелец сам вносит запрос или импортирует файл исполнителя. Авторство файла проверяют отдельно. В одной транзакции сервер сверяет контекст и состояние запроса, затем записывает ответ в историю. Повторный ответ не применяет выбор второй раз. После изменения контекста требуется новое согласование. Запись ответа не запускает исполнителя и не меняет его права.
 

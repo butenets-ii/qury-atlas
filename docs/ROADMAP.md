@@ -1,21 +1,21 @@
-# Roadmap · after 0.8.0
+# Roadmap · after 0.9.0
 
-## Next proposal · review a late reply against today's card
+## Proposed 0.10.0 · move one project to an empty workspace
 
-A reviewer may send back a useful answer after the owner edits a task. Today the [handoff](HANDOFF.md) requires a fresh packet when the original context has changed. A future comparison could preserve useful work without silently replacing newer decisions.
+A project archive can contain private history and files. The goal is to transfer one chosen project without bringing along other projects, credentials, grants or runtime settings. Until a verified importer ships, use [database backup and restore](BACKUP-RESTORE.md) for recovery.
 
 ### Acceptance criteria
 
-- For a reply linked to the same authorized project and task, compare the original snapshot, current values and proposed edits side by side. Keep unmatched replies out of the card.
-- Let the owner choose fields explicitly. Preserve local edits by default. Show conflicting values, evidence and source before confirmation.
-- Recheck the card at confirmation. A further edit requires another preview. Apply the selected fields once, keep the original evidence and record the result in history.
-- Preserve the scope of every [owner decision](REQUESTS.md). When context changes, require fresh review. A reply cannot approve its own proposal or trigger external work.
+- Preview the inventory before writing anything. Show project identity, task and event counts, attachments, byte totals and unsupported records.
+- Check the manifest and file hashes against a trusted digest. Reject invalid paths, duplicate entries, oversized archives and references outside the selected project.
+- Require explicit confirmation and an empty, isolated destination. Preserve task identities, dependencies, evidence, decision history and pending [reply reviews](MERGE.md). Leave execution disabled.
+- Verify the restored inventory after a restart. A failed check leaves the source untouched and the destination safe to retry. Rollback must affect only the new workspace.
 
 ### По-русски
 
-Следующее предложение — сравнение запоздалого ответа с текущей карточкой. Сейчас при изменении исходного контекста нужен свежий пакет передачи. Цель следующего этапа — использовать полезные части ответа, сохраняя собственные правки и доказательства.
+Предлагаемый этап 0.10.0 — перенос одного проекта в пустое изолированное хранилище. До записи владелец увидит состав архива, число задач, событий и файлов, объём данных и несовместимые записи. Проверка должна выявить подмену содержимого по доверенной контрольной сумме, опасные пути и ссылки на чужой проект.
 
-Владелец увидит рядом исходный снимок, текущие поля и предложение исполнителя в той же задаче и проекте. По умолчанию останутся локальные значения. Владелец выберет изменения вручную. Если карточка снова изменится до подтверждения, потребуется повторная сверка. Выбранные изменения должны применяться один раз с записью в журнале. Изменение контекста потребует нового согласования. Ответ не сможет сам подтвердить своё предложение или запустить внешнее действие.
+После подтверждения переноса нужно сохранить ID, связи, доказательства, решения и отложенные сверки. Права доступа, настройки запуска и ключи остаются за пределами архива. Внешнее выполнение отключено. После перезапуска состав проекта должен совпасть с проверенным списком. Ошибка и откат затрагивают только новое хранилище. Пока для восстановления используйте [резервную копию базы](BACKUP-RESTORE.md).
 
 ## Later
 

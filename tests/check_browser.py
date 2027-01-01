@@ -30,7 +30,7 @@ def send(op,expected=200,cookie="",host=None,origin=None,**kwargs):
     assert r.status==expected,(op,r.status,body[:100])
     if op=="login" and r.status==200:
         return r.getheader("Set-Cookie").split(";")[0]
-    return body if op in ("zip","projectZip") else json.loads(body)
+    return body if op in ("zip","projectZip","packetZip") else json.loads(body)
 
 
 def ticket(who="owner"):
@@ -44,7 +44,7 @@ def start():
         stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf-8",
         creationflags=subprocess.CREATE_NO_WINDOW)
     line=proc.stdout.readline()
-    assert line.startswith("Qury Atlas 0.8.0 http://127.0.0.1:"),line
+    assert line.startswith("Qury Atlas 0.9.0 http://127.0.0.1:"),line
     address=line.split()[-1]
     try:
         yield
@@ -93,7 +93,7 @@ def access():
     send("task",403,cookie=viewer,p="P-STUDIO",t="T-101")
     send("zip",403,cookie=viewer,p="P-STUDIO",t="T-101",rev=1)
     send("note",403,cookie=viewer,p="P-FIELD",t="T-201",rev=1,run=1,text="x")
-    for op in ("operations","createBackup","checkDatabase","calendarPreview","calendarExport","officeReport","officeSample","officePreview","officeApply","providerPlan","previewRequest","ownerRequest"):
+    for op in ("operations","createBackup","checkDatabase","calendarPreview","calendarExport","officeReport","officeSample","officePreview","officeApply","providerPlan","previewRequest","ownerRequest","previewMerge","mergeReply","undoMerge"):
         send(op,403,cookie=viewer,p="P-FIELD")
     send("task",404,cookie=owner,p="P-FIELD",t="T-101")
     send("newTask",400,cookie=owner,p="P-FIELD",title="test",profile="Astra",role="QA",
@@ -125,10 +125,63 @@ if __name__=="__main__":
         sys.path.insert(0,str(ROOT))
         import atlas
         assert atlas.DATA==work/"state"
-        for f in ["atlas.py","storage.py","adapters.py","execution.py","handoff.py","office.py","operations.py","calendar_export.py","project_changes.py","owner_requests.py","Start-Atlas.cmd"]:
+        for f in ["atlas.py","storage.py","adapters.py","execution.py","handoff.py","office.py","operations.py","calendar_export.py","project_changes.py","owner_requests.py","reply_merge.py","Start-Atlas.cmd"]:
             shutil.copy2(ROOT/f,work/f)
         shutil.copytree(ROOT/"web",work/"web")
-        if "--requests" in sys.argv:
+        if "--merge" in sys.argv:
+            app=work/"web/app.js"
+            source=app.read_bytes()
+            fixture=(TESTS/"merge.js").read_bytes()
+
+            def seed_reply(cookie,en=False):
+                key=dict(cookie=cookie,p="P-STUDIO",t="T-101")
+                def card():
+                    return send("task",**key)
+                def update(op,**fields):
+                    task=card()["task"]
+                    return send(op,**key,run=task["run"],rev=task["rev"],**fields)
+                update("decision",version="plan-1",text="East entrance" if en else "Восточный вход")
+                initial=card()
+                receipt=update("makePacket",confirmed=True,requestId="test-route-review",
+                               projectRev=initial["projectRev"],files=[])
+                package=send("packetZip",packetId=receipt["packetId"],**key)
+                with zipfile.ZipFile(io.BytesIO(package)) as bundle:
+                    obj=json.loads(bundle.read("reply.json"))
+                current=card()["task"]
+                current.update(title="Tour through the north gallery" if en else "Экскурсия через северную галерею",
+                               summary="North entrance only" if en else "Вход только с севера",due="2030-05-12")
+                send("edit",cookie=cookie,**current)
+                update("decision",version="plan-2",text="North entrance" if en else "Северный вход",
+                       supersedes=initial["decisions"][-1]["id"])
+                obj.update(source="Studio review" if en else "Редактор выставки",
+                           text="All three galleries checked." if en else "Проверены все три зала.",
+                           changes=dict(title="Tour from the east hall" if en else "Маршрут от восточного зала",
+                                        due="2030-05-15",next="Proofread labels" if en else "Вычитать подписи",
+                                        decision=initial["task"]["decision"],floor="2"))
+                return obj
+
+            def prepare(reply,preview=False):
+                config=dict(reply=reply,preview=preview)
+                app.write_bytes(source+("\nconst mergeFixture="+json.dumps(config)+";\n").encode()+fixture)
+            with start():
+                old=access()
+                response=seed_reply(old)
+                if "--preview" in sys.argv:
+                    prepare(response,True)
+                    browser(1440,"merge")
+                prepare(response)
+                browser(1440,"merge-wide","merge-ok")
+            with start():
+                send("board",401,cookie=old)
+                browser(500,"merge-narrow","merge-restart-ok")
+            if "--preview" in sys.argv:
+                atlas.AUTH=work/"qa-check-en"/"state"/"local-auth.sqlite3"
+                os.environ["ATLAS_DATA"]=str(atlas.AUTH.parent)
+                os.environ["ATLAS_SAMPLE"]="en"
+                with start():
+                    prepare(seed_reply(send("login",code=ticket()),True),True)
+                    browser(500,"merge-mobile")
+        elif "--requests" in sys.argv:
             app=work/"web/app.js"
             source=app.read_bytes()
             def sample(cookie,p,t,question,action,scope,answer=None):

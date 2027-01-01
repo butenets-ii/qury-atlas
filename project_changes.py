@@ -6,7 +6,7 @@ import re
 
 KINDS = ("create", "edit", "handoff", "confirm", "reopen", "archive", "import",
          "jobResult", "jobUnknown", "attachment", "decision", "officeImport",
-         "officeRejected", "officeStatus", "ownerRequest")
+         "officeRejected", "officeStatus", "ownerRequest", "replyMerge", "replyUndo")
 PRIORITIES = ("high", "normal", "low")
 OFFICE_STATES = ("queued", "active", "blocked", "review", "done")
 
@@ -40,7 +40,7 @@ def track(item, meta, state):
     groups = item["categories"]
     if kind == "create":
         patch = meta
-    elif kind == "edit":
+    elif kind in ("edit","replyMerge","replyUndo"):
         patch = meta.get("changes", {})
     elif kind == "handoff":
         patch = {"profile": meta.get("to")}
@@ -130,6 +130,12 @@ def feed(db, p, after=0):
                 created[t] = item
                 groups.append("task")
             track(item, meta, state)
+        elif kind in ("replyMerge","replyUndo"):
+            groups.append("merge")
+            item["deferred"] = len(meta.get("pending", []))
+            item["applied"] = sum(v == "accept" for v in meta.get("choices", {}).values())
+            item["kept"] = sum(v == "keep" for v in meta.get("choices", {}).values())
+            track(item, meta, states.setdefault(t, {"due": "", "priority": "normal"}))
         elif kind == "ownerRequest":
             groups.append("request")
             if meta.get("status") in ("pending","clarify","accepted","rejected","cancelled"):

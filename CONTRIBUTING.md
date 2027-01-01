@@ -14,3 +14,7 @@ The project is distributed under the [MIT license](LICENSE). Only submit materia
 ## Decision checks
 
 Run `python -B tests/check_requests.py` with synthetic data. On Windows with Edge use `python -B tests/check_browser.py --requests`. Keep proposal text out of the reader view and feed. Ensure a repeated submission cannot change a recorded outcome.
+
+## Late reply checks
+
+Use `python -B tests/check_merge.py` and, on Windows with Edge, `python -B tests/check_browser.py --merge`. Preserve packet identity, previous decisions and project isolation. Check the receipt after a retry and the original values after undo.

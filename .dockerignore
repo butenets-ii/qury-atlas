@@ -8,6 +8,7 @@
 !calendar_export.py
 !project_changes.py
 !owner_requests.py
+!reply_merge.py
 !adapters.py
 !execution.py
 !web/

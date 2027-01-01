@@ -1,5 +1,12 @@
 # Changes
 
+## 0.9.0
+
+- Added three-way handoff review, optional field proposals, conflict acknowledgements and selective acceptance.
+- Added a persistent deferred queue, task map links, activity summary and a guarded undo for the latest review.
+- Preserved original result attribution, protected decisions and evidence, and kept earlier packet templates readable.
+- Kept schema 3 and a standard-library runtime. Restore the pre-upgrade backup when returning to 0.8.0.
+
 ## 0.8.0
 
 - Added a searchable owner queue, in-card versioned decisions, offline JSON forms and read-only previews.

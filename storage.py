@@ -47,7 +47,7 @@ for table in ("events","snapshots"):
                    " BEGIN SELECT RAISE(ABORT,'append only'); END;\n")
 
 
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 UPGRADE = """
 CREATE TABLE controls(id INTEGER PRIMARY KEY CHECK(id=1),paused INTEGER NOT NULL);
 INSERT INTO controls VALUES(1,0);
@@ -462,7 +462,7 @@ def revise(db,project,t,d,receipt_meta=None):
         require(a["result"],"Сначала импортируйте результат")
         require(d.get("confirmed") is True and d.get("resultRun")==a.get("result_run",0),
                 "Подтвердите конкретный результат",409)
-        require(a.get("result_version")==a["version"] or d.get("reviewedVersion") is True,
+        require((a.get("result_version")==a["version"] and a.get("result_run")==a["run"]) or d.get("reviewedVersion") is True,
                 "Сверьте версию результата / Review result version",409)
         require(all(get_task(db,p,item)["status"]==STATES[-1] for item in a["deps"]),
                 "Есть незавершённые зависимости")
@@ -493,6 +493,8 @@ def board(db,actor):
         obj["connection"]=connection(p) if actor=="owner" else dict(enabled=False,kind="blocked",model="",reason="",reserve=0)
         from owner_requests import Register
         register=Register(db,obj) if actor=="owner" else None
+        from reply_merge import review_index
+        pending=review_index(db,p) if register else {}
         obj["tasks"]=[]
         refs={}
         for ev in db.execute("""SELECT t,meta FROM events WHERE p=? AND kind='officeStatus'
@@ -511,6 +513,7 @@ def board(db,actor):
                 **{k:doc[k] for k in ("title","status","profile","role","parent","deps","next","questions","version")}))
             if register:
                 row=obj["tasks"][-1]
+                row["merges"]=pending.get(row["t"],[])
                 row["requests"]=[{k:r[k] for k in ("id","step","at","status","recorded","source","question","action","scope","independent","context")}
                                  for r in register.cards(row)]
         projects.append(obj)
@@ -533,7 +536,7 @@ def history(db,p,t=None):
 def visible_history(db,actor,p,t=None):
     entries=history(db,p,t)
     if actor!="owner":
-        entries=[e for e in entries if e["kind"]!="ownerRequest"]
+        entries=[e for e in entries if e["kind"] not in ("ownerRequest","replyMerge","replyUndo")]
     return entries
 
 
@@ -704,6 +707,9 @@ def api(db,actor,d):
     t=clean(d,"t",32,True)
     a=get_task(db,p,t)
     from handoff import archive, decisions, make_packet, receipt, reply
+    if op in ("previewMerge","mergeReply","undoMerge"):
+        from reply_merge import handle
+        return handle(db,project,a,d)
     if op=="previewRequest":
         from owner_requests import preview
         return preview(db,project,a,d)
@@ -723,7 +729,10 @@ def api(db,actor,d):
         c=context(project,a)
         from owner_requests import Register
         register=Register(db,project) if actor=="owner" else None
-        return dict(requestContext=register.context(a) if register else None,
+        from reply_merge import REVIEW, undoable
+        ctx=register.context(a) if register else None
+        latest=next((e for e in reversed(events) if e["kind"] in REVIEW),None)
+        return dict(requestContext=ctx,undoMerge=latest["id"] if ctx and undoable(latest,ctx) else None,
                     requests=register.cards(a,True) if register else [],task=dict(a,files=files(db,p,t),job=job(db,p,t,a["run"])),
                     events=events,office=reference(db,p,t),projectRev=project["rev"],decisions=decisions(events),context=c,outbound=prompt(a) if actor=="owner" else "",assignment=assignment(c),assignmentEn=assignment(c,"en"),
                     runs=[dict(x) for x in db.execute("SELECT * FROM runs WHERE p=? AND t=? ORDER BY n",(p,t))])

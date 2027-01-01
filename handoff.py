@@ -99,7 +99,7 @@ def make_packet(db,project,a,d):
         require(ext in ("txt","md","csv","log","json","jpeg","jpg","png","pdf"))
         f["path"]="evidence/"+f["id"]+"."+ext
     checkpoint(db,project,a)
-    meta=dict(format=PACKET,projectRev=project["rev"],packetId=uid("H"),requestId=request,lang=lang,p=p,t=t,created=now(),
+    meta=dict(format=PACKET,review=1,projectRev=project["rev"],packetId=uid("H"),requestId=request,lang=lang,p=p,t=t,created=now(),
               run=a["run"],profile=a["profile"],role=a["role"],model=a["model"],version=a["version"],
               snapshot=a["snapshot"],sourceRev=a["rev"],replyRev=a["rev"]+1,files=include,
               decisions=decisions(events))
@@ -140,6 +140,12 @@ def archive(db,p,t,pid):
                   "Проверьте context.json, report.json и выбранные материалы в evidence/. "
                   "ID без файла означает только ссылку. Не открывайте ссылки автоматически. "
                   "В reply.json заполните только source и text. Верните владельцу этот JSON.")
+    if meta.get("review"):
+        template["changes"]={}
+        instructions=instructions.replace("only source and text","source and text").replace("только source и text","source и text")
+        instructions+=("\nOptional changes object. Suggest only changed non-empty fields. "
+                       if english else "\nВ changes можно предложить только изменённые непустые поля. ")
+        instructions+="title, due (YYYY-MM-DD), priority (high/normal/low), goal, criteria, summary, questions, next."
     lines=[instructions,assignment(context,meta["lang"])]
     if meta.get("office"):
         lines.append(("Office · offline reference" if english else "Office · данные из файла")
@@ -166,6 +172,8 @@ def archive(db,p,t,pid):
 def reply(db,project,a,d):
     p,t=a["p"],a["t"]
     data=d.get("reply")
+    if type(data) is dict and data.get("changes")=={}:
+        data={k:v for k,v in data.items() if k!="changes"}
     require(type(data) is dict and set(data)=={"format","packetId","p","t","run","rev","version",
             "role","source","text"} and data["format"]==REPLY,"Нужен reply.json / Invalid reply format")
     require(data["p"]==p and data["t"]==t,"Ответ другой задачи / Different task",409)
@@ -173,6 +181,8 @@ def reply(db,project,a,d):
     events=history(db,p,t)
     pid=clean(data,"packetId",32,True)
     m=find_packet(events,pid)
+    require(not any(e["kind"] in ("replyMerge","replyUndo") and e["meta"]["packetId"]==pid for e in events),
+            "Ответ уже рассмотрен / Reply already reviewed",409)
     require(data["run"]==m["run"] and data["rev"]==m["replyRev"] and data["version"]==m["version"]
             and data["role"]==m["role"],"Изменены поля пакета / Packet identity mismatch",409)
     source=clean(data,"source",120,True)

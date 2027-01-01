@@ -1,8 +1,14 @@
-# Release tree · 0.8.0
+# Release tree · 0.9.0
 
 - Workspace
   - Favorites, archive, search, filters, dependency queue and cross-project overview
   - Per-project profile policy, cost limits and pause controls
+- [Packet reply review](MERGE.md)
+  - Compare the original snapshot, returned result and suggested edits with the current card
+  - Keep, accept or defer each row separately, with explicit consent for conflicting replacements
+  - Reopen deferred work from the card, task map, requests queue or changes feed
+  - Exact replay protection, undo of the last merge only in unchanged context
+  - [Desktop](merge.png) and [narrow layout](merge-mobile.png)
 - [Owner decisions](REQUESTS.md) · `#requests`
   - Search, project and status filters, links to the original task
   - Manual entry or offline JSON form for the assigned performer
@@ -57,3 +63,5 @@ Field Notes         P-FIELD
 A parent controls nesting. A dependency controls readiness. The weekly view links to both. Move the deadline of T-101 to tomorrow to find it under that day. Until T-101 is complete, its dependent T-102 has an unfinished prerequisite. Open **What's changed** for the studio and find the date change. Mark the unfiltered batch as read. The journal retains the edit and the second project keeps its own count.
 
 On the same T-101 card, choose **Request decision**. Compare two entrances for a single exhibition rehearsal. Leave label proofreading as an independent step. Review the request in `#requests`, ask for clarification and check the task history. A later change to the card requires fresh review. The example never calls a provider.
+
+For a separate test on T-101, create a **Handoff packet**. Edit the next step on the card. Return a different `changes.next` in `reply.json`. Open **Packet reply**. Compare the three values, keep your local next step and defer the result. Reopen the review from the task map.

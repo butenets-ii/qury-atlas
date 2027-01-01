@@ -74,3 +74,15 @@ The [ICS export](CALENDAR.md) is a local download. It needs no account, subscrip
 | Keep choices separate from execution | Reading the feed cannot approve a request. Approval cannot launch an agent, create a charge or grant access. |
 
 Владелец выбирает конкретный вариант в пределах записанного действия. Уточнения, отказ, отзыв запроса и принятый ответ остаются в журнале. Назначение сохраняется. После изменения контекста прежнего согласия недостаточно.
+
+## 0.9.0 · selective packet reply review
+
+| Choice | Consequence |
+| --- | --- |
+| Compare the [frozen snapshot, reply and current task](MERGE.md) | The owner can identify local edits even when the reply arrives late. |
+| Review the result and each proposed field independently | Keeping the current value rejects that suggestion. Deferring it preserves the question for later. Replacing a conflicting value requires explicit consent. |
+| Restrict proposals to a small set of fields | The packet cannot revise the version label, assignment, decisions or evidence. Context changes invalidate approvals. |
+| Retain review choices in immutable schema 3 events | Deferred reviews survive restart. An exact replay produces no duplicate. Earlier plain replies retain their original protocol. |
+| Limit undo to the most recent merge in unchanged context | Undo preserves history, leaves the packet closed and cannot revive approvals. |
+
+Ответ можно сверить по полям и отложить часть предложений. Сохранить текущее значение означает отклонить конкретную правку. Принятие конфликтующей замены требует отдельного согласия. После изменения контекста нужно новое согласование. Отмена последнего применения возможна только при неизменном контексте.

@@ -8,12 +8,12 @@ ROOT=Path(__file__).resolve().parent.parent
 FILES="""
 .dockerignore .env.example .gitignore LICENSE Start-Atlas.cmd README.md README.ru.md
 CHANGELOG.md RELEASE_NOTES.md SECURITY.md CONTRIBUTING.md
-atlas.py storage.py execution.py adapters.py handoff.py office.py operations.py calendar_export.py project_changes.py owner_requests.py
+atlas.py storage.py execution.py adapters.py handoff.py office.py operations.py calendar_export.py project_changes.py owner_requests.py reply_merge.py
 deploy/Dockerfile deploy/compose.yaml deploy/qury-atlas-pilot.service deploy/pilot-admin.sh deploy/atlasctl.py
-docs/REQUESTS.md docs/requests.png docs/requests-mobile.png docs/PILOT.md docs/HANDOFF.md docs/OFFICE.md docs/CALENDAR.md docs/CHANGES.md docs/ADAPTERS.md docs/ARCHITECTURE.md docs/BACKUP-RESTORE.md docs/DECISIONS.md
+docs/MERGE.md docs/merge.png docs/merge-mobile.png docs/REQUESTS.md docs/requests.png docs/requests-mobile.png docs/PILOT.md docs/HANDOFF.md docs/OFFICE.md docs/CALENDAR.md docs/CHANGES.md docs/ADAPTERS.md docs/ARCHITECTURE.md docs/BACKUP-RESTORE.md docs/DECISIONS.md
 docs/DEPLOYMENT.md docs/PROVIDERS.md docs/ROADMAP.md docs/SOURCES-2.md docs/TASK-TREE.md docs/THIRD_PARTY_NOTICES.md
 web/app.css web/app.js web/index.html web/mark.svg
-tests/build_release.py tests/check_requests.py tests/requests.js tests/check_handoff.py tests/check_office.py tests/check_operations.py tests/ops.js tests/check_calendar.py tests/week.js tests/check_changes.py tests/changes.js tests/preview-changes.png tests/preview-changes-mobile.png tests/preview-focus.png tests/preview-week.png tests/preview-narrow-week.png tests/preview-calendar.png tests/preview-office.png tests/preview-plan.png tests/preview-diff.png tests/check_browser.py tests/check_storage.py tests/check_adapter.py
+tests/build_release.py tests/check_merge.py tests/merge.js tests/check_requests.py tests/requests.js tests/check_handoff.py tests/check_office.py tests/check_operations.py tests/ops.js tests/check_calendar.py tests/week.js tests/check_changes.py tests/changes.js tests/preview-changes.png tests/preview-changes-mobile.png tests/preview-focus.png tests/preview-week.png tests/preview-narrow-week.png tests/preview-calendar.png tests/preview-office.png tests/preview-plan.png tests/preview-diff.png tests/check_browser.py tests/check_storage.py tests/check_adapter.py
 tests/check_backup.py tests/scenario.js tests/preview-card.png tests/preview-desktop.png tests/preview-phone.png tests/preview-en.png
 """.split()
 
@@ -21,7 +21,7 @@ tests/check_backup.py tests/scenario.js tests/preview-card.png tests/preview-des
 def build():
     if not __debug__:
         raise SystemExit("Run without optimization to enable verification")
-    target=ROOT/"Qury-Atlas-0.8.0.zip"
+    target=ROOT/"Qury-Atlas-0.9.0.zip"
     content={}
     for name in FILES:
         path=ROOT/name

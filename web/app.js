@@ -56,6 +56,7 @@ const modelName=m=>!m||m==="manual"?manual():m;
 const usd=n=>"$"+((Number(n)||0)/1e6).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:6});
 const spare=p=>(p.budget||0)-(p.spent||0)-(p.held||0);
 const eventName=k=>({
+  replyMerge:tr("Сверка ответа","Reply review"),replyUndo:tr("Откат правок","Review rollback"),
   ownerRequest:tr("Запрос решения","Decision request"),
   calendar:tr("Файл календаря","Calendar file"),officeRejected:tr("Снимок отклонён","Snapshot declined"),officeBinding:tr("Источник Office","Office source"),officeImport:tr("Снимок Office","Office snapshot"),officeStatus:tr("Статус Office","Office status"),
   packet:tr("Пакет передачи","Handoff packet"),project:tr("Проект","Project"),create:tr("Назначение","Assignment"),handoff:tr("Передача","Handoff"),
@@ -182,12 +183,13 @@ const weekDay=(offset=0)=>{
 };
 const weekday=d=>d.toLocaleDateString(language==="ru"?"ru-RU":"en-GB",{weekday:"short"});
 const waiting=(p,t)=>active(t)&&t.deps.some(id=>!p.tasks.some(x=>x.t===id&&closed(x)));
-const risk=(p,t)=>active(t)&&(blocked(t)||waiting(p,t)||reqWaiting(t));
+const risk=(p,t)=>active(t)&&(blocked(t)||waiting(p,t)||reqWaiting(t)||hasMerge(t));
 const review=t=>active(t)&&(t.status===B.states[3]||decisionNeedsReview(t));
 // Readiness is a view of the current cards. It never schedules work.
 function focusReason(p,t,today){
   if(!active(t))return "";
   if(t.job?.state==="unknown")return tr("Сверить итог запуска","Check the run outcome");
+  if(hasMerge(t))return mergePending();
   if(reqWaiting(t))return requestNames()[reqCurrent(t).status];
   if(decisionNeedsReview(t))return tr("Сверить решение с текущей версией","Review the decision against this version");
   if(t.status===B.states[3])return tr("Проверить результат","Review the result");
@@ -198,7 +200,7 @@ function focusReason(p,t,today){
 }
 function ownerFocus(today){
   return [
-    ...(B.owner?[["owner",tr("Только владелец","Owner only"),tr("Ждут решения","Awaiting a decision"),t=>active(t)&&reqCurrent(t)?.status==="pending"]]:[]),
+    ...(B.owner?[["owner",tr("Только владелец","Owner only"),tr("Ждут решения","Awaiting a decision"),ownerTurn]]:[]),
     ["act",tr("Требуют внимания","Need attention"),tr("Сроки, вопросы, решения","Dates, questions, decisions"),(t,p)=>!!focusReason(p,t,today)],
     ["waiting",tr("Ждут зависимостей","Waiting on tasks"),tr("Открытые условия","Unfinished prerequisites"),(t,p)=>waiting(p,t)],
     ["ready",tr("Можно продолжать","Ready to continue"),tr("Есть доступный шаг","Independent work"),(t,p)=>canContinue(p,t)||active(t)&&!locked(t)&&!waiting(p,t)&&!focusReason(p,t,today)]
@@ -239,6 +241,7 @@ function commitment(p,t,today){
     <div class="assignment"><div class="actions">${dot(t.status)}<span class="level ${esc(t.priority)}">${tr("Приоритет","Priority")} · ${priorityName(t.priority)}</span><small>${esc(t.t)}</small></div>
     ${link(taskURL(p,t),["act","waiting","ready","owner"].includes(horizon)?changeLabel(t):t.title,"task-link")}
     ${horizon==="act"?`<div class="focus-reason">${esc(focusReason(p,t,today))}</div>`:""}
+    ${(t.merges||[]).map(r=>`<div class="rq-plan">${link(reviewHref(p,t,r),mergeName()+" · "+r.packetId+" / "+r.count,"link","layers")}</div>`).join("")}
     ${reqCurrent(t)?`<div class="rq-plan">${reqBadge(reqCurrent(t).status)} ${link(taskURL(p,t)+"/request-"+reqCurrent(t).id,tr("Запрос","Request")+" #"+reqCurrent(t).id,"link")}</div>`:""}
     ${canContinue(p,t)?`<div class="rq-next">${tr("Независимый шаг","Independent step")} · ${esc(reqCurrent(t).independent)} <small>· ${reqSource(reqCurrent(t))}</small></div>`:""}
     ${horizon==="waiting"?`<div class="focus-reason">${tr("Не завершены","Not complete")} · ${t.deps.filter(id=>!p.tasks.some(x=>x.t===id&&closed(x))).map(esc).join(", ")}</div>`:""}
@@ -295,7 +298,7 @@ function planHistory(events){
   let due="",level="normal";
   const changes=[];
   for(const e of events){
-    const m=e.meta||{},fields=e.kind==="create"?m:e.kind==="edit"?m.changes||{}:{},rows=[];
+    const m=e.meta||{},fields=e.kind==="create"?m:["edit","replyMerge","replyUndo"].includes(e.kind)?m.changes||{}:{},rows=[];
     if(e.kind==="create")rows.push(profileName(m.profile)+" · "+m.role);
     if(e.kind==="handoff")rows.push(profileName(m.profile)+" · "+m.role+" → "+profileName(m.to)+" · "+m.newRole);
     if("due" in fields||e.kind==="create"){
@@ -362,7 +365,7 @@ function calendarReview(data,res){
 let changeFilter="",sourceFilter="";
 const inboxTitle=()=>tr("Что изменилось","What's changed");
 const kinds=()=>({
- request:requestTitle(),
+ merge:mergeName(),request:requestTitle(),
  blocker:tr("Блокеры","Blockers"),due:tr("Сроки","Due dates"),assignment:tr("Назначения","Assignments"),
  status:tr("Статусы","Statuses"),decision:tr("Решения","Decisions"),attachment:tr("Вложения","Attachments"),
  office:"Office",priority:tr("Приоритеты","Priorities"),dependency:tr("Зависимости","Dependencies"),task:tr("Карточки","Cards")
@@ -391,6 +394,7 @@ function changeRow(p,r){
   const pair=(current,previous,name,fmt)=>{
     if(current!==undefined)notes.push(name+" · "+(previous!==undefined?fmt(previous)+" → ":"")+fmt(current));
   };
+  if(r.kind==="replyMerge")notes.push(tr("Принято","Accepted")+" "+r.applied+" · "+tr("Оставлено","Kept")+" "+r.kept+" · "+tr("Отложено","Deferred")+" "+r.deferred);
   if(r.requestState)notes.push(tr("На момент записи","At the time")+" · "+requestNames()[r.requestState]);
   pair(r.due,r.previousDue,tr("Срок","Due"),shortDate);
   pair(r.priority,r.previousPriority,tr("Приоритет","Priority"),priorityName);
@@ -409,7 +413,7 @@ function changeRow(p,r){
     stale:tr("Другая версия","Different version"),cancelled:tr("Отменено","Cancelled")+(r.cancelledBy?" · #"+r.cancelledBy:"")
   })[r.decisionState];
   const obstacle=({opened:tr("Новый блокер","New blocker"),changed:tr("Блокер изменён","Blocker changed"),resolved:tr("Блокер снят","Blocker resolved")})[r.blockerState];
-  const href=t?taskURL(p,t)+(r.kind==="ownerRequest"&&!B.owner?"":"/"+r.id):projectURL(p,r.categories.includes("office")?"office":"log");
+  const href=t?taskURL(p,t)+(["ownerRequest","replyMerge","replyUndo"].includes(r.kind)&&!B.owner?"":"/"+r.id):projectURL(p,r.categories.includes("office")?"office":"log");
   const label=t?changeLabel(t):tr("Открыть источник","Open source");
   const glyph=r.categories.includes("office")?"book":r.kind==="decision"?"check":r.blockerState?"flag":r.kind==="attachment"?"attach":r.kind==="handoff"?"swap":r.categories.includes("due")?"clock":"list";
   return `<article class="change-row" data-kind="${esc(r.kind)}">
@@ -514,6 +518,8 @@ function eventBody(e){
   if(language!=="en")return e.body;
   const m=e.meta||{};
   switch(e.kind){
+    case "replyMerge":return "Reply reviewed";
+    case "replyUndo":return "Reply changes undone";
     case "calendar":return "Calendar event prepared";
     case "packet":return "Handoff packet created";
     case "create":return "Task created · "+profileName(m.profile)+" / "+m.role;
@@ -546,10 +552,11 @@ function timeline(items){
     if(e.kind==="ownerRequest")details=`<small>${tr("На момент записи","At the time")} · ${esc(requestNames()[m.status])} · #${esc(m.id||e.id)} · ${esc(reqVersion(m.context))}</small>
       ${m.choice>=0?`<p>${esc(m.alternatives[m.choice])}</p>`:""}${m.comment?`<p>${esc(m.comment)}</p>`:""}`;
     if(m.packetId)details=`<small>${esc(m.packetId)}</small>`;
+    if(["replyMerge","replyUndo"].includes(e.kind))details=mergeEntry(e);
     if(T&&m.snapshot&&["snapshot","handoff"].includes(e.kind))details=btn("readSnapshot",tr("Открыть снимок","View snapshot"),"book","plain",m.snapshot);
     if(e.kind==="edit")details=`<details><summary>${tr("Изменённые поля","Changed fields")}</summary><pre>${esc(JSON.stringify(m.changes,null,2))}</pre></details>`;
     if(e.kind==="calendar")details=`<small>${esc(shortDate(m.due))} · SEQUENCE ${esc(m.sequence)}</small>`;
-    if(e.kind==="edit"&&m.previous){
+    if(["edit","replyMerge","replyUndo"].includes(e.kind)&&m.previous){
       if("due" in m.previous)details=`<div class="schedule-change">${esc(shortDate(m.previous.due))} → ${esc(shortDate(m.changes.due))}</div>`+details;
       if("priority" in m.previous)details=`<div class="schedule-change">${priorityName(m.previous.priority)} → ${priorityName(m.changes.priority)}</div>`+details;
     }
@@ -814,10 +821,118 @@ function runModel(r){
   const e=D.events.find(x=>x.kind==="handoff"&&x.meta?.newRun===r.n||x.kind==="create"&&r.n===1);
   return e?.meta?.newModel||e?.meta?.model;
 }
+// Owner-only three-way review of a manually supplied handoff response.
+const mergeName=()=>tr("Сверка ответа","Reply review");
+const hasMerge=t=>!!t.merges?.length;
+const ownerTurn=t=>active(t)&&(hasMerge(t)||reqCurrent(t)?.status==="pending");
+function mergeDifference(value,base){
+  if(!base||base===value)return esc(value);
+  const a=Array.from(base),b=Array.from(value);
+  let prefix=0,end=0;
+  while(prefix<Math.min(a.length,b.length)&&a[prefix]===b[prefix])prefix++;
+  while(end<Math.min(a.length,b.length)-prefix&&a[a.length-1-end]===b[b.length-1-end])end++;
+  if(!(prefix||end)||prefix+end===b.length)return esc(value);
+  const part=(i,j)=>esc(b.slice(i,j).join(""));
+  return part(0,prefix)+"<mark>"+part(prefix,b.length-end)+"</mark>"+part(b.length-end);
+}
+const mergeKeys=()=>({
+  title:tr("Название","Title"),due:tr("Срок","Due date"),priority:tr("Приоритет","Priority"),
+  summary:tr("Сводка","Summary"),goal:tr("Цель","Goal"),criteria:tr("Критерии","Criteria"),
+  questions:tr("Открытые вопросы","Questions"),next:tr("Следующий шаг","Next step"),
+  result:tr("Результат","Result"),decision:tr("Решение","Decision"),version:tr("Версия","Version")
+});
+const mergeKind=()=>({
+  conflict:tr("Конфликт","Conflict"),owner:tr("Только в карточке","Card only"),
+  incoming:tr("От исполнителя","Assignee only"),same:tr("Совпадает","Matches"),
+  unknown:tr("Неизвестное поле","Unknown field"),protected:tr("Защищено","Protected")
+});
+const mergeChoice=()=>({accept:tr("Принять","Accept"),keep:tr("Оставить своё","Keep current"),defer:tr("Отложить","Defer")});
+const mergePending=()=>tr("Отложенные ответы","Deferred replies");
+const mergeLabel=x=>[x.packetId,profileName(x.profile),x.version,"№"+x.run].filter(Boolean).join(" · ");
+const reviewHref=(p,t,x)=>taskURL(p,t)+"/review-"+x.eventId;
+function pendingReplies(needle){
+  return all().flatMap(([p,t])=>(t.merges||[]).map(x=>({p,t,x})))
+    .filter(({p,t,x})=>!p.archived&&active(t)&&(!projectFilter||projectFilter===p.p)&&
+      [p.name,p.p,t.title,t.t,mergeLabel(x)].join(" ").toLowerCase().includes(needle))
+    .sort((a,b)=>b.x.eventId-a.x.eventId);
+}
+function pendingQueue(rows){
+  if(!rows.length||filter&&filter!=="pending")return "";
+  return `<div class="merge-queue"><h3>${mergePending()} · ${rows.length}</h3>
+    ${rows.map(({p,t,x})=>`<a href="#${esc(reviewHref(p,t,x))}" class="mq-row">
+       <div><small>${esc(p.name)} · ${esc(mergeLabel(x))}</small><b>${esc(t.title)}</b></div>
+       <span>${tr("Полей","Fields")} · ${x.count}${x.conflicts?" · "+tr("При сверке было конфликтов","Conflicts at review")+" "+x.conflicts:""} ${icon("arrow",16)}</span></a>`).join("")}</div>`;
+}
+function mergePanel(editable){
+  if(!B.owner)return "";
+  const log=D.events.filter(e=>["replyMerge","replyUndo"].includes(e.kind)).reverse();
+  if(!log.length)return "";
+  const current=[...new Map([...log].reverse().map(e=>[e.meta.packetId,e])).values()].filter(e=>e.meta.pending.length);
+  return `<section class="panel merge-card">
+    ${current.map(({id,meta:m})=>`<article id="review-${id}"><div><small>${esc(mergeLabel(m))}</small>
+      <h3>${tr("Ждут сверки","Pending review")} · ${m.pending.map(k=>esc(mergeKeys()[k])).join(", ")}</h3>
+      ${m.comment?`<p>${esc(m.comment)}</p>`:""}</div>
+      ${editable?btn("resumeMerge",tr("Продолжить сверку","Resume review"),"layers","primary",m.packetId):""}</article>`).join("")}
+    <div class="between"><details class="merge-log"><summary>${tr("История сверок","Review history")} · ${log.length}</summary>
+      ${log.map(e=>`<div><small>${esc(stamp(e.at))} · #${e.id}</small>${mergeEntry(e)}</div>`).join("")}</details>
+      ${editable&&D.undoMerge?btn("undoMerge",tr("Отменить правки","Undo changes"),"clock","",D.undoMerge):""}</div></section>`;
+}
+function mergeEntry(e){
+  const m=e.meta;
+  if(e.kind==="replyUndo")return `<p>${tr("Правки отменены","Changes undone")} · #${m.target} · ${esc(m.packetId)}</p>`;
+  return `<b>${esc(mergeLabel(m))}</b> <small>${esc(m.reply.source)} · ${tr("Автор не проверен","Unverified author")}</small>
+    <div class="merge-history">${m.rows.map(row=>`<details><summary>${esc(Object.hasOwn(mergeKeys(),row.key)?mergeKeys()[row.key]:row.key)} · ${esc(mergeKind()[row.kind])}${chooseMerge(row)&&Object.hasOwn(m.choices,row.key)?" → "+esc(mergeChoice()[m.choices[row.key]]):""}</summary>
+      ${mergeValues(row)}</details>`).join("")}</div>${m.comment?`<p>${esc(m.comment)}</p>`:""}`;
+}
+function mergeValues(row){
+  return `<div class="merge-values">${[["base",tr("В снимке","Snapshot")],["incoming",tr("В ответе","Reply")],["current",tr("Сейчас в карточке","Card at review")]].map(([k,label])=>{
+    const value=row[k];
+    const empty=value===null?tr("Нет поля","Not supplied"):tr("Пусто","Empty");
+    return `<div class="mv-${k}"><small>${label}</small><div>${value==null||value===""?`<em>${empty}</em>`:mergeDifference(value,row.base)}</div></div>`;
+  }).join("")}</div>`;
+}
+const chooseMerge=row=>["conflict","incoming"].includes(row.kind);
+function mergeRow(row){
+  const k=esc(row.key);
+  const label=esc(Object.hasOwn(mergeKeys(),row.key)?mergeKeys()[row.key]:row.key);
+  return `<article data-field="${k}" class="merge-row ${esc(row.kind)}">
+    <div class="mr-caption"><h3>${label}</h3><span>${esc(mergeKind()[row.kind])}</span></div>
+    ${mergeValues(row)}
+    ${chooseMerge(row)?`<fieldset aria-label="${label}" class="merge-pick">
+      ${Object.entries(mergeChoice()).map(([v,title])=>`<label><input type="radio" name="pick-${k}" value="${v}" required><span>${title}</span></label>`).join("")}
+      </fieldset>${row.kind==="conflict"?`<label class="merge-permit" hidden><input type="checkbox" name="override" value="${k}">${tr("Заменить моё значение в поле","Replace my current value for")} «${label}»</label>`:""}`:
+        `<small>${["unknown","protected"].includes(row.kind)?tr("Не применяется","Excluded from merge"):tr("Сохранится текущее значение","Current value stays")}</small>`}
+    </article>`;
+}
+function mergeDialog(r,raw){
+  if(r.state==="duplicate")return toast(tr("Ответ уже разобран","Reply already reviewed"));
+  const rows=r.rows,editable=rows.filter(chooseMerge);
+  const count=rows.filter(v=>v.kind==="conflict").length;
+  const old=[r.profile,"№"+r.run,r.version,"r"+r.sourceRev].filter(Boolean).join(" · ");
+  const live=[r.currentProfile,"№"+r.currentRun,r.currentVersion,"r"+r.currentRev].filter(Boolean).join(" · ");
+  present("mergeReply",mergeName(),`<div class="merge-head">
+    <div class="between"><b>${esc(r.currentTitle)}</b><small>${esc(r.packetId)} · ${tr("Снимок","Snapshot")} ${r.snapshot}</small></div>
+    <div class="merge-track"><span>${esc(old)}</span>${icon("arrow",16)}<span>${esc(live)}</span></div>
+    <small>${esc(r.source)} · ${tr("Автор файла не проверен","Unverified file author")}</small>
+    ${r.stale?`<p>${tr("Карточка изменилась. Результат останется привязан к исходному назначению и версии. Прежнее согласие не переносится.","The card changed. The result keeps its original assignment and version. Prior approval does not carry over.")}</p>`:""}
+    ${r.comment?`<p>${esc(r.comment)}</p>`:""}</div>
+    <div class="between merge-count"><b>${tr("Нужно решить","To review")} · ${editable.length}   ${tr("Конфликты","Conflicts")} · ${count}</b>
+      ${editable.length>1?btn("deferRest",tr("Отложить остальные","Defer remaining"),"clock","plain"):""}</div>
+    ${rows.map(mergeRow).join("")}
+    ${field("comment",tr("Комментарий или вопрос исполнителю","Note or clarification for assignee"),"","area",1000)}
+    <small>${tr("Комментарий сохраняется локально. Ничего не отправляется. Неизвестные и защищённые поля не изменят карточку.","Notes stay local. Nothing is sent. Unknown and protected fields cannot change the card.")}</small>`,
+    tr("Сохранить выбор","Save choices"),{p:r.reply.p,t:r.reply.t,...(r.resumed?{packetId:r.packetId}:{raw}),seal:r.seal,confirmed:true});
+}
+function mergePayload(record,f){
+  const choices=Object.fromEntries([...f].filter(([key])=>key.startsWith("pick-")).map(([key,v])=>[key.slice(5),v]));
+  return {...record,choices,override:f.getAll("override"),comment:f.get("comment")};
+}
+
 function packetSummary(m){
   const accepted=D.events.find(e=>e.kind==="import"&&e.meta.packetId===m.packetId);
   const pending=P.rev===m.projectRev&&T.rev===m.replyRev&&T.run===m.run;
-  const state=accepted?tr("Ответ принят","Reply accepted"):pending?tr("Ожидает ответа","Awaiting reply"):tr("Карточка изменилась","Card changed");
+  const review=[...D.events].reverse().find(e=>["replyMerge","replyUndo"].includes(e.kind)&&e.meta.packetId===m.packetId);
+  const state=review?(review.meta.pending.length?tr("Отложено","Deferred"):review.kind==="replyUndo"?tr("Правки отменены","Changes undone"):tr("Ответ разобран","Reviewed")):accepted?tr("Ответ принят","Reply accepted"):pending?tr("Ожидает ответа","Awaiting reply"):tr("Карточка изменилась","Card changed");
   const title=[state,m.packetId,"№"+m.run,profileName(m.profile),tr("Снимок ","Snapshot ")+m.snapshot].join(" · ");
   return `<details class="receipt"><summary>${esc(title)}</summary>
     <small>${stamp(m.created)} · ${tr("Редакция","Revision")} ${m.sourceRev} → ${m.replyRev} · ${esc(m.version||"—")}</small>
@@ -850,15 +965,15 @@ function packetForm(){
     `<p>${warning}</p><details><summary>${tr("Проверить текст и решения","Review brief and decisions")}</summary><pre>${esc(assignment()+"\n\n"+preview)}</pre></details>
     ${D.office?tick("includeOffice",tr("Включить технические сведения Office","Include Office metadata"),"1")+officeReference(D.office):""}
     ${files.map(f=>tick("files",f.name+" · "+f.id,f.id)).join("")}
-    <small>${tr("Создаст снимок и новую редакцию. Прошлые пакеты останутся в отчётах, принять ответ можно только по актуальной редакции.",
-    "Saves a snapshot and advances the revision. Older packets remain available. Only replies for the current revision can be accepted.")}</small>`,
+    <small>${tr("Создаст снимок и новую редакцию. Запоздалый ответ можно сравнить с текущей редакцией по полям.",
+    "Saves a snapshot and advances the revision. Late replies can be reviewed field by field.")}</small>`,
     tr("Подтвердить и скачать ZIP","Confirm and download ZIP"),{...ident(),projectRev:D.projectRev,requestId:crypto.randomUUID(),confirmed:true,lang:language});
 }
 async function downloadPacket(p,t,packetId){
   saveBlob(await api("packetZip",{p,t,packetId}),t+"-"+packetId+".zip");
 }
 function previewForm(){
-  return present("previewReply",tr("Ответ по пакету","Packet reply"),
+  return present("previewMerge",tr("Ответ по пакету","Packet reply"),
     `<p>${tr("Выберите заполненный reply.json или вставьте его текст. После сверки вы увидите ответ до сохранения.","Choose a completed reply.json or paste its contents. Review the reply before saving.")}</p>
     <label class="field">reply.json · 64 KiB<input type="file" name="file" accept=".json"></label>`+
     field("json",tr("Или текст JSON","Or paste JSON"),"","area",65536),tr("Проверить","Check reply"),ident());
@@ -879,12 +994,12 @@ const requestActions=()=>({
 const reqBadge=s=>`<span class="rq-badge ${esc(s)}">${esc(requestNames()[s])}</span>`;
 const reqCurrent=t=>t.requests?.[0];
 const reqWaiting=t=>["pending","clarify","stale"].includes(reqCurrent(t)?.status);
-const canContinue=(p,t)=>active(t)&&!locked(t)&&!waiting(p,t)&&!blocked(t)&&
+const canContinue=(p,t)=>active(t)&&!hasMerge(t)&&!locked(t)&&!waiting(p,t)&&!blocked(t)&&
     ["pending","clarify"].includes(reqCurrent(t)?.status)&&!!reqCurrent(t).independent;
 const reqSource=r=>r.source==="file"?tr("Файл · автор не проверен","File · unverified author"):tr("Ручная запись","Manual entry");
 const reqVersion=c=>[c.version,"r"+c.rev,tr("Проект","Project")+" r"+c.projectRev,profileName(c.profile),c.role,"№"+c.run].filter(Boolean).join(" · ");
 const reqData=()=>all().flatMap(([p,t])=>(t.requests||[]).map(r=>({p,t,r})));
-const reqCount=()=>reqData().filter(({r})=>r.status==="pending").length;
+const reqCount=()=>reqData().filter(({p,t,r})=>!p.archived&&active(t)&&r.status==="pending").length+all().reduce((n,[p,t])=>n+(!p.archived&&active(t)?t.merges?.length||0:0),0);
 const reqNav=()=>tr("Запросы","Requests")+(reqCount()?" · "+reqCount():"");
 const reqFields=()=>({
   question:[tr("Какой вопрос нужно решить?","What needs deciding?"),300],
@@ -902,7 +1017,8 @@ function requestList(){
   const scope=data.filter(({p,t,r})=>(!projectFilter||projectFilter===p.p)&&
     [p.name,p.p,t.title,t.t,"#"+r.id,r.question,r.context.profile,r.context.role,r.context.version,r.action,r.scope]
       .join(" ").toLowerCase().includes(needle));
-  const counts=s=>scope.filter(({r})=>!s||r.status===s).length;
+  const pending=pendingReplies(needle),queueHtml=pendingQueue(pending);
+  const counts=s=>scope.filter(({r})=>!s||r.status===s).length+(!s||s==="pending"?pending.length:0);
   const order=Object.keys(requestNames());
   const visible=scope.filter(({r})=>!filter||r.status===filter).sort((a,b)=>
      (a.r.status==="pending"?0:1)-(b.r.status==="pending"?0:1)||b.r.step-a.r.step);
@@ -914,12 +1030,13 @@ function requestList(){
       <div class="filters">
       <select id="projectFilter" aria-label="${tr("Проект","Project")}">${options(["",...B.projects.map(x=>x.p)],projectFilter,tr("Все проекты","All projects"),id=>byId(id).name)}</select>
       <select id="filter" aria-label="${tr("Статус","Status")}">${options(["",...order],filter,tr("Все статусы","All statuses"),s=>requestNames()[s])}</select></div></div>
+    ${queueHtml}
     ${visible.map(({p,t,r})=>`<a class="rq-item" href="#${esc(taskURL(p,t))}/request-${r.id}" data-state="${esc(r.status)}">
       <div>${letter(p,true)}</div><div><div class="rq-ref">${esc(p.name)} · ${esc(t.title)}</div>
       <h2>${esc(r.question)}</h2><div class="rq-scope">${esc(r.action)} · ${esc(r.scope)}</div>
       <small>#${r.id} · ${esc(profileName(r.context.profile))} · ${esc(r.context.version||t.t)} · r${r.context.rev} · ${reqSource(r)}</small></div>
       <div>${reqBadge(r.status)}<small>${esc(stamp(r.at))}</small></div>${icon("arrow",17)}</a>`).join("")||
-      empty(data.length?tr("По этим условиям запросов нет","No matching requests"):tr("В открытой задаче нажмите «Решение требуется», чтобы добавить первый вопрос.","Choose Request decision on an open card to add the first question."))}
+      (queueHtml?"":empty(data.length||pending.length?tr("По этим условиям запросов нет","No matching requests"):tr("В открытой задаче нажмите «Решение требуется», чтобы добавить первый вопрос.","Choose Request decision on an open card to add the first question.")))}
     </section><p class="rq-foot">${reqHint()}</p>`;
 }
 function reqDetails(r){
@@ -1030,6 +1147,7 @@ function task(){
     <div class="title"><div><h1>${esc(T.title)}</h1><div class="actions">${dot(T.status)}${person(T.profile)}<span>${esc(T.role)} · №${esc(T.run)} · ${esc(modelName(T.model))}</span></div></div>
     <div class="actions">${btn("schedule",tr("Срок и история","Date & history"),"clock","",P.p+"/"+T.t)}${archive}${actions}</div></div>
     ${archived?`<div class="notice">${P.archived?tr("Проект в архиве","Project archived"):tr("Задача в архиве","Task archived")}</div>`:""}${jobPanel()}
+    ${mergePanel(editable)}
     ${reqPanel(editable)}
     ${handoffPanel(editable)}
     <div class="detail">
@@ -1074,7 +1192,7 @@ function draw(){
   if(T){
     const target=location.hash.split("/")[3];
     const item=/^\d+$/.test(target)?document.getElementById("event-"+target):null;
-    const selected=/^request-\d+$/.test(target)?document.getElementById(target):null;
+    const selected=/^(request|review)-\d+$/.test(target)?document.getElementById(target):null;
     if(selected){
       const previous=selected.closest("details");if(previous)previous.open=true;
       selected.classList.add("rq-selected");selected.scrollIntoView({block:"start"});
@@ -1267,6 +1385,18 @@ async function click(a,k){
     case "makePacket":return packetForm();
     case "packetZip":return downloadPacket(P.p,T.t,k);
     case "previewReply":return previewForm();
+    case "resumeMerge":{
+      const key=taskURL(P,T),review=await api("previewMerge",{p:P.p,t:T.t,packetId:k});
+      if(T&&key===taskURL(P,T))return mergeDialog(review);
+      return;
+    }
+    case "deferRest":
+      dialog.querySelectorAll(".merge-pick").forEach(g=>{if(!g.querySelector(":checked"))g.querySelector('[value="defer"]').checked=true});
+      return;
+    case "undoMerge":
+      return present(a,tr("Отменить правки ответа","Undo reply changes"),`<p>${tr("Вернуть прежние значения полей из сверки","Restore the values from before review")} #${esc(k)}?</p>
+        <p>${tr("Пакет будет закрыт вместе с отложенными полями. История сохранится. Старые разрешения не восстановятся.","The entire packet will close, including deferred fields. History stays. Past approvals will not be restored.")}</p>`,
+        tr("Вернуть поля","Restore fields"),{...ident(),eventId:Number(k),confirmed:true});
     case "decision":return present(a,tr("Принятое решение","Decision"),
       `<label class="field">${tr("Какое решение отменяет новое?","Which decision is replaced?")}<select name="supersedes"><option value="">${tr("Никакое","None")}</option>
       ${D.decisions.filter(x=>x.state!=="cancelled").map(x=>`<option value="${x.id}">#${x.id} · ${esc(x.text.slice(0,100))}</option>`).join("")}</select></label>`+
@@ -1375,7 +1505,7 @@ async function click(a,k){
       <strong>${esc(T.result_source||tr("Источник не указан","Source unavailable"))}</strong>
       <p>${tr("Назначение результата","Result assignment")} ${resultRun?"№"+resultRun:tr("не указано","unknown")} · ${tr("текущее","current")} №${T.run}</p>
       ${resultRun!==T.run?`<div class="notice paused">${tr("Результат не привязан к текущему назначению. Убедитесь, что он по-прежнему актуален.","This result is not linked to the current assignment. Check that it is still valid.")}</div>`:""}
-      ${T.result_version!==T.version?`<div class="notice paused">${esc(tr("Версия результата","Result version")+" · "+(T.result_version||"?")+" → "+(T.version||"—"))}</div>
+      ${T.result_version!==T.version||resultRun!==T.run?`<div class="notice paused">${esc(tr("Версия результата","Result version")+" · "+(T.result_version||"?")+" → "+(T.version||"—"))}</div>
       <label class="tick"><input type="checkbox" name="reviewedVersion" required>${tr("Сверил результат с текущей версией","I checked this result against the current version")}</label>`:""}
       <pre>${esc(T.result)}</pre>`,tr("Подтвердить результат","Confirm result"),{...ident(),confirmed:true,resultRun});
     }
@@ -1436,12 +1566,15 @@ async function dataFor(op,record,f){
     data.input_rate=micros(data.input_rate);data.output_rate=micros(data.output_rate);
     data.input_limit=Number(data.input_limit);
   }
-  if(op==="previewReply"){
+  if(op==="mergeReply")return mergePayload(record,f);
+  if(op==="previewMerge"){
     const file=f.get("file"), raw=f.get("json").trim();
     if(file?.size>65536||Boolean(file?.size)===Boolean(raw))throw Error(tr("Укажите один файл или текст до 64 КиБ","Provide one file or paste up to 64 KiB"));
-    const text=raw||await file.text();
+    let text;
+    try{text=raw||new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer())}
+    catch{throw Error(tr("Нужен JSON в UTF-8","Use a UTF-8 JSON file"))}
     if(new Blob([text]).size>65536)throw Error("64 KiB");
-    try{return {...record,reply:JSON.parse(text)}}catch{throw Error(tr("Проверьте формат JSON","Check JSON syntax"))}
+    return {p:record.p,t:record.t,raw:text};
   }
   if(op==="settle")data.cost=micros(data.cost);
   if(op==="attach"){
@@ -1484,12 +1617,7 @@ document.addEventListener("submit",async e=>{
       await systemStatus();
       toast(operationLabel(res.reason||res.outcome));return;
     }
-    if(op==="previewReply"&&res.state==="ready"){
-      return present("acceptReply",tr("Сверить ответ","Review reply"),
-        `<small>${esc([res.packetId,res.profile,res.role,res.version,"№"+res.run].join(" · "))}</small><h3>${esc(res.source)}</h3><pre>${esc(res.text)}</pre>
-        <small>${tr("Источник указан отправителем. Проверьте его перед записью.","Source is self-reported. Verify it before accepting.")}</small>`,
-        tr("Принять в эту задачу","Accept in this task"),{...data,confirmed:true,run:res.run,rev:res.rev});
-    }
+    if(op==="previewMerge"){dialog.close();if(T&&T.p===record.p&&T.t===record.t)return mergeDialog(res,data.raw);return}
     if(op==="note")form.reset();
     dialog.close();
     if(op==="stop"){loginScreen(true);return}
@@ -1498,12 +1626,20 @@ document.addEventListener("submit",async e=>{
     if(dest)location.hash=dest;else await render();
     if(op==="makePacket")await downloadPacket(record.p,record.t,res.packetId);
     if(op==="officeApply")return toast(res.state==="rejected"?tr("Отказ записан","Rejection recorded"):res.state==="duplicate"?tr("Пакет уже записан","Already recorded"):tr("Пакет Office принят","Office packet accepted"));
+    if(res.state==="deferred")return toast(tr("Выбор сохранён. Продолжите в «Запросах».","Saved. Continue in Requests."));
     if(res.state==="duplicate")return toast(tr("Этот ответ уже записан","This reply was already saved"));
     toast(op==="handoff"?tr("Передача записана · контекст сохранён","Handoff recorded · context saved"):tr("Сохранено","Saved"));
   }catch(e){fail(e)}finally{busy=false}
 });
 document.addEventListener("change",e=>{
   const el=e.target;
+  if(el.closest(".merge-pick")){
+    const permit=el.closest(".merge-row").querySelector(".merge-permit");
+    if(permit){
+      permit.hidden=el.value!=="accept";
+      const box=permit.querySelector("input");box.required=!permit.hidden;box.checked=false;
+    }
+  }
   if(el.id==="rqFile")return requestFile(el);
   if(el.id==="changeType"){changeFilter=el.value;draw()}
   if(el.id==="changeSource"){sourceFilter=el.value;draw()}

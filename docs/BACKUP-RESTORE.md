@@ -1,4 +1,10 @@
-# Qury Atlas 0.8.0 · Копия и восстановление / Backup and restore
+# Qury Atlas 0.9.0 · Копия и восстановление / Backup and restore
+
+## 0.9.0 · Возврат к 0.8.0 / Rollback to 0.8.0
+
+**RU** Остановите локальный процесс. Сохраните резерв и код 0.8.0 до обновления. Сверки и отложенные поля записываются в журнал схемы 3. После восстановления 0.9.0 проверьте последнее решение и отложенные ответы. Для отката сохраните базу 0.9.0 отдельно и восстановите копию до обновления средствами 0.8.0 в пустой каталог. Никогда не открывайте изменённую базу старой версией, которая не знает о закрытых пакетах. Повторно проверьте события после даты копии.
+
+**EN** Stop the instance. Keep the 0.8.0 code and a pre-upgrade backup. Reviews and deferred fields live in the schema 3 journal. Verify the last decision and pending fields after restoring 0.9.0. To roll back, retain the newer database separately and restore the old backup into an empty directory with 0.8.0. Never use an older release on the updated database. It cannot recognize consumed packets. Review events since the backup separately.
 
 ## 0.8.0 · Решения владельца / Owner decisions
 

@@ -41,3 +41,9 @@ The view includes card changes, status and blocker transitions, question edits, 
 **RU** Фильтр «Запросы решений» показывает статус в момент записи. За текущим статусом перейдите к карточке. В ленте нет вопроса, доказательства или комментария. Автор файла не проверен.
 
 **EN** Decision requests show the state at the time of the event. Open the task for the current state. The feed omits question, evidence and comment text. File authors are unverified.
+
+## 0.9.0
+
+**RU** «Сверка ответа» показывает числа принятых, отклонённых и отложенных полей. Нажмите событие для перехода к задаче. Прочтение не применяет ответ. Отмена сохраняется отдельной записью.
+
+**EN** Reply review shows the accepted, kept and deferred counts. Open the event to inspect the task. Marking it read never applies a reply. Undo adds a new event.

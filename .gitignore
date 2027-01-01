@@ -31,6 +31,7 @@
 !/docs/DECISIONS.md
 !/docs/DEPLOYMENT.md
 !/docs/HANDOFF.md
+!/docs/MERGE.md
 !/docs/OFFICE.md
 !/docs/PILOT.md
 !/docs/PROVIDERS.md
@@ -39,6 +40,8 @@
 !/docs/SOURCES-2.md
 !/docs/TASK-TREE.md
 !/docs/THIRD_PARTY_NOTICES.md
+!/docs/merge-mobile.png
+!/docs/merge.png
 !/docs/requests-mobile.png
 !/docs/requests.png
 !/execution.py
@@ -47,6 +50,7 @@
 !/operations.py
 !/owner_requests.py
 !/project_changes.py
+!/reply_merge.py
 !/storage.py
 !/tests/build_release.py
 !/tests/changes.js
@@ -56,10 +60,12 @@
 !/tests/check_calendar.py
 !/tests/check_changes.py
 !/tests/check_handoff.py
+!/tests/check_merge.py
 !/tests/check_office.py
 !/tests/check_operations.py
 !/tests/check_requests.py
 !/tests/check_storage.py
+!/tests/merge.js
 !/tests/ops.js
 !/tests/preview-calendar.png
 !/tests/preview-card.png
