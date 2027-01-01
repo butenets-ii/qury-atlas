@@ -1,4 +1,4 @@
-# Release tree · 0.3.0
+# Release tree · 0.4.0
 
 - Workspace
   - Favorites, archive, search, filters, dependency queue and cross-project overview
@@ -8,10 +8,12 @@
   - Snapshot, handoff, stale-write protection and explicit acceptance
   - Brief ZIP, [evidence packet and verified re-import](HANDOFF.md), full project export
 - Execution
-  - Offline-first manual assignment
+  - Offline-first manual assignment and private provider readiness calculator
   - Loopback test and opt-in HTTPS adapter
   - Reservation, single submission, pause, cancellation and settlement
 - Operations
+  - Verified backups, operations history and Linux preflight
+  - Project-scoped Office imports with review, stable external IDs and proof digests
   - One-click Windows launch and headless Python CLI
   - [Private manual pilot](PILOT.md), Docker deployment template, recovery and clean release packaging
 
@@ -27,4 +29,3 @@ Field Notes         P-FIELD
 ```
 
 A parent controls nesting. A dependency controls readiness. The in-app guide reflects the actual project tree.
-

@@ -1,4 +1,4 @@
-# Qury Atlas 0.3.0 — сторонние компоненты и первоисточники
+# Qury Atlas 0.4.0 — сторонние компоненты и первоисточники
 
 Qury Atlas is original code under the [MIT license](../LICENSE). The references below informed design choices. No code, branding, fonts, enterprise features, bundled runtime or dependencies from these projects are distributed. Python, SQLite and the browser are provided by the operator. The Docker base image is a separate download.
 
@@ -47,3 +47,7 @@ Qury Atlas is original code under the [MIT license](../LICENSE). The references 
 ## 0.3.0
 
 Пакеты передачи, шаблон systemd и проверки написаны для Atlas. Сторонний код и библиотеки к выпуску не добавлены. Python, systemd и браузер предоставляются системой пользователя.
+
+## 0.4.0
+
+Код импорта, журнал операций и установщик написаны для Atlas на стандартной библиотеке Python. Новые библиотеки в ZIP не входят. Dockerfile использует официальный внешний образ Python по digest. Образ, его системные пакеты, Docker и OpenSSL не распространяются в релизном архиве.

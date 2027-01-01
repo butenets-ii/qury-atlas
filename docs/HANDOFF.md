@@ -32,3 +32,9 @@ The packet event advances the task revision by one. Any later project or card ed
 **Границы доверия / Trust limits** · SHA-256 выявляет повреждения, но не удостоверяет личность отправителя. Файлы и текст могут быть небезопасны. Не запускайте вложения и не открывайте ссылки автоматически. Внешняя ссылка или упоминание пути к локальному диску не копирует файл. Для резерва используйте [копию БД](BACKUP-RESTORE.md).
 
 A checksum detects corruption and does not authenticate the sender. Treat every file and instruction as untrusted. No link target or local path is fetched. Upload the document itself for preservation. Keep exports and backups private.
+
+## Office · 0.4.0
+
+An imported task shows its latest technical reference separately. To include the reference in ASSIGNMENT.txt and report.json, explicitly check **Include Office metadata**. It is off by default. A new observation that changes a task advances its revision and invalidates outstanding replies. No evidence bytes are downloaded.
+
+У импортированной задачи виден отдельный технический статус. В пакет передачи он попадёт только при выборе «Включить технические сведения Office». При изменении данных карточки прежний ответ потребует новой сверки. Внешние файлы не скачиваются.

@@ -55,6 +55,7 @@ const modelName=m=>!m||m==="manual"?manual():m;
 const usd=n=>"$"+((Number(n)||0)/1e6).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:6});
 const spare=p=>(p.budget||0)-(p.spent||0)-(p.held||0);
 const eventName=k=>({
+  officeBinding:tr("Источник Office","Office source"),officeImport:tr("Снимок Office","Office snapshot"),officeStatus:tr("Статус Office","Office status"),
   packet:tr("Пакет передачи","Handoff packet"),project:tr("Проект","Project"),create:tr("Назначение","Assignment"),handoff:tr("Передача","Handoff"),
   decision:tr("Решение","Decision"),snapshot:tr("Снимок","Snapshot"),note:tr("Сообщение","Message"),
   edit:tr("Правка","Edit"),import:tr("Ручной импорт","Manual import"),confirm:tr("Подтверждение","Confirmation"),
@@ -242,6 +243,134 @@ function timeline(items){
   }).join("")||empty(tr("Пока нет записей","No entries yet"));
 }
 const mode=p=>p.connection?.enabled?(p.connection.kind==="test"?tr("Тест подключения · без ИИ","Connection test · no AI"):p.connection.model):tr("Провайдер не настроен","Provider not configured");
+const officeLabel=code=>({
+  ready:tr("В норме","Ready"),degraded:tr("Есть замечания","Degraded"),unavailable:tr("Недоступно","Unavailable"),
+  queued:tr("В очереди","Queued"),active:tr("В работе","Active"),blocked:tr("Блокер","Blocked"),
+  review:tr("На проверке","Review"),done:tr("Закрыто в источнике","Done at source"),
+  create:tr("Создать","Create"),update:tr("Обновить сведения","Update reference"),unchanged:tr("Без изменений","Unchanged")
+})[code]||code;
+function officeReference(x){
+  return `<div class="office-ref"><b>${esc(x.source)} · ${esc(x.id)} · r${esc(x.revision)}</b>
+    <small>${esc(x.scope)} · ${esc(x.build)} · ${esc(officeLabel(x.status))}</small>
+    <span>${esc(x.title)}</span><code>${esc(x.evidence)}</code></div>`;
+}
+function officeView(x,preview=false){
+  return `<div class="office-intro"><span class="pill ${x.health==="ready"?"green":""}">${esc(officeLabel(x.health))}</span>
+    <h3>${esc(x.source)} / ${esc(x.scope)}</h3>
+    <small>${tr("Сборка","Build")} ${esc(x.build)} · r${x.revision} · ${tr("На момент","As of")} ${stamp(x.checkedAt)}</small>
+    <details><summary>${esc(x.schema)} · SHA-256</summary><code>${esc(x.sha256)}</code></details></div>
+    <div class="office-list">${x.items.map(i=>`<div class="office-row"><div><small>${esc(i.id)} · ${esc(officeLabel(i.status))}</small>
+    <strong>${esc(i.title)}</strong><details><summary>${tr("Основание","Evidence")} · ${esc(i.evidence.split("@")[0])}</summary><code>${esc(i.evidence)}</code></details></div>
+    ${preview?`<b>${esc(officeLabel(i.action))}${i.t?" · "+esc(i.t):""}</b>`:link(taskURL(P,i),i.t+" →","link")}</div>`).join("")||empty(tr("Только технический статус","Health information only"))}</div>`;
+}
+function officeTab(){
+  const x=D.office,write=B.owner&&!P.archived;
+  return `<div class="panelhead"><h2>Office · ${tr("Импорт из файла","File import")}</h2>
+    ${write?btn("officeFile",tr("Выбрать пакет","Select packet"),"attach","primary"):""}</div>
+    <div class="pad"><p>${tr("Здесь виден последний принятый снимок. Живого подключения нет. Статус источника хранится отдельно от статуса вашей задачи.",
+    "This is the last accepted snapshot. No live connection. External status is separate from your own workflow.")}</p>
+    ${x?officeView(x):`<div class="office-empty"><h3>${tr("Источник пока не привязан","No source linked yet")}</h3>
+    <p>${tr("Нужны JSON и SHA-256, полученный отдельно. Просмотр ничего не записывает. Для примеров используйте два отдельных учебных проекта.",
+    "Use JSON and a separately supplied SHA-256. Preview makes no changes. Try each sample in its own sandbox project.")}</p>
+    ${write?`<div class="actions">${btn("officeDemo",tr("Пример А","Sample A"),"book","","1")}${btn("officeDemo",tr("Пример Б","Sample B"),"book","","2")}</div>`:""}</div>`}
+    </div>`;
+}
+function officeUpload(){
+  return present("officePreview",tr("Проверить пакет Office","Check Office packet"),
+    `<p>${tr("Выберите технический пакет atlas-office-meta/2 в UTF-8. Сверьте хэш по отдельному доверенному каналу. Не загружайте базы, личные сведения, пароли или документы.",
+    "Select an atlas-office-meta/2 technical packet in UTF-8. Verify its digest independently. Never upload databases, personal records, passwords or documents.")}</p>
+    <label class="field">JSON · 32 KiB<input required type="file" accept=".json,application/json" name="file"></label>`+
+    field("sha256",tr("Ожидаемый SHA-256","Expected SHA-256"),"","input",64,true),tr("Предпросмотр","Preview"),{p:P.p});
+}
+function officeReview(data,x,demo=false){
+  if(P?.p!==data.p)return;
+  if(x.state==="duplicate"){
+    dialog.close();toast(tr("Этот пакет уже принят. Повторной записи нет.","Already accepted. No changes."));return;
+  }
+  const label=D.office?tr("Сведения обновятся. Правки в ваших карточках сохранятся.","References will update. Your edits will be kept."):
+    tr("Первый импорт закрепит источник за проектом. Выберите отдельный проект для каждой организации.","The first import binds this source to the project. Use a separate project for each organization.");
+  return present("officeApply",tr("Проверить импорт","Review import"),
+    `<b>${esc(P.name)} · ${esc(P.p)}</b><p>${label}</p>
+    ${demo?`<div class="notice paused">${tr("Учебный пример. Подтверждайте только в учебном проекте.","Sample only. Accept in a sandbox project only.")}</div>`:""}
+    ${officeView(x,true)}<small>${tr("Будут сохранены ссылки на доказательства и контрольные суммы. Содержимое документов не загружается.",
+    "Only evidence IDs and digests are recorded. Documents are not fetched.")}</small>`,
+    tr("Подтвердить импорт","Confirm import"),{...data,preview:x.preview,confirmed:true});
+}
+
+function runtimeName(){
+  return B.local?tr("На компьютере","Local computer"):B.runtime==="pilot"?tr("Закрытый пилот","Private pilot"):tr("Контейнер Linux","Linux container");
+}
+const operationLabel=id=>({
+  startup:tr("Запуск Atlas","Atlas started"),check:tr("Проверка БД","Database check"),backup:tr("Резервная копия","Backup"),cliBackup:tr("Копия через CLI","CLI backup"),
+  copy:tr("Ошибка копирования или проверки","Copy or validation failed"),limit:tr("Перенесите копию в другое хранилище","Move a backup to separate storage"),
+  space:tr("Мало места на диске","Insufficient disk space"),directory:tr("Проверьте каталог копий","Check backup directory"),
+  database:tr("Нужна проверка базы","Review database integrity"),interrupted:tr("Операция прервана","Operation interrupted"),
+  ok:tr("Успешно","OK"),error:tr("Ошибка","Error"),pending:tr("Выполняется","Pending")
+})[id]||id;
+function operationLine(r){
+  return r?`<div class="op-line"><div>${esc(operationLabel(r.action))}<small>${stamp(r.at)}</small></div>
+    <b class="op-${esc(r.outcome)}">${esc(operationLabel(r.reason||r.outcome))}</b></div>`:"—";
+}
+async function systemStatus(){
+  const x=B.owner?await api("operations"):null;
+  const back=x?.backup;
+  const main=`<div class="health-card"><div><small>Qury Atlas · ${esc(B.version)}</small>
+    <strong>${runtimeName()}</strong></div><b>${B.owner?tr("Владелец","Owner"):tr("Чтение","Read only")}</b></div>
+    <small>${B.runtime==="pilot"?tr("Только ручная работа. Вызовы моделей запрещены.","Manual only. Provider calls are blocked."):
+    B.paused||x?.fault?tr("Запуски на паузе","Runs paused"):B.projects.some(p=>p.connection.enabled)?
+    tr("Доступны настроенные профили. Запуск требует подтверждения.","Configured profiles available. Each run needs approval."):
+    tr("Ручной режим · нет настроенных подключений","Manual mode · no providers configured")}</small>`;
+  const details=x?`<div class="ops"><h3>${tr("Хранилище","Storage")}</h3>
+    <small>${tr("С момента","Started")} ${stamp(x.started)} · SQLite ${(x.dbBytes/1048576).toFixed(2)} MiB · ${tr("свободно","free")} ${x.freeMiB} MiB</small>
+    ${x.check?operationLine(x.check):""}
+    <div class="actions">${btn("checkDatabase",tr("Проверить БД","Check database"),"check")}
+    ${btn("backupForm",tr("Создать копию","Create backup"),"box","primary")}</div>
+    <h3>${tr("Последняя проверенная копия","Last validated backup")}</h3>
+    ${back?`<div class="office-ref"><b>${stamp(back.at)} · ${back.size} B</b>
+      <small>${back.name?esc(back.name)+(back.present?"":" · "+tr("перемещена или изменена","moved or changed")):tr("Путь хранится у оператора","Location known to the operator")}</small>
+      <code>SHA-256 ${esc(back.sha256)}</code></div>`:`<p>${tr("В этом журнале копий пока нет.","No backups recorded here yet.")}</p>`}
+    <small>${tr("В папке backups","In backups")} · ${x.count}/${x.limit} · ${tr("Скопируйте на отдельный защищённый носитель.","Keep an independent protected copy.")}</small>
+    <div><small>${tr("Последний успех операции","Last successful operation")}</small>${operationLine(x.success)}</div>
+    <div><small>${tr("Последняя ошибка","Last error")}</small>${x.error?operationLine(x.error):tr("Ошибок не зарегистрировано","No errors recorded")}</div>
+    <details><summary>${tr("История обслуживания","Operations log")}</summary>${x.history.map(operationLine).join("")}</details></div>`:"";
+  return present("",tr("Состояние Atlas","Atlas status"),main+details+
+    `<div class="actions">${btn("logout",tr("Выйти","Sign out"))}${B.local&&B.owner?btn("stop",tr("Остановить Atlas","Stop Atlas"),"close","plain"):""}</div>`,"");
+}
+function backupForm(){
+  return present("createBackup",tr("Создать резервную копию?","Create backup?"),
+    `<p>${tr("В копию попадут все проекты и загруженные материалы. Atlas проверит целостность и сохранит файл в backups на том же диске. Сеансы и ключи не входят.",
+    "Includes every project and uploaded file. Atlas validates the copy and saves it in backups on this disk. Sessions and credentials are excluded.")}</p>
+    <small>${tr("Автоматического удаления нет. Восстановление выполняется оператором в отдельную папку.",
+    "No automatic deletion. Restore into a separate directory through the operator.")}</small>`,
+    tr("Создать и проверить","Create and verify"),{confirmed:true,requestId:crypto.randomUUID().replaceAll("-","")});
+}
+function adapterPanel(){
+  return `<div class="pad plan"><h3>${tr("План подключения","Provider planning")}</h3>
+    <p>${tr("Проверка без сети, сохранения ключа или запуска. Бюджет","Offline only. No key or model request. Budget")} · ${usd(P.budget)} · ${esc(mode(P))}</p>
+    <div class="actions">${btn("planOpenAI",tr("Рассчитать резерв","Estimate reserve"),"layers")}
+    ${btn("planLocal",tr("Локальный интерфейс","Local interface"),"server")}</div></div>`;
+}
+function planForm(){
+  return present("providerPlan",tr("Резерв OpenAI Responses API","OpenAI Responses API reserve"),
+    `<p>${tr("Введите проверенные цены в USD за миллион токенов. Расчёт не меняет бюджет и не подключает модель.",
+    "Enter verified USD prices per million tokens. This calculation cannot change your budget or enable a model.")}</p>`+
+    field("input_limit",tr("Лимит входа · от 32 768 токенов","Input cap · 32,768 tokens minimum"),"32768","input",8,true)+
+    two(moneyField("input_rate",tr("Вход · USD","Input · USD")),moneyField("output_rate",tr("Выход · USD","Output · USD"))),
+    tr("Рассчитать","Calculate"),{p:P.p,kind:"openai"});
+}
+function showPlan(x){
+  const local=x.kind==="local";
+  return present("",local?tr("Локальный интерфейс","Local interface"):tr("Оценка резерва","Reserve estimate"),
+    `<div class="notice"><b>${local?tr("План · транспорт отключён","Plan · transport unavailable"):tr("Черновик · сеть выключена","Draft · network disabled")}</b></div>
+    ${local?`<p>${tr("Потребуются изолированный процесс для одного проекта, приватный сокет и отдельное разрешение. Поиск моделей и подключение к общим службам отключены.",
+      "Requires a dedicated process for one project, private socket and separate authorization. No model discovery or shared services.")}</p>`:
+      `<h3>${usd(x.reserve)} · ${tr("на одно назначение","per assignment")}</h3><p>${tr("Остаток","Available")} ${usd(x.available)} · ${x.available<x.reserve?tr("Бюджета не хватает","Insufficient budget"):tr("Покрывает оценку","Covers estimate")}</p>
+      <small>${tr("Лимит выхода 1 024 токена. Это оценка, не гарантия счёта. Нужны отдельные права, настройки оператора и подтверждение каждого запуска.",
+        "Output cap 1,024 tokens. Actual charges can differ. Requires separate access, operator setup and confirmation per run.")}</small>`}
+    ${B.runtime==="pilot"?`<small>${tr("Пилот запрещает внешние запуски.","Pilot mode blocks all provider calls.")}</small>`:""}
+    <details><summary>${tr("Шаблон без секретов","Secret-free template")}</summary><pre>${esc(JSON.stringify(x.contract,null,2))}</pre></details>`,"" );
+}
+
 function project(tab){
   const items=P.tasks.filter(t=>(P.archived||!t.archived)&&passes(P,t));
   const flat=filter||search;
@@ -256,12 +385,13 @@ function project(tab){
     return (children.get(id)||[]).map(t=>row(P,t,!!id,true)+(children.has(t.t)?`<div class="branch">${tree(t.t)}</div>`:"")).join("");
   }
   let content;
-  if(tab==="team"){
+  if(tab==="office")content=officeTab();
+  else if(tab==="team"){
     content=`<div class="panelhead"><h2>${tr("Разрешённые профили","Allowed profiles")}</h2><small>${esc(mode(P))}</small></div>`+
     [...new Set([...allowed(P),...P.tasks.filter(active).map(t=>t.profile)])].map(name=>{
       const tasks=P.tasks.filter(t=>t.profile===name&&active(t));
       return `<div class="member">${person(name)}<div>${tasks.map(t=>link(taskURL(P,t),t.role+" · "+t.t,"link")).join(" ")||tr("Без назначений","Unassigned")}</div><small>${allowed(P).includes(name)?[...new Set(tasks.map(t=>esc(modelName(t.model))))].join(", ")||manual():tr("Назначение отключено","Assignments disabled")}</small></div>`;
-    }).join("");
+    }).join("")+(B.owner?adapterPanel():"");
   }else if(tab==="tasks"){
     const blank=!P.tasks.length?tr("Проект создан. Добавьте первую задачу и выберите исполнителя.","Project ready. Add your first task and choose a profile."):noItems();
     content=`<div class="panelhead"><h2>${tr("Дерево задач","Task tree")}</h2>${filters()}</div>${tree()||empty(blank)}`;
@@ -272,7 +402,7 @@ function project(tab){
       ${B.owner?P.archived?btn("archiveProject",tr("Восстановить проект","Restore project"),"box"):btn("editProject",tr("Настройки","Settings"),"edit"):""}
       ${P.archived?"":createTask()}</div></div>
     ${P.archived||P.paused?`<div class="notice">${P.archived?tr("Проект в архиве","Project archived"):tr("Запуски проекта приостановлены","Project runs paused")}</div>`:""}
-    <div class="tabs">${[["tasks",tr("Задачи","Tasks")],["decisions",tr("Решения","Decisions")],["team",tr("Команда","Team")],["log",tr("Журнал","Activity")]].map(([k,label])=>link(projectURL(P,k),label,tab===k?"currenttab":"")).join("")}</div>
+    <div class="tabs">${[["tasks",tr("Задачи","Tasks")],["office","Office"],["decisions",tr("Решения","Decisions")],["team",tr("Команда","Team")],["log",tr("Журнал","Activity")]].map(([k,label])=>link(projectURL(P,k),label,tab===k?"currenttab":"")).join("")}</div>
     <section class="panel">${content}</section>`;
 }
 
@@ -320,6 +450,7 @@ function packetSummary(m){
   return `<details class="receipt"><summary>${esc(title)}</summary>
     <small>${stamp(m.created)} · ${tr("Редакция","Revision")} ${m.sourceRev} → ${m.replyRev} · ${esc(m.version||"—")}</small>
     ${m.decisions.map(d=>`<div class="datum"><b>#${d.id} · ${decisionState(d.state)}</b><div class="text">${esc(d.text)}</div><small>${esc(d.evidence)}</small></div>`).join("")}
+    ${m.office?officeReference(m.office):""}
     ${m.files.map(f=>`<small>${esc(f.id+" · "+f.name)}<br>SHA-256 ${esc(f.sha256)}</small>`).join("")}
     ${accepted?`<small>${esc(accepted.author)} · ${stamp(accepted.at)}</small>`:""}
     ${B.owner?btn("packetZip",tr("Скачать ещё раз","Download again"),"zip","plain",m.packetId):""}</details>`;
@@ -345,6 +476,7 @@ function packetForm(){
   const preview=D.decisions.map(d=>`#${d.id} · ${decisionState(d.state)}\n${d.text}\n${d.evidence}`).join("\n\n");
   return present("makePacket",tr("Собрать пакет передачи","Build handoff packet"),
     `<p>${warning}</p><details><summary>${tr("Проверить текст и решения","Review brief and decisions")}</summary><pre>${esc(assignment()+"\n\n"+preview)}</pre></details>
+    ${D.office?tick("includeOffice",tr("Включить технические сведения Office","Include Office metadata"),"1")+officeReference(D.office):""}
     ${files.map(f=>tick("files",f.name+" · "+f.id,f.id)).join("")}
     <small>${tr("Создаст снимок и новую редакцию. Прошлые пакеты останутся в отчётах, принять ответ можно только по актуальной редакции.",
     "Saves a snapshot and advances the revision. Older packets remain available. Only replies for the current revision can be accepted.")}</small>`,
@@ -388,6 +520,7 @@ function task(){
       <section class="panel pad context"><div class="between"><h2>${tr("Контекст","Context")}</h2><span class="mono">${esc(T.version||tr("Нет версии","No version"))}</span></div>
         <div class="actions">${B.owner&&!archived&&!locked(T)?btn("snapshot",tr("Сохранить контекст","Save context"),"book"):""}${btn("copy",tr("Скопировать задание","Copy brief"),"copy")}${btn("zip",tr("ZIP без файлов","Brief ZIP · no files"),"zip")}</div>
         <small>${tr("Редакция","Revision")} ${T.rev} · ${tr("снимков","snapshots")} ${T.snapshot}</small>
+        ${D.office?officeReference(D.office):""}
         ${rows.map(([k,v])=>`<div class="datum"><small>${k}</small><div class="text">${esc(v||"—")}</div></div>`).join("")}
         <div class="datum"><small>${tr("Родитель и зависимости","Parent and dependencies")}</small>${related.map((id,i)=>link("task/"+P.p+"/"+id,(i===0&&T.parent?tr("Родитель ","Parent "):tr("Зависит от ","Depends on "))+id,"link")).join(" ")||"—"}</div>
         <div class="datum"><small>${tr("Материалы по ссылкам","Reference links")}</small>${T.links?.trim()?T.links.split("\n").map(x=>ext(x.trim(),x.trim())).join("<br>"):"—"}</div>
@@ -403,6 +536,7 @@ function mapView(){
     <li>${tr("Выберите другой профиль, проверьте сводку и подтвердите передачу. Atlas закроет прежнее назначение и сохранит снимок.","Choose another profile, review the summary and confirm. Atlas closes the previous assignment and saves a snapshot.")}</li>
     <li>${tr("В «Пакете передачи» отметьте разрешённые файлы и проверьте решения. Верните заполненный reply.json через «Ответ по пакету».","In Handoff packet, select approved files and check decisions. Use Packet reply to review the completed reply.json.")}</li>
     <li>${tr("Для переноса без вложений скопируйте задание или скачайте краткий ZIP. Сохраните ответ с источником и версией.","For a brief without files, copy the assignment or download the brief ZIP. Import the reply with its source and version.")}</li></ol>
+    <p>${tr("Во вкладке Office можно проверить файл с техническими статусами и создать задачи вручную. Вкладка «Команда» показывает доступность подключений и расчёт резерва.","The Office tab previews technical status files and creates tasks with your approval. See Team to plan model access and estimate costs.")}</p>
     <p>${tr("История остаётся в Atlas. Сессии провайдеров не переносятся. Ссылка Office открывает отдельную вкладку без синхронизации.","History stays in Atlas. Provider sessions are not transferred. Office links open in a new tab without syncing.")}</p></section>
   <section class="panel pad"><h2>${tr("Картотека","Workspace")}</h2>
     ${projects().map(p=>`<h3>${link(projectURL(p),p.name,"link")} · ${esc(p.p)}</h3>${p.tasks.filter(t=>!t.archived).map(t=>row(p,t,!!t.parent,true)).join("")||empty(tr("Пока без задач","No tasks yet"))}`).join("")||empty(tr("Пока нет активных проектов","No active projects yet"))}
@@ -642,12 +776,20 @@ async function click(a,k){
       if(record.p!==P?.p||record.t!==T?.t)return;
       return present("",tr("Снимок №","Snapshot #")+k,btn("zip",tr("Скачать этот снимок","Download this snapshot"),"zip","",k)+`<pre>${esc(assignment(d))}</pre>`,"");
     }
-    case "system":return present("",tr("Состояние Atlas","Atlas status"),
-      `<p><b>${B.local?tr("Локальная версия","Local instance"):tr("Серверный режим","Server mode")} · ${esc(B.version)} · ${B.owner?tr("Владелец","Owner"):tr("Только чтение","Read only")}</b></p>
-      <p>${tr("Сохранение, передача и ручной импорт не вызывают модели. Запуск модели требует настройки и отдельного подтверждения.","Saving, handoff and manual import do not call models. Running a model requires setup and separate confirmation.")}</p>
-      ${P?`<p>${esc(P.name)} · ${esc(mode(P))}</p>`:""}
-      <p>${tr("Office открывается по ссылке в отдельной вкладке. Синхронизации нет.","Office opens via a link in a separate tab. No sync is active.")}</p>
-      <div class="actions">${btn("logout",tr("Выйти","Sign out"))}${B.local&&B.owner?btn("stop",tr("Остановить Atlas","Stop Atlas")):""}</div>`,"");
+    case "system":return systemStatus();
+    case "backupForm":return backupForm();
+    case "checkDatabase":{
+      const r=await api(a);await systemStatus();
+      toast(operationLabel(r.reason||r.outcome));return;
+    }
+    case "planOpenAI":return planForm();
+    case "planLocal":return showPlan(await api("providerPlan",{p:P.p,kind:"local"}));
+    case "officeFile":return officeUpload();
+    case "officeDemo":{
+      const p=P.p;
+      const data={p,...await api("officeSample",{p,index:Number(k)})};
+      return officeReview(data,await api("officePreview",data),true);
+    }
     case "stop":return present(a,tr("Остановить Atlas?","Stop Atlas?"),`<p>${tr("Карточки сохранятся. Для нового входа запустите","All records will be kept. To sign in again, run")} Start-Atlas.cmd.</p>`,tr("Остановить","Stop"));
     case "logout":await api(a);loginScreen();return;
 
@@ -694,7 +836,19 @@ async function dataFor(op,record,f){
     if(!confirm(tr("Заменить версию карточки? ","Replace card version? ")+T.version+" → "+data.version))throw Error(tr("Версия сохранена без изменений","Version unchanged"));
     data.confirmVersion=true;
   }
-  if(op==="makePacket")data.files=f.getAll("files");
+  if(op==="makePacket"){
+    data.files=f.getAll("files");data.includeOffice=f.has("includeOffice");
+  }
+  if(op==="officePreview"){
+    const file=f.get("file");
+    if(!file?.size||file.size>32768)throw Error(tr("Выберите пакет до 32 КиБ","Choose a packet up to 32 KiB"));
+    const raw=new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());
+    return {p:record.p,raw,sha256:data.sha256.trim()};
+  }
+  if(op==="providerPlan"){
+    data.input_rate=micros(data.input_rate);data.output_rate=micros(data.output_rate);
+    data.input_limit=Number(data.input_limit);
+  }
   if(op==="previewReply"){
     const file=f.get("file"), raw=f.get("json").trim();
     if(file?.size>65536||Boolean(file?.size)===Boolean(raw))throw Error(tr("Укажите один файл или текст до 64 КиБ","Provide one file or paste up to 64 KiB"));
@@ -729,6 +883,12 @@ document.addEventListener("submit",async e=>{
   try{
     const data=await dataFor(op,record,f);
     const res=await api(op,data);
+    if(op==="providerPlan")return showPlan(res);
+    if(op==="officePreview")return officeReview(data,res);
+    if(op==="createBackup"){
+      await systemStatus();
+      toast(operationLabel(res.reason||res.outcome));return;
+    }
     if(op==="previewReply"&&res.state==="ready"){
       return present("acceptReply",tr("Сверить ответ","Review reply"),
         `<small>${esc([res.packetId,res.profile,res.role,res.version,"№"+res.run].join(" · "))}</small><h3>${esc(res.source)}</h3><pre>${esc(res.text)}</pre>
@@ -742,6 +902,7 @@ document.addEventListener("submit",async e=>{
     const dest=op==="newTask"?"task/"+res.p+"/"+res.t:op==="newProject"?"project/"+res.p+"/tasks":"";
     if(dest)location.hash=dest;else await render();
     if(op==="makePacket")await downloadPacket(record.p,record.t,res.packetId);
+    if(op==="officeApply")return toast(res.state==="duplicate"?tr("Пакет уже записан","Already recorded"):tr("Пакет Office принят","Office packet accepted"));
     if(res.state==="duplicate")return toast(tr("Этот ответ уже записан","This reply was already saved"));
     toast(op==="handoff"?tr("Передача записана · контекст сохранён","Handoff recorded · context saved"):tr("Сохранено","Saved"));
   }catch(e){fail(e)}finally{busy=false}

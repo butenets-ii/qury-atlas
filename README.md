@@ -26,9 +26,18 @@ The default listener is `http://127.0.0.1:18861/`. The launcher opens a single-u
 
 If the port is taken, set `ATLAS_PORT` to a free port between 1024 and 65535 before both commands. Atlas never terminates another application. Close Atlas from the server menu in the local UI or press Ctrl+C in its own terminal. Closing the tab alone does not stop the service.
 
+## Operations and Office in 0.4.0
+
+- Open **Status and sign out** in the header. Check SQLite, create a verified backup and inspect the latest success or error. Move a copy off the application disk. [Backup and restore](docs/BACKUP-RESTORE.md)
+- In a disposable project open **Office**. Preview sample A and confirm. Use another project for B. The same source task ID maps to independent cards. To import your own approved metadata, supply an exact JSON file and an independently obtained SHA-256. Evidence references are IDs and digests. No live connection, source documents or business records. [Packet specification](docs/OFFICE.md)
+- **Team** offers an offline cost calculator and a local runtime contract preview. Neither enables execution.
+- Private Linux operators can run `python3 -B deploy/atlasctl.py preflight` from a verified release. Read [the deployment procedure](docs/PILOT.md) before installing. A fresh layout still requires separate operator rights and a dedicated private HTTPS origin.
+
+![Technical snapshot from a fictional source](tests/preview-office.png)
+
 ## Your first handoff
 
-**New in 0.3.0** · [Evidence packets and checked replies](docs/HANDOFF.md) · [Private systemd pilot](docs/PILOT.md) · [Office metadata proposal](docs/OFFICE.md)
+**Guide** · [Evidence packets and checked replies](docs/HANDOFF.md) · [Private systemd pilot](docs/PILOT.md) · [Office file import](docs/OFFICE.md)
 
 1. Choose **EN**. Open **Northlight Studio** and task **T-101**. The included sample records are fictional and retain their original text when switching languages.
 2. Add a decision and a version. Attach a short evidence file, then cite its ID in another decision. Save a snapshot.
@@ -72,7 +81,7 @@ There is no autonomous scheduler. A job cannot be submitted twice under the same
 
 ## Back up, upgrade, recover
 
-Version 0.3.0 uses the same SQLite schema as 0.2.0. New event types and reply checks require the updated code. Roll back using both the old release and its pre-update database copy.
+Version 0.4.0 retains SQLite schema 2 from 0.2.0 and 0.3.0. New event types and reply checks require the updated code. Roll back using both the old release and its pre-update database copy.
 
 Use `python -B storage.py backup /path/to/new-copy.sqlite3` with a new destination. This covers the database and file contents. The archive for a chat is not a backup. Before upgrading, stop Atlas, preserve the previous code and make a backup. Start the new release with the same `ATLAS_DATA`. Schema 1 is migrated on first start and a pre-migration copy retained. Restore only into a fresh, empty directory. Never downgrade a live database in place.
 
@@ -83,4 +92,3 @@ Use `python -B storage.py backup /path/to/new-copy.sqlite3` with a new destinati
 One trusted owner and one writing process per database. Use a protected local filesystem. This release is not a public multi-tenant hosting platform. The UI is in English and Russian. Some validation details and historical events retain the original language. Text and selected image/PDF attachments are limited to 1 MiB each and 32 MiB per project.
 
 [MIT](LICENSE) · [Third-party notices and design references](docs/THIRD_PARTY_NOTICES.md)
-

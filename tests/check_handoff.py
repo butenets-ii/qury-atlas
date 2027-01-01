@@ -103,7 +103,7 @@ def pilot(work):
     refused("--pilot",ATLAS_ORIGIN="http://"+host)
     proc=subprocess.Popen(cmd+["--pilot"],env=env,stdout=subprocess.PIPE)
     try:
-        assert proc.stdout.readline().decode().strip().endswith(origin)
+        assert proc.stdout.readline().decode().strip().endswith(" pilot")
         link=subprocess.check_output(cmd+["--issue"],env=env,timeout=8).decode().strip()
         assert link.startswith(origin+"/#login=")
         def send(op,status,cookie="",**request):

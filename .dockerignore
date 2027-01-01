@@ -3,6 +3,8 @@
 !atlas.py
 !storage.py
 !handoff.py
+!office.py
+!operations.py
 !adapters.py
 !execution.py
 !web/

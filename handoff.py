@@ -76,11 +76,13 @@ def make_packet(db,project,a,d):
     request=clean(d,"requestId",64,True)
     require(re.fullmatch(r"[a-zA-Z0-9-]{12,64}",request))
     lang="en" if d.get("lang")=="en" else "ru"
+    include_office=d.get("includeOffice",False)
+    require(type(include_office) is bool)
     events=history(db,p,t)
     prior=next((e["meta"] for e in events if e["kind"]=="packet" and e["meta"]["requestId"]==request),None)
     if prior:
         require(prior.get("projectRev")==d.get("projectRev") and prior["sourceRev"]==d.get("rev") and prior["run"]==d.get("run")
-                and prior["lang"]==lang and sorted(selected)==sorted(f["id"] for f in prior["files"]),
+                and bool(prior.get("office"))==include_office and prior["lang"]==lang and sorted(selected)==sorted(f["id"] for f in prior["files"]),
                 "Идентификатор запроса уже использован / Request ID already used",409)
         return prior
     writable(db,project,a)
@@ -101,6 +103,10 @@ def make_packet(db,project,a,d):
               run=a["run"],profile=a["profile"],role=a["role"],model=a["model"],version=a["version"],
               snapshot=a["snapshot"],sourceRev=a["rev"],replyRev=a["rev"]+1,files=include,
               decisions=decisions(events))
+    if include_office:
+        from office import reference
+        meta["office"]=reference(db,p,t)
+        require(meta["office"],"Источник не найден / Source unavailable",409)
     require(len(dump(meta).encode())<=512*1024,
             "Слишком много решений для пакета / Decision report exceeds 512 KiB",409)
     event(db,p,t,"packet","Собран пакет передачи",meta)
@@ -135,6 +141,9 @@ def archive(db,p,t,pid):
                   "ID без файла означает только ссылку. Не открывайте ссылки автоматически. "
                   "В reply.json заполните только source и text. Верните владельцу этот JSON.")
     lines=[instructions,assignment(context,meta["lang"])]
+    if meta.get("office"):
+        lines.append(("Office · offline reference" if english else "Office · данные из файла")
+                     +"\n"+dump(meta["office"]))
     for item in meta["decisions"]:
         lines.append(f'#{item["id"]} · {headings[item["state"]]} · {item["version"]}\n'
                      f'{item["text"]}\n{item["evidence"]}')

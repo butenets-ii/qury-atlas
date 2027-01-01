@@ -16,3 +16,7 @@
 ## 0.3.0 · frozen packets
 
 Keep decisions append-only. Explicit supersession makes cancellation traceable. Save a scoped packet event with a snapshot instead of copying file contents into each event. Reject a stale reply before it changes the card. Source labels remain user-supplied. The pilot refuses provider configuration and runs under a separate OS identity. No schema migration or new runtime dependency.
+
+## 0.4.0 · operations and Office
+
+Keep the maintenance ledger local to the installation. Publish backup filenames only after a validated SQLite copy and never prune by default. Restore pilot data with a separately approved origin marker and start it paused. Bind a single authorized Office scope per project. Keep each new observation in the event stream, preserve owner edits and include technical metadata in handoff only by opt-in. Separate cost planning from credentials and network dispatch. Leave TLS, ACLs and service activation in operator hands.

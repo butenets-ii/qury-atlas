@@ -1,4 +1,4 @@
-# Qury Atlas 0.3.0 · Копия и восстановление / Backup and restore
+# Qury Atlas 0.4.0 · Копия и восстановление / Backup and restore
 
 **RU** · Одна копия SQLite охватывает все проекты, права, задачи, журнал, снимки и сами вложения. Файлы за внешними ссылками, служебные сеансы, код приложения и отдельный каталог `ATLAS_CONNECTIONS` в неё не входят. Храните копию, её контрольную сумму и номер релиза отдельно от репозитория. База не шифруется приложением. Краткий ZIP хранит контекст. Пакет передачи включает отмеченные файлы. Полный резерв выполняйте отдельно.
 
@@ -75,3 +75,21 @@ mkdir -m 700 "$trial" && ATLAS_DATA="$trial" python3 -B storage.py restore "$cop
 **RU** · Проверяет восстановление синтетического вложения во временном каталоге. Свой архив проверьте отдельно.
 
 **EN** · Checks a sample attachment in a temporary directory. Verify your own archive separately.
+
+## Панель и пилот / Dashboard and pilot
+
+**RU** Владелец может проверить SQLite и создать копию через значок сервера. Она появится в `ATLAS_DATA/backups` после проверки SQLite, внешних ключей и хешей вложений. Панель ограничена пятью файлами. Автоматической перезаписи нет. Перенесите проверенную копию на отдельный защищённый носитель. Метка присутствия проверяет размер и путь, а не повторный хеш. Время успеха и ошибки относится к локальному журналу обслуживания в `operations.sqlite3`. Сеансы и журнал не восстанавливаются.
+
+**EN** Use the server icon as owner to check SQLite and save a verified copy under `ATLAS_DATA/backups`. No automatic pruning. At five copies move an independently verified one off the application disk. A present flag checks file location and size only. Backup completion checks SQLite integrity, foreign keys and attachment hashes. The operations ledger and sessions stay on the original host. Use a local filesystem with atomic rename on Windows or hard-link support on Linux. An interrupted copy can leave a hidden partial file. Do not use it for recovery.
+
+**Pilot rehearsal on 0.4.0** · Use the original approved dedicated origin, an empty private destination, no provider configuration and a matching trusted backup. The origin marker is created before publishing the recovered database. Verify the paused state. Follow [the service procedure](PILOT.md) for the actual cutover.
+
+```sh
+export ATLAS_DATA="$HOME/atlas-pilot-rehearsal"
+export ATLAS_PILOT=1
+export ATLAS_ORIGIN="$approved_private_origin"
+unset ATLAS_CONNECTIONS
+python3 -B storage.py restore "$verified_backup" --pilot-origin "$ATLAS_ORIGIN"
+```
+
+**Пилот** · Для пробного восстановления задайте исходный согласованный HTTPS-адрес, путь к проверенной копии и пустую закрытую папку. Команда закрепляет маркер пилота до публикации БД. Проверьте паузу и идентификаторы карточек. Порядок переключения службы приведён отдельно в [инструкции](PILOT.md).

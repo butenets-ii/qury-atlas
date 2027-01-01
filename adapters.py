@@ -310,3 +310,38 @@ def run(p: str, expected: dict, prompt: str, cancel: Event) -> dict:
                       ensure_ascii=False).encode("utf-8")
     data = _exchange(*provider.connect(), "/v1/responses", body, cancel)
     return _parse(data, provider)
+
+
+def plan(project, request, paused):
+    """Offline planning only. No credential, config file, hostname or user URL is accepted."""
+    from storage import require
+    kind=request.get("kind")
+    allowed={"op","p","kind"}
+    require(kind in ("openai","local"),"Unknown provider plan")
+    reasons=[]
+    if paused or project["paused"] or project["archived"]:
+        reasons.append("paused")
+    if not project["allowed"]:
+        reasons.append("profiles")
+    available=project["budget"]-project["spent"]-project["held"]
+    if kind=="local":
+        require(set(request)==allowed)
+        return dict(kind=kind,enabled=False,available=available,blockers=["noLocalTransport"]+reasons,
+                    contract={"schema":"atlas-local-plan/1","project":project["p"],
+                              "transport":"private-unix-socket","egress":False,"tools":False,
+                              "sharedRuntime":False,"maxInputBytes":MAX_INPUT_BYTES,
+                              "maxOutputTokens":MAX_OUTPUT_TOKENS,"timeoutSeconds":TIMEOUT})
+    allowed.update(("input_limit","input_rate","output_rate"))
+    require(set(request)==allowed and _integer(request.get("input_limit"),32768,10**7)
+            and all(_integer(request.get(k),1,10**10) for k in ("input_rate","output_rate")),
+            "Проверьте лимит и тарифы / Check token limit and rates")
+    policy=_Profile("openai","","",input_limit=request["input_limit"],
+                    input_rate=request["input_rate"],output_rate=request["output_rate"])
+    reserve=policy.cost(policy.input_limit,MAX_OUTPUT_TOKENS)
+    if available<reserve:
+        reasons.append("budget")
+    return dict(kind=kind,enabled=False,available=available,reserve=reserve,
+                blockers=["operator"]+reasons,
+                contract=dict(project=project["p"],kind="openai",allow_network=False,
+                              model="<approved-model>",input_limit=policy.input_limit,
+                              input_rate=policy.input_rate,output_rate=policy.output_rate))

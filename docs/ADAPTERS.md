@@ -16,7 +16,7 @@ New adapters require reviewed code and local failure tests. Keep auth project-sp
 
 Roles and profile labels are independent of accounts. Atlas can save a human-authored summary, export it to another client and record a result with source, role and version. A new assignment does not carry another vendor's session or hidden state. A future ACP client would need explicit capability negotiation. A future MCP integration would grant access only to selected project resources. Neither protocol is active here.
 
-## Office · proposed contract only
+## Future online Office synchronization · proposal
 
 Atlas owns AI assignments, handoffs, decisions, evidence and project access. A linked external application keeps business records and workflow rules. Opening a link is a user-initiated browser action. No synchronization runs in this release.
 
@@ -34,4 +34,4 @@ Future storage must enforce uniqueness on both (project, task) and ExternalKey. 
 
 Atlas хранит поручение и историю передачи. Предметные записи остаются в профильной системе. Для будущей привязки нужны уникальные ключи с обеих сторон, подтверждение полей и версии. Запись в сторонний Office пока отсутствует. Рабочие подключения описаны в [инструкции](PROVIDERS.md).
 
-The first possible Office step is limited to [technical metadata](OFFICE.md). It needs independent read-only grants. Both connections remain absent.
+[Offline import](OFFICE.md) is implemented in 0.4.0. It accepts a narrow technical projection from a file, without network grants. The online operations above remain proposals.

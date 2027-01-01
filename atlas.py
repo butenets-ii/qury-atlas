@@ -16,15 +16,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
 import execution
+import operations
 from storage import (BASE, DATA, VERSION, Problem, api, clean, connect, dump, exclusive,
-                     initialize, require, transaction)
+                     initialize, now, require, transaction)
 
 AUTH = DATA / "local-auth.sqlite3"
 PORT = int(os.environ.get("ATLAS_PORT") or "18861")
 LIMIT = 1450000
 PUBLIC = {"/":("index.html","text/html"),"/app.js":("app.js","text/javascript"),
           "/app.css":("app.css","text/css"),"/mark.svg":("mark.svg","image/svg+xml")}
-READS = {"board","project","task","readSnapshot","zip","download","projectZip","packetZip","previewReply"}
+READS = {"board","project","task","readSnapshot","zip","download","projectZip","packetZip","previewReply","officePreview","officeSample","providerPlan"}
 
 
 def digest(value):
@@ -160,6 +161,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         require(self.server.runtime!="pilot" or op not in ("probe","execute"),
                 "Пилот работает вручную / Manual pilot only",403)
+        if op in ("operations","checkDatabase","createBackup"):
+            return self.respond(operations.handle(self.server,actor,data,execution._fault.is_set()))
         if op=="probe":
             return self.respond(execution.probe(actor,data))
         with transaction(op not in READS) as db:
@@ -207,8 +210,11 @@ def serve(args,origin):
         server.runtime="pilot" if args.pilot else ("container" if args.container else "local")
         server.cookie="__Host-qa" if remote else "qa_"+str(server.server_port)
         initialize()
+        operations.started()
+        server.since=time.monotonic()
+        server.started=now()
         init_auth(origin)
-        print("Qury Atlas",VERSION,origin,flush=True)
+        print("Qury Atlas",VERSION,server.runtime if remote else origin,flush=True)
         if args.open:
             if not webbrowser.open(issue(origin)):
                 print("Browser unavailable. Use python -B atlas.py --issue")

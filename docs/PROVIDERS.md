@@ -1,4 +1,4 @@
-# Qury Atlas 0.3.0 · Подключения к моделям
+# Qury Atlas 0.4.0 · Подключения к моделям
 
 [Контракт задач и Office](ADAPTERS.md) · [Карта проекта](../README.md)
 
@@ -95,3 +95,11 @@
 Ошибки `blocked`, `changed` и `invalid` останавливают подготовку. `forbidden`, `unavailable` и `redirect` обозначают отказ провайдера или запрещённый переход. `network`, `timeout`, `cancelled`, `response` и `usage` требуют проверки результата. Тело ошибки от поставщика не попадает в текст исключения.
 
 Лимит ожидания — 25 секунд отдельно на проверку и генерацию. Отмена через `Event` прекращает локальное ожидание. Если данные уже отправлены, нельзя утверждать, что обработка остановлена. Сервер должен удерживать резерв неопределённого запуска до сверки, исключить повтор и привязать событие к исходной попытке. Удалённая отмена в Responses доступна для фоновых запусков, которые этот адаптер не создаёт. [Ограничение Cancel response](https://developers.openai.com/api/reference/resources/responses/methods/cancel/).
+
+## 0.4.0 · Offline planning / расчёт без подключения
+
+**Team → Estimate reserve** accepts a token cap and current operator-supplied USD rates per million input and output tokens. Atlas uses integer microdollars and rounds the estimate up. The output limit is 1,024 tokens. No prices, network permissions, endpoints, credentials or changes to project policy are stored. An exported draft has `allow_network=false` and cannot be used as a live profile. The current project allowance is distinct from provider limits.
+
+**Команда → Рассчитать резерв** принимает лимит входных токенов и цены за миллион токенов в USD. Оценка округляется вверх до миллионной доли доллара. Цена не загружается автоматически. Черновик не активирует провайдера. В дальнейшем доступен адаптер OpenAI Responses API по инструкции выше, только при отдельном разрешении, ключе проекта, подтверждённом тарифе, бюджете и одобрении конкретного вызова. В режиме пилота подключить его нельзя.
+
+**Local / Локальный интерфейс** · `atlas-local-plan/1` specifies a dedicated project runtime with no tools, no egress and a private Unix socket. This is an offline design preview. No runner, discovery, shared-model access or Unix socket client is enabled. Локальная модель не установлена и не обнаруживается автоматически. Учебный HTTP-стенд не является локальным ИИ.

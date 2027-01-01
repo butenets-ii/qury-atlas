@@ -232,3 +232,21 @@ dialog .formfoot button{min-width:0}
 .verdict{font-size:13px;font-weight:600;margin-top:5px}
 .verdict.void{color:#984232}
 @media(max-width:600px){.dispatch{padding:12px}.dispatch .actions{width:100%}.dispatch button{flex:1 1 135px}}
+
+.health-card,.op-line,.office-row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+.health-card{padding:16px;border-radius:14px;color:#11483e;background:#e7f5ef}
+.health-card strong{display:block;font-size:18px;font-weight:650}
+.ops,.office-list,.office-row>div,.office-ref,.office-intro,.office-empty,.plan{display:grid;gap:8px;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+.ops{gap:13px}.ops h3{margin:0;font-size:17px}
+.op-line,.office-row{padding:10px 0;border-bottom:1px solid var(--line)}
+.op-line small,.office-ref small{display:block}
+.op-line b,.office-row b{color:var(--accent);font-size:13px}
+.op-line .op-error{color:#993b26}
+.office-row>div{min-width:0;gap:4px;flex:1 1 175px}
+.office-ref,.office-empty,.office-intro{padding:16px;background:#f1f6f7;border-radius:13px;margin:12px 0}
+.office-intro h3,.office-empty h3,.plan h3{margin:0}
+.office-intro .pill{justify-self:start}
+.office-ref code,.office-list code,.office-intro code{word-break:break-all;font-size:12px}
+.plan{border-top:1px solid var(--line)}
+.plan .actions,.ops .actions{margin:4px 0}
+@media(max-width:560px){.tabs{flex-wrap:wrap;gap:8px 15px}.office-row{align-items:flex-start}.office-row>div{flex-basis:100%}.op-line{font-size:14px}}

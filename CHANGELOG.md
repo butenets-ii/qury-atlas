@@ -1,5 +1,11 @@
 # Changes
 
+## 0.4.0
+
+- Added offline Office snapshot import, stable bindings, review, conflict detection and optional reference transfer.
+- Added owner diagnostics, checked backup creation, maintenance history, offline provider planning and pilot-aware recovery.
+- Added first-install Linux preflight, dry run, installer and explicit update and rollback procedures. No model or cloud access is bundled.
+
 ## 0.3.0
 
 - Added evidence packets, explicit supersession, frozen reports and idempotent replies with version checks.
@@ -20,4 +26,3 @@ First public distribution based on the original 0.1.0 application.
 ## 0.1.0
 
 Local foundation with a durable task thread, manual handoff, context export, and independent project access checks.
-

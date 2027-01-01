@@ -1,4 +1,4 @@
-# Qury Atlas 0.3.0 · architecture / карта
+# Qury Atlas 0.4.0 · architecture / карта
 
 ```text
 Browser   web/           hash routes, forms, project map, two UI languages
@@ -24,7 +24,7 @@ adapters.py              disabled / local test / optional OpenAI Responses
 
 ## Deployment boundary
 
-The [manual pilot](PILOT.md) uses the same code with loopback binding, an origin marker and a separate service identity. No privileged container interface or Office connection is needed. [Office metadata](OFFICE.md) remains a read-only proposal.
+The [manual pilot](PILOT.md) uses the same code with loopback binding, an origin marker and a separate service identity. No privileged container interface or Office connection is needed. [Office metadata](OFFICE.md) enters through a bounded, owner-approved JSON import. Project bindings and projections use immutable events. An import never calls the source or dispatches an agent. The private operations.sqlite3 sidecar tracks maintenance without putting storage paths or host diagnostics into project history. It is disposable and excluded from database backups.
 
 ## Почему такое устройство
 
@@ -33,4 +33,3 @@ Python и SQLite позволяют начать с одного процесс�
 Приложение не читает файлы по ссылкам. Материал добавляется явной загрузкой и выдаётся как данные. Система хранит поля решений и последнее заключение. Старые сведения остаются в истории. При смене провайдера переносится только проверенная сводка.
 
 [Contract](ADAPTERS.md) · [Operations](DEPLOYMENT.md) · [Recovery](BACKUP-RESTORE.md) · [Security boundary](../SECURITY.md)
-

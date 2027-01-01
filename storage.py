@@ -47,7 +47,7 @@ for table in ("events","snapshots"):
                    " BEGIN SELECT RAISE(ABORT,'append only'); END;\n")
 
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 UPGRADE = """
 CREATE TABLE controls(id INTEGER PRIMARY KEY CHECK(id=1),paused INTEGER NOT NULL);
 INSERT INTO controls VALUES(1,0);
@@ -537,8 +537,20 @@ def api(db,actor,d):
         return dict(ok=True)
     p=clean(d,"p",32,True)
     project=get_project(db,actor,p)
-    if op=="project":
-        return dict(project=project,events=history(db,p))
+    if op in ("project","officePreview","officeApply","officeSample"):
+        import office
+        if op=="project":
+            return dict(project=project,events=history(db,p),office=office.summary(db,p))
+        if op=="officeSample":
+            index=d.get("index")
+            require(type(index) is int and index in (1,2))
+            raw=office.sample(index)
+            return dict(raw=raw,sha256=hashlib.sha256(raw.encode()).hexdigest())
+        require(not project["archived"],"Проект в архиве / Archived project",409)
+        return office.handle(db,project,d)
+    if op=="providerPlan":
+        import adapters
+        return adapters.plan(project,d,db.execute("SELECT paused FROM controls").fetchone()[0])
     if op in ("updateProject","projectFlags","projectZip"):
         require(d.get("rev")==project["rev"],"Обновите проект",409)
         if op=="projectZip":
@@ -571,10 +583,11 @@ def api(db,actor,d):
         return reply(db,project,a,d)
     if op=="task":
         from execution import prompt
+        from office import reference
         events=history(db,p,t)
         c=context(project,a)
         return dict(task=dict(a,files=files(db,p,t),job=job(db,p,t,a["run"])),
-                    events=events,projectRev=project["rev"],decisions=decisions(events),context=c,outbound=prompt(a) if actor=="owner" else "",assignment=assignment(c),assignmentEn=assignment(c,"en"),
+                    events=events,office=reference(db,p,t),projectRev=project["rev"],decisions=decisions(events),context=c,outbound=prompt(a) if actor=="owner" else "",assignment=assignment(c),assignmentEn=assignment(c,"en"),
                     runs=[dict(x) for x in db.execute("SELECT * FROM runs WHERE p=? AND t=? ORDER BY n",(p,t))])
     if op=="download":
         row=db.execute("SELECT name,content,sha256 FROM attachments WHERE p=? AND t=? AND id=?",
@@ -693,17 +706,38 @@ def validate(db):
         project_fields(json.loads(row["doc"]))
 
 
+def publish(stage,dest):
+    # No overwrites. Both names are in the same private directory.
+    if os.name=="nt":
+        os.rename(stage,dest)
+    else:
+        os.link(stage,dest)
+        stage.unlink()
+
+
 def copy_database(source,dest):
     require(source.is_file() and not dest.exists(),"Нужен существующий источник и новый путь копии")
-    with closing(sqlite3.connect(source.resolve().as_uri()+"?mode=ro",uri=True)) as src:
-        with dest.open("xb"):
-            pass
-        with closing(connect(dest)) as target:
-            src.backup(target)
-            validate(target)
+    stage=dest.parent/("."+uid("backup")+".partial")
+    with stage.open("xb"):
+        pass
+    try:
+        with closing(sqlite3.connect(source.resolve().as_uri()+"?mode=ro",uri=True)) as src:
+            with closing(connect(stage)) as target:
+                src.backup(target)
+                validate(target)
+        publish(stage,dest)
+    finally:
+        stage.unlink(missing_ok=True)
 
 
-def maintenance(action,path):
+def maintenance(action,path,pilot_origin=None):
+    if pilot_origin is not None:
+        require(action=="restore" and os.getenv("ATLAS_DATA") and DATA!=BASE/"state"
+                and not os.getenv("ATLAS_CONNECTIONS") and re.fullmatch(
+                r"https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}",pilot_origin),
+                "Pilot restore needs a separate ATLAS_DATA, a dedicated HTTPS origin and no providers")
+    if action=="restore" and os.getenv("ATLAS_PILOT")=="1":
+        require(pilot_origin and pilot_origin==os.getenv("ATLAS_ORIGIN"),"Specify matching --pilot-origin")
     if action=="backup":
         copy_database(DB,path)
         return
@@ -724,7 +758,10 @@ def maintenance(action,path):
                 event(db,row["p"],None,"restore","Восстановление · подключения приостановлены",author="Atlas")
             validate(db)
         require(not DB.exists(),"Целевое хранилище занято")
-        os.rename(stage,DB)
+        if pilot_origin is not None:
+            with (DATA/".atlas-pilot").open("x",encoding="ascii") as f:
+                f.write(pilot_origin)
+        publish(stage,DB)
 
 
 if __name__=="__main__":
@@ -732,7 +769,14 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("action",choices=("backup","restore"))
     parser.add_argument("file",type=Path)
+    parser.add_argument("--pilot-origin",help="Pin restored pilot state to its approved private HTTPS origin")
     args=parser.parse_args()
-    maintenance(args.action,args.file.resolve())
+    if args.action=="backup" and args.pilot_origin is not None:
+        parser.error("--pilot-origin requires restore")
+    if args.action=="backup" and DB.is_file():
+        from operations import operator_backup
+        operator_backup(args.file.resolve())
+    else:
+        maintenance(args.action,args.file.resolve(),args.pilot_origin)
     print("OK",args.action)
 

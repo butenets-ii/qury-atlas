@@ -44,7 +44,7 @@ def start():
         stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf-8",
         creationflags=subprocess.CREATE_NO_WINDOW)
     line=proc.stdout.readline()
-    assert line.startswith("Qury Atlas 0.3.0 http://127.0.0.1:"),line
+    assert line.startswith("Qury Atlas 0.4.0 http://127.0.0.1:"),line
     address=line.split()[-1]
     try:
         yield
@@ -93,6 +93,8 @@ def access():
     send("task",403,cookie=viewer,p="P-STUDIO",t="T-101")
     send("zip",403,cookie=viewer,p="P-STUDIO",t="T-101",rev=1)
     send("note",403,cookie=viewer,p="P-FIELD",t="T-201",rev=1,run=1,text="x")
+    for op in ("operations","createBackup","checkDatabase","officeSample","officePreview","officeApply","providerPlan"):
+        send(op,403,cookie=viewer,p="P-FIELD")
     send("task",404,cookie=owner,p="P-FIELD",t="T-101")
     send("newTask",400,cookie=owner,p="P-FIELD",title="test",profile="Astra",role="QA",
          status="В работе",deps=["T-101"])
@@ -123,10 +125,27 @@ if __name__=="__main__":
         sys.path.insert(0,str(ROOT))
         import atlas
         assert atlas.DATA==work/"state"
-        for f in ["atlas.py","storage.py","adapters.py","execution.py","handoff.py","Start-Atlas.cmd"]:
+        for f in ["atlas.py","storage.py","adapters.py","execution.py","handoff.py","office.py","operations.py","Start-Atlas.cmd"]:
             shutil.copy2(ROOT/f,work/f)
         shutil.copytree(ROOT/"web",work/"web")
-        if "--preview" in sys.argv:
+        if "--operations" in sys.argv:
+            with (work/"web/app.js").open("ab") as f:
+                f.write((TESTS/"ops.js").read_bytes())
+            with start():
+                old=access()
+                browser(1440,"operations","ops-ok")
+            shutil.copyfile(ROOT/"web/app.js",work/"web/app.js")
+            with (work/"web/app.js").open("ab") as f:
+                f.write(b'\nsetTimeout(()=>location.hash="project/P-STUDIO/office",850);\n')
+            with start():
+                send("board",401,cookie=old)
+                if "--preview" in sys.argv:
+                    browser(1400,"office")
+                shutil.copyfile(ROOT/"web/app.js",work/"web/app.js")
+                with (work/"web/app.js").open("ab") as f:
+                    f.write((TESTS/"ops.js").read_bytes())
+                browser(500,"ops-phone","ops-restart-ok")
+        elif "--preview" in sys.argv:
             with start():
                 browser(1460,"desktop")
                 browser(500,"phone")
