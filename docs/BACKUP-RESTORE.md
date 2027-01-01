@@ -1,4 +1,10 @@
-# Qury Atlas 1.0.0 · Копия и восстановление / Backup and restore
+# Qury Atlas 1.1.0 · Копия и восстановление / Backup and restore
+
+## 1.1.0
+
+**RU** Схема 3 сохранена. Создайте и [проверьте резерв](RECOVERY.md) перед обновлением. В отдельной восстановленной копии выполнение приостановлено, прерванные учебные проверки отменены, допуски не восстанавливаются. Для возврата сохраните новые записи отдельно и восстановите прежнюю копию в пустой каталог средствами версии 1.0.0. Старое приложение не понимает очередь 1.1.0.
+
+**EN** Schema 3 is retained. [Verify a backup](RECOVERY.md) before upgrading. A restored workspace is paused. Pending tests are cancelled and approvals do not survive. To roll back, preserve newer data separately and restore the pre-upgrade backup with 1.0.0 in an empty folder. Earlier versions cannot interpret the new test queue.
 
 ## 1.0.0
 

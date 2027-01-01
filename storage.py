@@ -47,7 +47,7 @@ for table in ("events","snapshots"):
                    " BEGIN SELECT RAISE(ABORT,'append only'); END;\n")
 
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 UPGRADE = """
 CREATE TABLE controls(id INTEGER PRIMARY KEY CHECK(id=1),paused INTEGER NOT NULL);
 INSERT INTO controls VALUES(1,0);
@@ -495,6 +495,9 @@ def board(db,actor):
         register=Register(db,obj) if actor=="owner" else None
         from reply_merge import review_index
         pending=review_index(db,p) if register else {}
+        if actor=="owner":
+            import permits
+            obj["trial"]=permits.budget(db,p)
         obj["tasks"]=[]
         refs={}
         for ev in db.execute("""SELECT t,meta FROM events WHERE p=? AND kind='officeStatus'
@@ -566,6 +569,8 @@ def project_archive(db,project):
 
 
 def suspend(db,p=None):
+    import permits
+    permits.stop_waiting(db,p)
     statement="UPDATE jobs SET state='cancelling' WHERE state='running'"
     if p is None:
         db.execute(statement)
@@ -716,6 +721,11 @@ def api(db,actor,d):
             require(doc["budget"]>=project["spent"]+project["held"],"Сумма меньше расходов и резерва")
         if doc["paused"]:
             suspend(db,p)
+        import permits
+        original=json.loads(db.execute("SELECT doc FROM projects WHERE p=?",(p,)).fetchone()[0])
+        if "trial" in original:
+            doc["trial"]=permits.policy(original["trial"])
+        permits.stop_waiting(db,p)
         db.execute("UPDATE projects SET doc=?,rev=rev+1 WHERE p=?",(dump(doc),p))
         event(db,p,None,"project","Изменены свойства проекта",doc)
         return dict(p=p)
@@ -847,6 +857,8 @@ def initialize():
 
 
 def recover(db):
+    import permits
+    permits.stop_waiting(db)
     # No network operation may be reissued automatically, even after an unclean exit.
     for r in db.execute("SELECT * FROM jobs WHERE state IN ('running','cancelling')").fetchall():
         db.execute("UPDATE controls SET paused=1")
@@ -873,7 +885,11 @@ def validate(db):
         require(db.execute("SELECT count(*) FROM controls").fetchone()[0]==1)
     for row in db.execute("SELECT p,doc FROM projects"):
         require(re.fullmatch(r"P-[A-Z0-9-]+",row["p"]))
-        project_fields(json.loads(row["doc"]))
+        fields=json.loads(row["doc"])
+        project_fields(fields)
+        if "trial" in fields:
+            import permits
+            permits.policy(fields["trial"])
 
 
 def publish(stage,dest):

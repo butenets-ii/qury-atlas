@@ -127,3 +127,11 @@ The [ICS export](CALENDAR.md) is a local download. It needs no account, subscrip
 Linux builds set SO_REUSEADDR for immediate restart after shutdown. A test of the candidate found 15 TIME_WAIT sockets, no listener and a failed restart on the same port. No SO_REUSEPORT is set. A live listener still blocks startup. Other platforms keep their existing behavior. A one-time wait may be necessary when switching from an older Linux version.
 
 Граница выпуска — локальная работа одного владельца и ручная передача. Модели, публикация сервера и доступ к рабочим Office требуют отдельного допуска. Новый запуск на Linux после закрытия HTTP-соединений использует тот же порт. Если порт занят другим процессом, Atlas прекращает запуск.
+
+## 1.1.0 · One-use approval and local checks
+
+Keep schema 3. Only the owner enables test runners and sets a cumulative limit in a local project property. Model IDs for these pure functions determine their fixed cost. Completed test jobs count as units, never currency. The transfer validator checks both ends of each fixture job. Import omits the local policy and access rights.
+
+Review tickets live only in memory. The server binds them to the authenticated session, project revision, assignment, dependency revisions, exact brief and execution policy. The work queue preserves one job per assignment. Delay only the fixtures to give the owner time to cancel. A fixture has no external side effect, so an interrupted test can safely release its hold. An ambiguous network outcome stays on hold until reconciled.
+
+Никакого автоматического выбора запасного исполнителя. При смене маршрута нужен новый допуск. Локальная модель и источник Office требуют отдельного разрешения.

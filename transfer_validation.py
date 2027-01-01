@@ -151,6 +151,8 @@ def validate(data, blobs, *, rehearsal=False):
     check(len(snapshots) == sum(d["snapshot"] for d in cards.values()))
     for t, d in cards.items():
         check(all(runs[t,d["run"]][k] == d[k] for k in ("profile","role")))
+    fixtures={}
+    assignments=set()
     for row in data["jobs"]:
         keys(row, "id p t n state kind model created finished reserve cost error")
         identifier(row["id"], "J")
@@ -158,6 +160,14 @@ def validate(data, blobs, *, rehearsal=False):
         check(st.money(row,"reserve") >= 0 and st.money(row,"cost") >= 0 and not row["error"])
         when(row["created"])
         when(row["finished"])
+        assignment=(row["t"],row["n"])
+        check(assignment not in assignments)
+        assignments.add(assignment)
+        if row["kind"]=="fixture":
+            from permits import UNITS
+            check(row["model"] in UNITS and row["reserve"]==row["cost"]==0 and
+                  row["state"] in ("completed","settled"))
+            fixtures[row["id"]]=row
         jobs[row["id"]] = row["t"]
     seen = set()
     for row in data["attachments"]:
@@ -169,6 +179,34 @@ def validate(data, blobs, *, rehearsal=False):
         seen.add((row["t"],row["sha256"]))
     check(set(blobs) == set(attachments) and sum(map(len,blobs.values())) <= 32*MIB)
     journal(data["events"],p,cards,snapshots,runs,attachments,jobs)
+    # Imported jobs retain history, never local permission. The model ID fixes
+    # the unit cost. Require a single queue record and matching final entry.
+    pending=set()
+    done=set()
+    for e in data["events"]:
+        if e["kind"] not in ("execute","cancelJob","settle","jobResult","jobUnknown"):
+            continue
+        m=e["meta"]
+        jid=m["id"]
+        if jid not in fixtures:
+            check(m.get("kind")!="fixture" and not m.get("fixture"))
+            continue
+        row=fixtures[jid]
+        price=UNITS[row["model"]]
+        check(m["model"]==row["model"] and m["run"]==row["n"] and jid not in done)
+        if e["kind"]=="execute":
+            check(jid not in pending and m["kind"]=="fixture" and m["reserve"]==0 and
+                  integer(m["reservedUnits"]) and m["reservedUnits"]==price and
+                  re.fullmatch("[0-9a-f]{64}",m["scope"]))
+            pending.add(jid)
+        else:
+            check(jid in pending and m["cost"]==0 and integer(m["usedUnits"],0))
+            if row["state"]=="completed":
+                check(e["kind"]=="jobResult" and m["kind"]=="fixture" and m["usedUnits"]==price)
+            else:
+                check(e["kind"]=="settle" and m["fixture"] is True and m["usedUnits"]==0)
+            done.add(jid)
+    check(done==set(fixtures))
 
 
 def journal(events,p,cards,snapshots,runs,attachments,jobs):

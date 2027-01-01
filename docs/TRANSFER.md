@@ -1,4 +1,4 @@
-# Перенос одного проекта / Transfer one project · 1.0.0
+# Перенос одного проекта / Transfer one project · 1.1.0
 
 **RU** Выберите один основной экземпляр. Перенос не синхронизирует проекты. Изменённый пакет с уже существующим ID вызывает конфликт. Для обмена одной задачей используйте [пакет передачи](HANDOFF.md). Предел в 500 задач включает архив.
 
@@ -8,7 +8,7 @@
 
 ## RU
 
-**Задача** — добавить один проект в другой Atlas, сохранив его историю и оставив исходный экземпляр на месте. Используйте две установки 1.0.0 в разных каталогах данных. Для пробы подойдёт новый пустой получатель с `ATLAS_EMPTY=1` и другим свободным портом. Войдите как владелец. Для двух локальных установок используйте разные профили браузера, поскольку cookie одного хоста могут быть общими для разных портов.
+**Задача** — добавить один проект в другой Atlas, сохранив его историю и оставив исходный экземпляр на месте. Используйте две установки 1.1.0 в разных каталогах данных. Для пробы подойдёт новый пустой получатель с `ATLAS_EMPTY=1` и другим свободным портом. Войдите как владелец. Для двух локальных установок используйте разные профили браузера, поскольку cookie одного хоста могут быть общими для разных портов.
 
 1. Завершите или сверьте запуски. В проекте выберите **Перенести проект**. Сверьте ID, редакцию, число задач, решений и список вложений. Внешние пути и URL останутся текстом. Если файл нужен в копии, загрузите его в карточку до экспорта. «Отчёт ZIP» предназначен для чтения. ZIP одной задачи, резерв SQLite и снимок Office для импорта проекта не подходят.
 2. Проверьте всю историю и вложения. Архив содержит их открытым текстом и исходными байтами. Проверка блокирует некоторые известные ключи и контакты, но не распознаёт все имена, адреса и содержимое PDF или изображений. Если есть сомнения, отмените экспорт. Явно подтвердите состав и нажмите **Скачать частный ZIP**. Не выкладывайте архив на GitHub.
@@ -29,7 +29,7 @@
 
 ## EN
 
-**Goal** — add a single project to a second Atlas without removing the original. Use two 1.0.0 instances with independent data directories. For a trial, initialize the destination with `ATLAS_EMPTY=1` and a different free port. Sign in as owner. Use distinct browser profiles on the same host because ports can share cookies.
+**Goal** — add a single project to a second Atlas without removing the original. Use two 1.1.0 instances with independent data directories. For a trial, initialize the destination with `ATLAS_EMPTY=1` and a different free port. Sign in as owner. Use distinct browser profiles on the same host because ports can share cookies.
 
 1. Finish or reconcile runs. Choose **Transfer project**. Check the ID, revision, task counts, decisions and attachment list. Paths and links remain text. Upload required files to cards before export. Report ZIPs, handoff packets, SQLite backups and Office snapshots serve different purposes.
 2. Review all history and files. This unencrypted ZIP contains full text and uploaded bytes. Filtering covers some credential patterns and contact details. Names, addresses and information inside PDFs or images can escape detection. Cancel if in doubt. Confirm the review, choose **Download private ZIP** and keep the archive out of public repositories.

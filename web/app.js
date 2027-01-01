@@ -528,7 +528,7 @@ function overview(page){
     return `<div class="title"><div><h1>${queue?tr("Очередь","Queue"):tr("Все задачи","All tasks")}</h1>
       ${queue?`<p>${tr("Сначала показаны задачи с выполненными зависимостями. Автозапуск выключен.","Tasks with completed dependencies appear first. Automatic runs are off.")}</p>`:""}</div>
       ${projects().length?createTask():B.owner?createProject():""}</div>
-      <section class="panel"><div class="panelhead"><h2>${queue?tr("Готовы к работе","Ready to start"):tr("Задачи проектов","Project tasks")}</h2>${filters(true,queue)}</div>
+      ${queue?trialQueue(items):""}<section class="panel"><div class="panelhead"><h2>${queue?tr("Готовы к работе","Ready to start"):tr("Задачи проектов","Project tasks")}</h2>${filters(true,queue)}</div>
       ${queue?queueRows(items):rows(items)}</section>`;
   }
   if(!B.projects.length&&!search)return welcome();
@@ -542,7 +542,7 @@ function overview(page){
     ${issues.map(([p,t])=>`<a href="#${taskURL(p,t)}"><small>${esc(p.name)} · ${esc(t.t)}</small><strong>${esc(t.questions||t.title)}</strong><span>${esc(t.next)}</span></a>`).join("")||empty(tr("Открытых блокеров нет","No open blockers"))}</section></div>`;
 }
 function queueRows(items){
-  const q=items.filter(([,t])=>t.status===B.states[0]);
+  const q=items.filter(([,t])=>t.status===B.states[0]&&!locked(t));
   const ready=([p,t])=>t.deps.every(id=>p.tasks.some(x=>x.t===id&&closed(x)));
   return rows(q.filter(ready))+`<div class="panelhead"><h2>${tr("Ожидают зависимости","Waiting for dependencies")}</h2></div>`+rows(q.filter(x=>!ready(x)));
 }
@@ -569,12 +569,12 @@ function eventBody(e){
     case "confirm":return "Confirmed complete";
     case "edit":return "Task updated";
     case "reopen":return "Returned to queue";
-    case "execute":return "One run authorized";
+    case "execute":return m.kind==="fixture"?"Test queued":"One run authorized";
     case "cancelJob":return "Cancellation requested";
     case "jobUnknown":return "Review the result and cost before continuing.";
     case "pause":return e.body==="Общая пауза"?"All runs paused":"Global pause lifted";
     case "probe":return m.ok?"Connection checked":e.body;
-    case "settle":return "Owner verified the cost · "+usd(m.cost);
+    case "settle":return m.fixture?"Test cancelled":"Owner verified the cost · "+usd(m.cost);
     default:return e.body;
   }
 }
@@ -602,9 +602,9 @@ function timeline(items){
     }
     if(!T&&e.t)details+=link(taskURL(P,e),e.t+" →","link");
     if(e.kind==="project"||e.kind==="create")details+=`<details><summary>${tr("При сохранении","Saved values")}</summary><pre>${esc(JSON.stringify(m,null,2))}</pre></details>`;
-    const name=e.kind==="jobResult"&&m.kind==="test"?tr("Проверка адаптера · без модели","Adapter test · no model"):eventName(e.kind);
+    const name=e.kind==="jobResult"&&m.kind==="fixture"?tr("Тест · без модели","Test · no AI"):e.kind==="jobResult"&&m.kind==="test"?tr("Проверка адаптера · без модели","Adapter test · no model"):eventName(e.kind);
     const run=D.runs?.find(r=>r.n===m.run);
-    const info=[m.run?"№"+m.run:"",m.profile||run?.profile,m.role||run?.role,m.model||run?modelName(m.model||runModel(run)):"",m.version,m.cost!=null?usd(m.cost):""].filter(Boolean).join(" · ");
+    const info=[m.run?"№"+m.run:"",m.profile||run?.profile,m.role||run?.role,m.model||run?modelName(m.model||runModel(run)):"",m.version,m.usedUnits!=null?m.usedUnits+" "+trialUnit():m.cost!=null?usd(m.cost):""].filter(Boolean).join(" · ");
     return `<div id="event-${esc(e.id)}" class="entry ${esc(e.kind)}"><div class="meta"><b>${esc(e.author)}</b><span>${e.kind==="handoff"?icon("swap",16):""} ${esc(name)}</span><time datetime="${esc(e.at)}">${stamp(e.at)}</time></div>
       <div class="text">${esc(eventBody(e))}</div>${m.newRun&&e.kind==="handoff"?`<div class="transfer">${icon("arrow",16)} ${esc(["№"+m.newRun,modelName(m.newModel)].join(" · "))}</div>`:""}<small>${esc(info)}</small>${m.evidence&&e.kind!=="ownerRequest"?evidenceLink(m.evidence,task):""}${details}</div>`;
   }).join("")||empty(tr("Пока нет записей","No entries yet"));
@@ -895,7 +895,86 @@ function project(tab){
     <section class="panel">${content}</section>`;
 }
 
+const trialTitle=()=>tr("Тестовые исполнители","Test runners");
+const trialName=m=>m==="fixture-a"?tr("Проверка контекста","Context check"):tr("Проверка передачи","Handoff check");
+const trialCost=m=>m==="fixture-a"?1:2;
+const trialWhy=m=>m==="fixture-a"?tr("Цель, критерии и следующий шаг","Goal, criteria and next step"):tr("Решение, версия и прошлый результат","Decision, version and previous result");
+const trialUnit=()=>tr("уч. ед.","test units");
+const trialActive=t=>t.job?.kind==="fixture"&&locked(t);
+function trialBalance(s){
+  return `<div class="trial-budget"><b>${s.spent} / ${s.limit} ${trialUnit()}</b>
+    <meter min="0" max="${Math.max(s.limit,1)}" value="${s.spent+s.held}"></meter>
+    <small>${tr("В резерве","Held")} ${s.held} · ${tr("Осталось","Available")} ${Math.max(0,s.limit-s.spent-s.held)}</small></div>`;
+}
+function cancelTrial(p,t){
+  return btn("trialCancel",tr("Отменить тест","Cancel test"),"close","",p.p+"/"+t.t+"/"+t.job.id);
+}
+function trialQueue(items){
+  const active=items.filter(([,t])=>trialActive(t));
+  if(!B.owner||!active.length)return "";
+  return `<section class="trial-box" id="trial-queue"><h2>${trialTitle()} · ${active.length}</h2>
+    ${active.map(([p,t])=>`<div class="trial-line"><div>${link(taskURL(p,t),t.title,"link")}
+      <small>${esc(p.name)} · ${esc(t.t)} · №${t.run} · ${trialName(t.job.model)} · ${trialCost(t.job.model)} ${trialUnit()}</small></div>
+      ${cancelTrial(p,t)}</div>`).join("")}</section>`;
+}
+function trialPanel(){
+  const s=P.trial,j=T.job;
+  if(!B.owner||B.runtime==="pilot"||!s||T.archived||P.archived||closed(T)||T.model!=="manual"||j&&j.kind!=="fixture")return "";
+  const reason=paused(P)?tr("Запуски приостановлены.","Runs are paused."):
+    !allowed(P).includes(T.profile)?tr("Профиль отключён в проекте.","Profile disabled in this project."):
+    blocked(T)||T.deps.some(id=>!P.tasks.some(t=>t.t===id&&closed(t)))?tr("Закройте зависимости и устраните блокер.","Resolve the blocker and dependencies."):
+    P.tasks.some(t=>t.job?.state==="unknown")?tr("Сначала сверьте расходы.","Reconcile costs first."):
+    !s.enabled.length?tr("Выберите исполнителей и лимит для этого проекта.","Choose runners and set a project limit."):"";
+  const config=btn("trialSettings",tr("Настроить","Configure"),"edit","plain");
+  const intro=`<div class="trial-line"><div class="actions"><strong>${trialTitle()}</strong><span class="trial-tag">${tr("Без модели и сети","No AI or network")} · $0</span></div>${config}</div>`;
+  let content;
+  if(j){
+    content=`<div class="trial-line"><div><b>${jobName(j)} · ${trialName(j.model)}</b><small>${esc(j.id)} · ${esc(T.t)} · №${T.run}</small>
+      ${trialActive(T)?`<small>${tr("Выполнение через 20 с после постановки","Runs 20 s after queuing")} · ${stamp(j.created)}</small>`:
+      `<small>${tr("Для новой проверки используйте «Передать другому ИИ».","Use Hand off to another AI for a new check.")}</small>`}</div>
+      ${trialActive(T)?`<div class="actions">${link("queue",tr("Очередь","Queue"),"link")}${cancelTrial(P,T)}</div>`:""}</div>
+      ${j.state==="completed"&&T.result_run===T.run&&T.result_source?.startsWith("TEST · ")?`<div class="trial-out">${esc(T.result)}</div>`:""}`;
+  }else if(reason){
+    content=`<p>${reason}</p>`;
+  }else{
+    content=`<div class="trial-list">${s.enabled.map(m=>`<div class="trial-option">
+      <div><b>${icon(m==="fixture-a"?"list":"swap",17)} ${trialName(m)}</b>
+      <small>${trialWhy(m)} · ${trialCost(m)} ${trialUnit()}</small></div>
+      ${s.limit-s.spent-s.held>=trialCost(m)?btn("trialPreview",tr("Предпросмотр","Preview"),"arrow","",m):
+       `<small>${tr("Не хватает единиц","Insufficient units")}</small>`}</div>`).join("")}</div>`;
+  }
+  return `<section class="trial-box">${intro}${content}${s.enabled.length||s.spent||s.held?trialBalance(s):""}</section>`;
+}
+function trialSettings(){
+  const s=P.trial;
+  return present("trialSettings",trialTitle(),
+    `<strong>${esc(P.name)} · ${esc(P.p)}</strong>
+    <p>${tr("Проверки работают внутри Atlas. Данные не покидают экземпляр. Учебные единицы не связаны с денежным бюджетом.","Checks run inside Atlas. No data leaves this instance. Test units are separate from monetary budgets.")}</p>
+    <div class="trial-select">${["fixture-a","fixture-b"].map(m=>`<div>${tick("enabled",trialName(m)+" · "+trialCost(m)+" "+trialUnit(),m,s.enabled.includes(m))}<small>${trialWhy(m)}</small></div>`).join("")}</div>
+    <label class="field">${tr("Лимит на весь проект, включая уже потраченные единицы","Project limit including previous usage")}
+    <input type="number" name="limit" min="${s.spent}" max="10000" step="1" required value="${s.limit}" inputmode="numeric"></label>
+    <small>${tr("Снимите обе отметки, чтобы выключить проверки. Нулевой лимит не допускает запуска.","Clear both options to disable checks. A zero limit blocks all runs.")}</small>
+    ${s.held?`<div class="notice paused">${tr("Сохранение отменит ожидающие тесты проекта.","Saving cancels pending tests in this project.")}</div>`:""}`,
+    tr("Сохранить","Save"),{p:P.p,rev:P.rev});
+}
+function trialReview(view){
+  const s=view.scope,r=s.route;
+  const data=JSON.parse(view.prompt.slice(view.prompt.indexOf("\n")+1));
+  const names=tr(["Задача","Роль","Цель","Критерии","Сводка","Факты","Ограничения","Решение","Версия","Результат","Вопросы","Следующий шаг"],
+                 ["Task","Role","Goal","Criteria","Summary","Facts","Limits","Decision","Version","Result","Questions","Next step"]);
+  const fields=["title","role","goal","criteria","summary","facts","limits","decision","version","result","questions","next"];
+  present("trialAllow",tr("Предпросмотр","Preview"),
+    `<div class="trial-review"><span class="trial-tag">${tr("Только тест","Test only")} · $0</span>
+     <h3>${trialName(r.model)}</h3><small>${esc(P.name)} · ${esc(s.t)} · r${s.rev} · №${s.run} · ${esc(s.profile)}</small>
+     <strong>${tr("Резерв","Reserve")} · ${r.reserve} ${trialUnit()}</strong>${trialBalance(view.stats)}</div>
+     <div class="trial-fields">${fields.map((key,i)=>data[key]?`<div><small>${names[i]}</small><p>${esc(data[key])}</p></div>`:"").join("")}</div>
+     <details><summary>${tr("Точный текст задания","Exact input")}</summary><pre>${esc(view.prompt)}</pre></details>
+     <p>${tr("На подтверждение есть 90 секунд. После подтверждения у вас будет 20 секунд на отмену. Тест займёт текущее назначение и запишет результат в эту карточку.","Approve within 90 seconds. Cancel within 20 seconds of approval. The test uses this assignment and records its result in this card.")}</p>
+     ${data.result?`<small>${tr("Прежний результат останется в журнале.","The previous result stays in the timeline.")}</small>`:""}`,
+    tr("Разрешить один раз","Allow once"),{ticket:view.ticket,confirmed:true});
+}
 function jobName(j){
+  if(j.kind==="fixture")return j.state==="completed"?tr("Тест завершён","Test complete"):j.state==="settled"?tr("Тест отменён","Test cancelled"):tr("Тест в очереди","Test queued");
   return {
     running:j.kind==="test"?tr("Проверка адаптера","Testing adapter"):tr("Модель выполняет задание","Model running"),
     cancelling:tr("Запрошена отмена","Cancellation requested"),
@@ -906,6 +985,7 @@ function jobName(j){
 }
 function jobPanel(){
   const j=T.job,c=P.connection;
+  if(j?.kind==="fixture")return "";
   if(!j&&(!T.model||T.model==="manual"||closed(T)||P.archived||T.archived))return "";
   const reason=!c?.enabled||T.model!==c.model?tr("Модель недоступна. Проверьте настройки проекта.","Model unavailable. Check project settings."):
     !allowed(P).includes(T.profile)?tr("Профиль отключён в проекте.","Profile disabled in this project."):
@@ -1265,7 +1345,7 @@ function task(){
   return `<div class="crumb">${link("home",home())} / ${link(projectURL(P),P.name)} / ${esc(P.p)} · ${esc(T.t)}</div>
     <div class="title"><div><h1>${esc(T.title)}</h1><div class="actions">${dot(T.status)}${person(T.profile)}<span>${esc(T.role)} · №${esc(T.run)} · ${esc(modelName(T.model))}</span></div></div>
     <div class="actions">${btn("schedule",tr("Срок и история","Date & history"),"clock","",P.p+"/"+T.t)}${archive}${actions}</div></div>
-    ${archived?`<div class="notice">${P.archived?tr("Проект в архиве","Project archived"):tr("Задача в архиве","Task archived")}</div>`:""}${jobPanel()}
+    ${archived?`<div class="notice">${P.archived?tr("Проект в архиве","Project archived"):tr("Задача в архиве","Task archived")}</div>`:""}${jobPanel()}${trialPanel()}
     ${mergePanel(editable)}
     ${reqPanel(editable)}
     ${handoffPanel(editable)}
@@ -1498,7 +1578,7 @@ function composeReply(record,f){
   toast(tr("Верните JSON в исходную карточку через «Ответ по пакету».","Return the JSON to the original task using Packet reply."));
 }
 dialog.addEventListener("close",()=>{
-  if(!dialog.open&&["readPacket","composeReply"].includes(formState?.op)){formState=null;dialog.replaceChildren()}
+  if(!dialog.open&&["readPacket","composeReply","trialAllow","execute"].includes(formState?.op)){formState=null;dialog.replaceChildren()}
 });
 
 function projectForm(p){
@@ -1558,7 +1638,7 @@ function handoff(){
     field("summary",tr("Сводка","Summary"),T.summary,"area")+field("next",tr("Следующий шаг и сообщение","Next step and message"),T.next,"area")+
     `<details><summary>${tr("Контекст до изменений","Context before edits")}</summary><pre>${esc(assignment())}</pre></details>`,tr("Подтвердить передачу","Confirm handoff"),{...ident(),confirmed:true});
 }
-function executionForm(a){
+async function executionForm(a){
   const c=P.connection,j=T.job,record={...ident(),confirmed:true};
   if(a==="cancelJob")return present(a,tr("Отменить запуск?","Cancel run?"),
     `<p>${tr("Отмена не гарантирует, что провайдер не спишет деньги. При неопределённом итоге резерв останется до сверки.","The provider may still charge for work. The reserve remains until any uncertain outcome is reconciled.")}</p>`,
@@ -1567,14 +1647,17 @@ function executionForm(a){
     `<strong>${esc(j.model)} · ${esc(j.id)}</strong><p>${tr("Проверьте списание у провайдера. Подтверждение зафиксирует сумму и освободит резерв.","Verify the provider charge. Confirmation records this cost and releases the reserve.")}</p>
     <p>${tr("Резерв","Reserve")} ${usd(j.reserve)}</p>`+moneyField("cost",tr("Фактическая стоимость, USD","Actual cost, USD")),
     tr("Подтвердить расход","Confirm cost"),record);
+  const approved=await api("providerPreview",record);
+  if(T?.t!==record.t||T.p!==record.p||T.rev!==record.rev||c.model!==approved.scope.route.model||c.kind!==approved.scope.route.kind||c.reserve!==approved.scope.route.reserve)
+    throw Error(tr("Обновите карточку","Refresh the card"));
   const test=c.kind==="test";
   return present(a,test?tr("Тест адаптера","Adapter test"):tr("Запустить модель?","Run the model?"),
     `<strong>${esc(P.name)} · ${esc(T.t)} · ${esc(c.kind)} / ${esc(c.model)}</strong>
     <p>${test?tr("Это локальная проверка адаптера. ИИ не вызывается.","This local adapter check does not call an AI model."):tr("Задание будет передано внешнему провайдеру. Возможны расходы. Проверьте данные перед отправкой.","The brief will be sent to the external provider and may incur charges. Review it before sending.")}</p>
     <div class="notice"><div><strong>${tr("Резерв","Reserve")} ${usd(c.reserve)}</strong><small>${tr("Доступно до запуска","Available before run")} ${usd(spare(P))}</small></div></div>
     <small>${tr("История, ссылки из поля материалов и вложения исключены. Проверьте содержимое полей.","History, reference links and attachments are excluded. Review these fields.")}</small>
-    <details open><summary>${tr("Данные задания","Task data")}</summary><pre>${esc(D.outbound||assignment())}</pre></details>`,
-    test?tr("Запустить проверку","Run check"):tr("Подтвердить и отправить","Confirm and send"),{...record,reserve:c.reserve});
+    <details open><summary>${tr("Данные задания","Task data")}</summary><pre>${esc(approved.prompt)}</pre></details>`,
+    test?tr("Запустить проверку","Run check"):tr("Подтвердить и отправить","Confirm and send"),{...record,reserve:c.reserve,ticket:approved.ticket});
 }
 
 function saveBlob(blob,name){
@@ -1661,6 +1744,16 @@ async function click(a,k){
       field("source",tr("Источник","Source"),T.profile,"input",120,true)+two(field("version",tr("Версия","Version"),T.version,"input",100,true),field("role",tr("Роль","Role"),T.role,"input",65,true))+
       field("text",tr("Текст или замечание","Response or comment"),"","area",6000,true),tr("Сохранить результат","Save result"),ident());
     case "handoff":return handoff();
+    case "trialSettings":return trialSettings();
+    case "trialPreview":{
+      const ids=ident(),r=await api(a,{...ids,model:k});
+      if(T?.p===ids.p&&T.t===ids.t&&T.rev===ids.rev)trialReview(r);
+      return;
+    }
+    case "trialCancel":{
+      const [p,t,id]=k.split("/");
+      await api(a,{p,t,id});await render();return toast(tr("Тест отменён. Резерв освобождён.","Test cancelled. Reservation released."));
+    }
     case "execute":case "cancelJob":case "settle":return executionForm(a);
     case "attach":return present(a,tr("Прикрепить файл","Attach file"),
       `<label class="field">${tr("Файл до 1 МиБ","File up to 1 MiB")}<input type="file" name="file" required accept=".txt,.md,.csv,.json,.log,.png,.jpg,.jpeg,.pdf"></label>
@@ -1794,6 +1887,8 @@ function micros(s){
   return value;
 }
 async function dataFor(op,record,f){
+  if(op==="trialSettings")return {...record,limit:Number(f.get("limit")),enabled:f.getAll("enabled")};
+  if(op==="trialAllow")return record;
   if(op==="inspectTransfer"||op==="readPacket"){
     const file=f.get("file"),checksum=f.get("checksum").trim().toLowerCase();
     if(op==="readPacket"&&(!file?.size||file.size>10*1024*1024))throw Error(tr("Выберите ZIP до 10 МиБ","Select a ZIP up to 10 MiB"));
@@ -1890,6 +1985,10 @@ document.addEventListener("submit",async e=>{
       return;
     }
     const res=["inspectTransfer","applyTransfer"].includes(op)?await uploadProject(op,data):await api(op,data);
+    if(["trialAllow","trialSettings"].includes(op)){
+      dialog.close();formState=null;await render();
+      return toast(op==="trialAllow"?tr("Тест в очереди. На отмену есть 20 секунд.","Queued. You have 20 seconds to cancel."):tr("Настройки сохранены","Settings saved"));
+    }
     if(op==="prepareRollback")return recoveryReport(res,true);
     if(op==="inspectTransfer")return transferReview(res,data.file);
     if(op==="applyTransfer"){

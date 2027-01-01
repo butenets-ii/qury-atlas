@@ -1,10 +1,10 @@
 <img src="web/mark.svg" width="52" alt="Qury Atlas mark">
 
-# Qury Atlas · 1.0.0
+# Qury Atlas · 1.1.0
 
 **One task, one history, different reviewers.** Keep the original card, decisions and evidence in one primary Atlas. A reviewer can open a single assignment in another Atlas and send back a reply for you to check.
 
-[Русский](README.ru.md) · [First steps](docs/START.md) · [Recovery](docs/RECOVERY.md) · [Transfer a project](docs/TRANSFER.md) · [Security](SECURITY.md) · [Release notes](CHANGELOG.md)
+[Русский](README.ru.md) · [First steps](docs/START.md) · [Test runners](docs/RUNS.md) · [Recovery](docs/RECOVERY.md) · [Transfer a project](docs/TRANSFER.md) · [Security](SECURITY.md) · [Release notes](CHANGELOG.md)
 
 ## Quick start
 
@@ -17,6 +17,12 @@ A new database opens empty. **Create project and task** saves both from one form
 
 [Welcome screen](docs/welcome.png) · [Assignment on a narrow screen](docs/assignment-mobile.png) · [Example projects](tests/preview-en.png)
 
+## Try a local check
+
+As owner, open a manually assigned task with a permitted profile. Under **Test runners → Configure**, allow **Context check** (1 practice unit) and **Handoff check** (2). Set a project limit of 3 for a fresh trial. Select a check, read **Preview** and choose **Allow once** within 90 seconds. The queue gives you 20 seconds to cancel. Results appear on the card. For a second check, choose **Hand off** and approve the new assignment separately.
+
+[How test runners work](docs/RUNS.md) · Off by default and unavailable in `--pilot`. Both checks run in server memory without network access or model inference. Practice units are separate from money. API cost is $0. Office exchange remains manual.
+
 ## Exchange one assignment
 
 1. **Primary Atlas A** · On the original card, choose **Handoff packet**. Review the decisions and selected files. Send the private ZIP through a trusted channel and share its SHA-256 separately.
@@ -25,8 +31,6 @@ A new database opens empty. **Create project and task** saves both from one form
 4. **Back in A** · On the original card, open **Packet reply**, choose the returned file and [review each change](docs/MERGE.md). Check the source independently.
 
 Choose one primary instance for edits. [Project transfer](docs/TRANSFER.md) moves a whole project separately. Neither workflow synchronizes databases.
-
-**Standalone 1.0** supports local work, recovery and manual file exchange, including Office snapshots. Live models and network deployment are outside the [scope of 1.0](docs/ROADMAP.md).
 
 ## Local access
 
@@ -167,19 +171,20 @@ Retain the same environment for subsequent commands. The sample `.env.example` i
 | Mode | Access | Verification |
 | --- | --- | --- |
 | Manual | Always available offline | Browser handoff, restart, import and export |
+| [Test runners](docs/RUNS.md) | Owner approval for one manual assignment | Two local checks with a shared project limit from 0 to 10,000 practice units |
 | Loopback test | Explicit per-project test profile | Tested against a synthetic local HTTP server |
-| OpenAI Responses API | Explicit server configuration, separate key per project, allowed profile, budget and one confirmed request | Transport and billing logic tested locally with a substitute. No live provider or actual billing tested |
+| OpenAI Responses API | Explicit server configuration, separate key per project, allowed profile, budget and one confirmed request | The 1.0 adapter was outside the 1.1 checks. No live model or billing tested |
 | Other assistants and Office | Manual brief and result, user-configured links | No native session transfer, account reuse, ACP/CLI execution or Office synchronization |
 
-There is no autonomous scheduler. A job cannot be submitted twice under the same assignment. A stop request interrupts local waiting. It cannot guarantee remote cancellation. Ambiguous results require reconciliation. Review the exact text before sending. See [provider setup and limitations](docs/PROVIDERS.md).
+There is no autonomous scheduler. A job cannot be submitted twice under the same assignment. Cancelling a queued test or stopping Atlas before it completes releases its practice units. The assignment stays used even after a new sign-in. For external providers a stop request interrupts local waiting. It cannot guarantee remote cancellation. Ambiguous results require reconciliation. Review the exact text before sending. See [provider setup and limitations](docs/PROVIDERS.md).
 
 ## Back up, upgrade, recover
 
-**1.0.0 keeps SQLite schema 3.** Use the complete release. Leave space for the backup, temporary restore and optional rollback copy, including attachments.
+**1.1.0 keeps SQLite schema 3.** Use the complete release. Leave space for the backup, temporary restore and optional rollback copy, including attachments.
 
-1. Stop the old instance. Keep its code and settings. With its original data environment, run `python3 -B storage.py backup new-copy.sqlite3` on Linux or `python -B storage.py backup new-copy.sqlite3` on Windows. Choose a new private file and keep a verified copy separately.
-2. Extract 1.0.0 into a separate directory. Set `ATLAS_DATA` to the existing data directory, including the old `state/` if you used the default. Databases from 0.11.0 and 1.0.0-rc.1 need no schema change. Atlas saves a verified copy before migrating schema 1 or 2.
-3. For rollback, stop 1.0.0 and preserve its database. Use the [restore procedure](docs/START.md) with the matching earlier code (0.11.0 or 1.0.0-rc.1), its compatible pre-upgrade backup and a separate empty directory. Check the restored records before switching. Work after the backup remains in the newer database.
+1. Stop Atlas 1.0.0. Keep its code and settings. With its original data environment, run `python3 -B storage.py backup new-copy.sqlite3` on Linux or `python -B storage.py backup new-copy.sqlite3` on Windows. Choose a new private file and keep a verified copy separately.
+2. Extract 1.1.0 into a separate directory. Set `ATLAS_DATA` to the existing data directory, including the old `state/` if you used the default. A 1.0.0 database needs no schema change. Atlas saves a verified copy before migrating schema 1 or 2.
+3. For rollback, stop 1.1.0 and preserve its database. Use [Atlas 1.0.0 to restore](docs/START.md) the pre-upgrade backup in a separate empty directory. Verify the records before switching. Later edits and test results remain in the 1.1.0 database.
 
 [Recovery procedure](docs/BACKUP-RESTORE.md) · [Private deployment and Docker](docs/DEPLOYMENT.md) · [Contributing and tests](CONTRIBUTING.md)
 

@@ -28,7 +28,8 @@ WITH_REQUESTS = WITH_CHANGES + ("owner_requests.py",)
 WITH_MERGE = WITH_REQUESTS + ("reply_merge.py",)
 WITH_TRANSFER = WITH_MERGE + ("project_transfer.py", "transfer_validation.py")
 WITH_RECOVERY = WITH_TRANSFER + ("recovery.py",)
-RUNTIME = WITH_RECOVERY + ("received.py",)
+WITH_PACKET_READER = WITH_RECOVERY + ("received.py",)
+RUNTIME = WITH_PACKET_READER + ("model_routes.py", "permits.py")
 RELEASE_FILES = {
     "0.3.0": BASE,
     "0.4.0": WITH_OFFICE,
@@ -39,8 +40,9 @@ RELEASE_FILES = {
     "0.9.0": WITH_MERGE,
     "0.10.0": WITH_TRANSFER,
     "0.11.0": WITH_RECOVERY,
-    "1.0.0-rc.1": RUNTIME,
-    "1.0.0": RUNTIME,
+    "1.0.0-rc.1": WITH_PACKET_READER,
+    "1.0.0": WITH_PACKET_READER,
+    "1.1.0": RUNTIME,
 }
 FILES = RUNTIME + ("deploy/" + UNIT, "deploy/pilot-admin.sh", "deploy/atlasctl.py")
 MIB = 1024 * 1024
@@ -110,7 +112,7 @@ def package():
             if sums.get(name) != hashlib.sha256(data).hexdigest():
                 return "mismatch", {}
             content[name] = data  # Stage precisely these verified bytes.
-        if source_version(content["storage.py"]) != "1.0.0":
+        if source_version(content["storage.py"]) != "1.1.0":
             return "mismatch", {}
         return "verified", content
     except (OSError, ValueError):

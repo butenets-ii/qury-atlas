@@ -44,7 +44,7 @@ def start():
         stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf-8",
         creationflags=subprocess.CREATE_NO_WINDOW)
     line=proc.stdout.readline()
-    assert line.startswith("Qury Atlas 1.0.0 http://127.0.0.1:"),line
+    assert line.startswith("Qury Atlas 1.1.0 http://127.0.0.1:"),line
     address=line.split()[-1]
     try:
         yield
@@ -127,10 +127,29 @@ if __name__=="__main__":
         sys.path.insert(0,str(ROOT))
         import atlas
         assert atlas.DATA==work/"state"
-        for f in ["atlas.py","storage.py","adapters.py","execution.py","handoff.py","office.py","operations.py","calendar_export.py","project_changes.py","owner_requests.py","reply_merge.py","project_transfer.py","transfer_validation.py","recovery.py","received.py","Start-Atlas.cmd"]:
+        for f in ["atlas.py","storage.py","adapters.py","execution.py","handoff.py","office.py","operations.py","calendar_export.py","project_changes.py","owner_requests.py","reply_merge.py","project_transfer.py","transfer_validation.py","recovery.py","received.py","permits.py","model_routes.py","Start-Atlas.cmd"]:
             shutil.copy2(ROOT/f,work/f)
         shutil.copytree(ROOT/"web",work/"web")
-        if "--roundtrip" in sys.argv:
+        if "--permits" in sys.argv:
+            os.environ["ATLAS_EMPTY"]="1"
+            app=work/"web/app.js"
+            source=app.read_bytes()
+            fixture=(TESTS/"permits.js").read_bytes()
+            def prepare_step(step):
+                app.write_bytes(source+b"\nconst trialStep="+json.dumps(step).encode()+b";\n"+fixture)
+            with start():
+                cookie=send("login",code=ticket())
+                ids=send("firstProject",cookie=cookie,name="Световая мастерская",title="План света для галереи",
+                         goal="Подобрать освещение для трёх залов",role="Редактор",profile="Astra")
+                send("decision",cookie=cookie,**ids,rev=1,run=1,text="Сохранить мягкий свет в зале графики",version="gallery-2")
+                if "--preview" in sys.argv:
+                    prepare_step("desktop")
+                    browser(1440,"runners")
+                    prepare_step("mobile")
+                    browser(500,"runners-mobile")
+                prepare_step("queue")
+                browser(500,"trial-cancel","trial-ok")
+        elif "--roundtrip" in sys.argv:
             import base64,hashlib
             os.environ["ATLAS_EMPTY"]="1"
             app=work/"web/app.js"

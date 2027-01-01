@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
 import execution
+import permits
 import operations
 from storage import (BASE, DATA, VERSION, Problem, api, clean, connect, dump, exclusive,
                      initialize, now, require, transaction)
@@ -55,6 +56,12 @@ def issue(origin,actor="owner"):
         db.execute("DELETE FROM auth WHERE expires<=?",(time.time(),))
         db.execute("INSERT INTO auth VALUES(?,?,?,?)",(digest(value),"once",actor,int(time.time())+300))
     return origin+"/#login="+value
+
+
+def owner_session(key):
+    with closing(connect(AUTH)) as db:
+        return bool(db.execute("SELECT 1 FROM auth WHERE key=? AND kind='session' AND actor='owner' AND expires>?",
+                               (key,time.time())).fetchone())
 
 
 def identify(value,exchange=False):
@@ -185,12 +192,17 @@ class Handler(BaseHTTPRequestHandler):
         key=current.value if current else ""
         actor=identify(key)
         if op=="logout":
+            self.server.desk.close(key)
             with closing(connect(AUTH)) as db:
                 db.execute("DELETE FROM auth WHERE key=?",(digest(key),))
             return self.respond(dict(ok=True),headers=[self.cookie("")])
+        if op in permits.OPS:
+            require(self.server.runtime!="pilot","Пилот работает вручную / Manual pilot only",403)
+            return self.respond(self.server.desk.handle(actor,key,data))
         if op=="stop":
             require(not self.server.remote and actor=="owner","Остановка недоступна",403)
             execution.shutdown()
+            self.server.desk.close()
             self.respond(dict(ok=True))
             threading.Thread(target=self.server.shutdown,daemon=True).start()
             return
@@ -219,9 +231,8 @@ class Handler(BaseHTTPRequestHandler):
                 result["runtime"]=self.server.runtime
                 if execution._fault.is_set():
                     result["paused"]=True
-        if op=="execute":
-            result=execution.dispatch(result)
-        elif op in ("pauseAll","cancelJob","projectFlags","updateProject"):
+        if op in ("pauseAll","cancelJob","projectFlags","updateProject"):
+            self.server.desk.prune()
             execution.notify()
         if op in ("zip","projectZip","packetZip"):
             name={"zip":"atlas-context.zip","projectZip":"atlas-project.zip","packetZip":"atlas-handoff.zip"}[op]
@@ -265,6 +276,7 @@ def serve(args,origin):
         server.since=time.monotonic()
         server.started=now()
         init_auth(origin)
+        server.desk=permits.Desk(owner_session)
         print("Qury Atlas",VERSION,server.runtime if remote else origin,flush=True)
         if args.open:
             if not webbrowser.open(issue(origin)):
@@ -275,6 +287,7 @@ def serve(args,origin):
             pass
         finally:
             execution.shutdown()
+            server.desk.close()
             with closing(connect(AUTH)) as db:
                 db.executescript("DELETE FROM auth; DELETE FROM service;")
 

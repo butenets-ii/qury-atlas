@@ -13,6 +13,8 @@
 !transfer_validation.py
 !recovery.py
 !received.py
+!model_routes.py
+!permits.py
 !adapters.py
 !execution.py
 !web/

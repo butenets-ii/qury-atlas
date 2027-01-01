@@ -1,4 +1,4 @@
-# Release tree · 1.0.0
+# Release tree · 1.1.0
 
 - [Start here](START.md) · standalone release for local use
   - An empty database by default, one **Create project and task** form, **Load example** only while empty
@@ -59,8 +59,13 @@
   - Optional date, high/normal/low priority, decisions with evidence, file metadata, manual result import
   - Snapshot, handoff, stale-write protection and explicit acceptance
   - Brief ZIP, [evidence packet and verified re-import](HANDOFF.md), full project export
+- [Test runners](RUNS.md) · owner only, disabled by default and unavailable in `--pilot`
+  - Allowed task profile and local checks, one project limit of 0–10,000 practice units
+  - Context check (1 unit) and Handoff check (2 units) in server memory without networking
+  - Exact preview for 90 seconds, explicit one-time approval, 20 seconds to cancel
+  - A used assignment requires a handoff even after cancellation or restart
 - Execution
-  - [1.0 scope and 1.1 proposals](ROADMAP.md) · local use and recovery, manual Office file exchange. Live providers and network deployment require separate validation.
+  - [1.1 scope and future work](ROADMAP.md) · live providers and real Office connections require separate validation.
   - Offline-first manual assignment and private provider readiness calculator
   - Loopback test and opt-in HTTPS adapter
   - Reservation, single submission, pause, cancellation and settlement

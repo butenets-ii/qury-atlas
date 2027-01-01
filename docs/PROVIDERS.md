@@ -1,8 +1,10 @@
-# Qury Atlas 1.0.0 · Подключения к моделям
+# Qury Atlas 1.1.0 · Подключения к моделям / Model access
 
 [Контракт задач и Office](ADAPTERS.md) · [Карта проекта](../README.md)
 
-**Начальное состояние — `blocked`.** В комплекте нет действующих ключей, подключённых моделей и фонового исполнителя провайдера. Учебное назначение роли или ручной импорт результата не подтверждают вызов модели.
+**По умолчанию доступ к моделям закрыт.** [Тестовые исполнители](RUNS.md) работают внутри Atlas без сетевых вызовов. Они включаются владельцем отдельно от провайдеров. Профиль задачи, запись решения и результат проверки не дают полномочий на внешний вызов.
+
+**Models are blocked by default.** The [test runners](RUNS.md) run in memory with a separate practice limit. They require no HTTP fixture or model profile. The existing `test` transport uses a separate loopback HTTP server. The inherited OpenAI adapter was outside the 1.1 checks. No live models or Office services were connected.
 
 | Режим | Что делает Atlas | Как трактовать ответ |
 |---|---|---|
@@ -10,7 +12,25 @@
 | `test` | Обращается к согласованному локальному HTTP-стенду | Синтетический ответ, расходы $0 |
 | `openai` | После проверки прав, лимита и однократного согласования вызывает официальный Responses API по HTTPS | Подтверждение генерации требует полного ответа провайдера и счётчиков токенов |
 
-Проверка синтетического профиля пройдена на Windows с Python 3.11. Для проверки ветки OpenAI в тесте транспорт HTTPS заменён соединением с временным локальным стендом. Авторизация в действующем аккаунте, внешняя сеть, TLS с OpenAI, реальная генерация и списание средств не проверялись. Наличие подписки в чате не подтверждает доступ к API.
+В 1.1.0 адаптер OpenAI Responses из выпуска 1.0 не проверяли. Ранее тест его логики использовал подмену транспорта на локальный HTTP-стенд. Доступ к действующему аккаунту, TLS с внешним провайдером, генерация и оплата не подтверждены. Наличие подписки в чате не подтверждает доступ к API.
+
+## Local adapter contract · proposed / Проект контракта локального адаптера
+
+This design is for a future adapter. Atlas 1.1.0 has no local inference client, model discovery or automatic failover. The [test runners](RUNS.md) need none of these permissions.
+
+1. **Identity and isolation.** Register a primary and an optional backup for one project. Pin each runtime identity, model ID, version, mode and configuration fingerprint. Use a separate unprivileged process or container per project with its own OS identity, private socket and scoped secrets. The worker has no access to Atlas storage, other projects, host keys or a container control socket.
+2. **Network and capabilities.** Deny outbound traffic by default. Allow only the configured local channel and verify the peer before dispatch. Allowlist the exact model, operations and input fields. Reject unknown IDs and unsupported tools. No shell, arbitrary paths, web-supplied endpoints or credentials. Set memory, CPU, output and time limits.
+3. **Preview and authorize.** The server verifies owner, project grant, task, revision, assignment, pauses, permissions and available budget. Bind a short-lived one-use approval to the exact reviewed payload digest, project, task, assignment, runtime identity, model, limits and mode. Recheck at dispatch. Switching to a backup or changing any bound value requires a fresh preview and explicit owner approval.
+4. **Reserve and dispatch once.** Persist the attempt ID and conservative reservation before submission. Track actual usage separately from practice units. Block when permission, cost bounds or capacity are unknown. Return bounded text, usage and status as data. Log the chosen identity, outcome and reservation changes without prompt bodies or secrets.
+5. **Stop safely.** Distinguish a confirmed cancellation before dispatch from an unknown outcome after dispatch. For an unknown outcome, retain the reservation, block retry and fallback and reconcile the original attempt before any new approval. A timeout, lost connection or restart cannot prove the worker stopped.
+
+Проект будущего адаптера. В 1.1.0 нет клиента локальной модели, автоматического поиска или переключения при сбое.
+
+1. **Изоляция.** Для проекта зафиксировать основной и при необходимости запасной исполнитель, их идентификаторы, версии модели, режимы и отпечатки конфигураций. Использовать отдельный непривилегированный процесс или контейнер с собственной системной учётной записью и закрытым сокетом. Исключить доступ к базе Atlas, другим проектам, ключам хоста и управлению контейнерами.
+2. **Доступ.** Запретить исходящие соединения по умолчанию. Разрешить только заданный локальный канал с проверкой исполнителя. Явно перечислить модели, операции и поля входа. Заблокировать произвольные пути, адреса, команды и неподдерживаемые инструменты. Ограничить время, память, процессор и объём вывода.
+3. **Разрешение.** На сервере сверить владельца, проект, карточку, редакцию, назначение, паузы, права и бюджет. Привязать краткосрочное однократное разрешение к ним, хешу просмотренных данных, исполнителю, модели, режиму и лимитам. Повторить сверку перед отправкой. Смена исполнителя, включая переход на запасного, или изменение условий требует нового предпросмотра и явного разрешения владельца.
+4. **Резерв.** До единственной отправки сохранить ID попытки и резерв по верхней границе затрат. Не смешивать реальные расходы с учебными единицами. Неизвестные права, стоимость или доступные ресурсы блокируют отправку. Ответ ограничить текстом, расходом и статусом. В журнале оставить исполнителя, итог и движение резерва без содержимого запроса и секретов.
+5. **Неизвестный исход.** Если после отправки пропала связь, истёк срок ожидания или перезапустился сервер, нельзя считать выполнение отменённым. Удерживать резерв, исключить повтор и переход на запасного исполнителя. Сначала сверить исходную попытку, затем запросить новое разрешение.
 
 ## Как выбрать профиль
 
@@ -96,10 +116,10 @@
 
 Лимит ожидания — 25 секунд отдельно на проверку и генерацию. Отмена через `Event` прекращает локальное ожидание. Если данные уже отправлены, нельзя утверждать, что обработка остановлена. Сервер должен удерживать резерв неопределённого запуска до сверки, исключить повтор и привязать событие к исходной попытке. Удалённая отмена в Responses доступна для фоновых запусков, которые этот адаптер не создаёт. [Ограничение Cancel response](https://developers.openai.com/api/reference/resources/responses/methods/cancel/).
 
-## 0.4.0 · Offline planning / расчёт без подключения
+## Offline planning / Расчёт без подключения
 
 **Team → Estimate reserve** accepts a token cap and current operator-supplied USD rates per million input and output tokens. Atlas uses integer microdollars and rounds the estimate up. The output limit is 1,024 tokens. No prices, network permissions, endpoints, credentials or changes to project policy are stored. An exported draft has `allow_network=false` and cannot be used as a live profile. The current project allowance is distinct from provider limits.
 
 **Команда → Рассчитать резерв** принимает лимит входных токенов и цены за миллион токенов в USD. Оценка округляется вверх до миллионной доли доллара. Цена не загружается автоматически. Черновик не активирует провайдера. В дальнейшем доступен адаптер OpenAI Responses API по инструкции выше, только при отдельном разрешении, ключе проекта, подтверждённом тарифе, бюджете и одобрении конкретного вызова. В режиме пилота подключить его нельзя.
 
-**Local / Локальный интерфейс** · `atlas-local-plan/1` specifies a dedicated project runtime with no tools, no egress and a private Unix socket. This is an offline design preview. No runner, discovery, shared-model access or Unix socket client is enabled. Локальная модель не установлена и не обнаруживается автоматически. Учебный HTTP-стенд не является локальным ИИ.
+**Local / Локальный интерфейс** · `atlas-local-plan/1` specifies a dedicated project runtime with no tools, no egress and a private Unix socket. This is an offline design preview. No inference service, discovery, shared-model access or Unix socket client is enabled. Локальная модель не установлена и не обнаруживается автоматически. Учебный HTTP-стенд не является локальным ИИ.

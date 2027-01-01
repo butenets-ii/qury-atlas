@@ -623,3 +623,27 @@ dialog:has(.recovery){width:min(600px,95vw)}
  .launch-foot a{width:100%;margin-left:25px}
  .received .file-receive{gap:0}.received-head,.received-decision{padding:12px}
 }
+
+.trial-box{display:grid;gap:14px;padding:16px 20px;border:1px solid #cddfdc;background:linear-gradient(106deg,#f4fbf7,#fff 72%);border-radius:16px;margin:0 0 17px}
+.trial-line,.trial-option,.trial-budget{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.trial-line small,.trial-option small,.trial-select small,.trial-review small{display:block;margin:4px 0 0}
+.trial-tag{display:inline-block;border-radius:6px;background:#dff1eb;color:#125b50;font-size:12px;font-weight:650;padding:5px 9px}
+.trial-box p,.trial-review,.trial-fields p,.trial-out{font-size:14px}
+.trial-box p,.trial-field small{color:var(--muted)}
+.trial-list,.trial-select,.trial-review,.trial-fields{display:grid;gap:10px}
+.trial-list{grid-template-columns:repeat(auto-fit,minmax(min(350px,100%),1fr))}
+.trial-option,.trial-select>div{padding:13px 15px;border-radius:12px;background:white;border:1px solid #dbe8e4}
+.trial-option b{color:#15594d;font-size:14px}
+.trial-option svg{margin-right:3px}
+.trial-option button{color:var(--accent);min-height:36px;padding:7px 10px;font-size:13px}
+.trial-select label.tick{margin:0}
+.trial-select>div:has(:checked){background:#f0faf6;border-color:#67a895}
+.trial-select small{padding-left:25px}
+.trial-review,.trial-out{border-radius:12px;padding:15px;background:#eef7f4;white-space:pre-wrap}
+.trial-review{justify-items:start;white-space:normal}
+.trial-fields p{white-space:pre-wrap}
+.trial-budget{width:100%;color:#345b54;font-size:13px}
+.trial-budget meter{flex:1;min-width:62px;height:12px}
+.trial-budget meter::-webkit-meter-optimum-value{background:#2b8978}
+.trial-budget meter::-webkit-meter-bar{border:none;background:#dceae6}
+@media(max-width:650px){.trial-box{padding:14px}.trial-line{gap:7px}.trial-option button{width:100%}.trial-budget{gap:6px}.trial-budget small{width:100%}.trial-review{padding:12px}}

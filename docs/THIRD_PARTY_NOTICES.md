@@ -1,4 +1,8 @@
-# Qury Atlas 1.0.0 — сторонние компоненты и первоисточники
+# Qury Atlas 1.1.0 — сторонние компоненты и первоисточники
+
+## 1.1.0
+
+The approval queue, two deterministic fixtures and sample screenshots are original Atlas work under MIT. The checks use the Python standard library and the existing browser UI. No models, provider SDKs or third-party assets are bundled.
 
 ## 1.0.0
 

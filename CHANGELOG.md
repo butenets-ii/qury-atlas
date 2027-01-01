@@ -1,5 +1,11 @@
 # Changes
 
+## 1.1.0 · Test runners
+
+- Add two opt-in [in-process checks](docs/RUNS.md), one-use preview approval, a 20-second cancellation window and separate project limits in test units.
+- Check the session, assignment, dependencies, policy, price and payload again before use. Existing configured provider runs now require a fresh provider preview. No authorization tickets are exported.
+- Keep job and decision history across handoff and transfer. On restart, release interrupted test reservations without replay. Uncertain network calls still require reconciliation.
+
 ## 1.0.0 · Standalone
 
 - Promote the local single-owner workflow after a Linux installation, task exchange and detached restore. No schema or provider changes.

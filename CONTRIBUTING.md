@@ -26,3 +26,6 @@ Run `python -B tests/check_transfer.py` and, on Windows with Edge, `python -B te
 ## Recovery rehearsal
 
 Use `python -B tests/check_recovery.py` and on Windows with Edge `python -B tests/check_browser.py --recovery`. Test with disposable data only. Check that the original database checksum and backup are unchanged, project boundaries survive and retries cannot replace an occupied folder. Never publish backups, receipts, private operations logs or working reports.
+
+
+On Windows with Edge, run `python -B tests/check_browser.py --permits` for the test queue, owner preview and cancellation. Use disposable data.

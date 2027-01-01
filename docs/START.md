@@ -1,4 +1,4 @@
-# Qury Atlas 1.0.0 · Первый обмен заданием / Your first assignment
+# Qury Atlas 1.1.0 · Первый обмен заданием / Your first assignment
 
 [RU](#ru) · [EN](#en) · [Без графической среды / Headless](#headless) · [Восстановление / Restore](#restore)
 
@@ -11,6 +11,8 @@
 5. **Примите ответ в A.** В той же карточке нажмите **Ответ по пакету**. Выберите JSON. Сравните каждое предложение со снимком и текущей карточкой. Сохраните свои правки при конфликте. Решения владельца оформляйте отдельно. Для продолжения работ используйте A.
 6. **Проверьте резерв.** Откройте **Состояние Atlas → Создать копию**, затем **Пробное восстановление → Проверить**. Сверьте дату и числа. Сохраните файл SQLite с SHA-256 отдельно от компьютера. Для проверки после потери тестовой установки выполните [восстановление](#restore).
 
+**Учебный запуск.** В карточке с ручным назначением откройте [Тестовые исполнители](RUNS.md). Владелец выбирает проверки и лимит проекта, просматривает точное содержимое и разрешает один запуск. Вызовов моделей нет.
+
 **Целый проект** переносите через [Импорт проекта](TRANSFER.md) один раз. Изменённый пакет с тем же ID вызывает конфликт. Синхронизации нет. Перенос и автоматическая проверка восстановления рассчитаны на 500 задач на проект, включая архив. Архивирование не уменьшает счётчик. Atlas не удаляет задачи сверх предела. Храните полную копию базы.
 
 ## EN
@@ -21,6 +23,8 @@
 4. **Reply in Atlas B.** Start a clean Atlas on another computer. Choose **Open assignment** on the home page. Supply the ZIP (up to 10 MiB) and the expected SHA-256. Atlas B checks the packet in memory. Choose a trusted instance. Inspect current decisions and evidence. Enter a source, result and proposed next step. Choose **Download reply** before closing. Drafts are discarded. Return the JSON privately.
 5. **Review in A.** Open **Packet reply** in the original card. Load the JSON. Compare each proposal with the snapshot and current card. Keep your local edits in a conflict. Record owner decisions separately. Continue work in A.
 6. **Test recovery.** In the status panel, create a backup. Open **Test restore** and run the check. Compare the date and counts. Keep the SQLite file and its SHA-256 on separate protected storage. Follow [restore](#restore) to simulate a lost test installation.
+
+**Practice run.** Open [Test runners](RUNS.md) on a manually assigned task. The owner selects checks, sets a project limit, previews the exact input and allows one run. No model calls occur.
 
 **Moving a project** is a one-time [import](TRANSFER.md). A changed package with the same ID conflicts. There is no sync. Transfer and automated test restore support 500 tasks per project, including archived tasks. Archiving does not reduce the count. Atlas does not delete tasks above the limit. Keep full database backups.
 
@@ -69,8 +73,8 @@ mkdir -m 700 "$ATLAS_DATA" &&
   python3 -B storage.py restore copy.sqlite3
 ```
 
-**RU** · После успешного восстановления в Linux с рабочим столом выполните `python3 -B atlas.py --open`. Без него используйте [два терминала](#headless) и в обоих укажите новый `ATLAS_DATA`. Для отката версии используйте архив 0.11.0 или 1.0.0-rc.1 с совместимым резервом, созданным до обновления. Не заменяйте рабочую базу.
+**RU** · После успешного восстановления в Linux с рабочим столом выполните `python3 -B atlas.py --open`. Без него используйте [два терминала](#headless) и в обоих укажите новый `ATLAS_DATA`. Для отката версии используйте архив 1.0.0 с совместимым резервом, созданным до обновления. Не заменяйте рабочую базу.
 
-**EN** · After a successful Linux restore, run `python3 -B atlas.py --open` on a desktop or use [two terminals](#headless) with the restored `ATLAS_DATA` in both. For version rollback use 0.11.0 or 1.0.0-rc.1 with its compatible pre-upgrade backup. Preserve the working database.
+**EN** · After a successful Linux restore, run `python3 -B atlas.py --open` on a desktop or use [two terminals](#headless) with the restored `ATLAS_DATA` in both. For version rollback use 1.0.0 with its compatible pre-upgrade backup. Preserve the working database.
 
 [Резерв / Recovery](RECOVERY.md) · [Откат / Rollback](BACKUP-RESTORE.md) · [Безопасность / Security](../SECURITY.md)

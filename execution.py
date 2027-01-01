@@ -67,6 +67,7 @@ def change(db,project,a,d):
     require(d.get("run")==n and d.get("rev")==a["rev"],"Карточка изменилась",409)
     current=job(db,p,t,n)
     op=d["op"]
+    require(not current or current["kind"]!="fixture","Use test cancellation",409)
     meta=dict(run=n,role=a["role"],profile=a["profile"],model=a["model"])
     if op=="execute":
         require(not current and not a["archived"] and a["status"] not in (STATES[-1],STATES[2]),
@@ -133,7 +134,7 @@ def _finish(jid,result,error):
         save(db,a)
 
 
-def _worker(jid,expected,signal):
+def _worker(jid,expected,signal,scope,valid):
     result=None
     error="internal"
     try:
@@ -145,10 +146,21 @@ def _worker(jid,expected,signal):
             a=get_task(db,p,j["t"])
             require(a["run"]==j["n"])
             text=prompt(a)
+        require(valid())
         adapters.check(p,expected,signal)
         with transaction() as db:
             require(available(db,get_project(db,"owner",p))==expected)
             require(job(db,p,j["t"],j["n"])["state"]=="running")
+            from permits import digest
+            pr=get_project(db,"owner",p)
+            card=get_task(db,p,j["t"])
+            require(pr["rev"]==scope["projectRev"] and card["run"]==scope["run"]
+                    and card["rev"]==scope["rev"]+1 and card["profile"] in pr["allowed"])
+            require(digest(prompt(card))==scope["context"]==digest(text))
+            for dep,rev in scope["deps"].items():
+                row=get_task(db,p,dep)
+                require(row["rev"]==rev and row["status"]==STATES[-1])
+        require(valid())
         result=adapters.run(p,expected,text,signal)
         error=""
     except adapters.AdapterError as exc:
@@ -185,7 +197,7 @@ def dispatch(res):
             raise Problem("Сервер останавливается",503)
         _signals[jid]=signal
         try:
-            threading.Thread(target=_worker,args=(jid,res["expected"],signal),
+            threading.Thread(target=_worker,args=(jid,res["expected"],signal,res["expectedScope"],res["valid"]),
                              name="atlas-job",daemon=False).start()
         except RuntimeError:
             _signals.pop(jid,None)

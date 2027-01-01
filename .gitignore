@@ -38,6 +38,7 @@
 !/docs/RECOVERY.md
 !/docs/REQUESTS.md
 !/docs/ROADMAP.md
+!/docs/RUNS.md
 !/docs/SOURCES-2.md
 !/docs/START.md
 !/docs/TASK-TREE.md
@@ -50,14 +51,18 @@
 !/docs/recovery.png
 !/docs/requests-mobile.png
 !/docs/requests.png
+!/docs/runners-mobile.png
+!/docs/runners.png
 !/docs/transfer-mobile.png
 !/docs/transfer.png
 !/docs/welcome.png
 !/execution.py
 !/handoff.py
+!/model_routes.py
 !/office.py
 !/operations.py
 !/owner_requests.py
+!/permits.py
 !/project_changes.py
 !/project_transfer.py
 !/received.py
@@ -81,6 +86,7 @@
 !/tests/check_transfer.py
 !/tests/merge.js
 !/tests/ops.js
+!/tests/permits.js
 !/tests/preview-calendar.png
 !/tests/preview-card.png
 !/tests/preview-changes-mobile.png

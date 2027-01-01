@@ -1,4 +1,4 @@
-# Qury Atlas 1.0.0 · Развёртывание / Deployment
+# Qury Atlas 1.1.0 · Развёртывание / Deployment
 
 ## Локальный запуск / Local use
 
@@ -22,9 +22,9 @@ python -B atlas.py --issue
 
 **EN** · The default URL is `http://127.0.0.1:18861/`. If busy, set `ATLAS_PORT` to a free port before starting the service and issuing links. Keep sign-in links private. Use a trusted machine and a separate browser profile. Cookies may reach other ports on the same host. Stop the process with Ctrl+C in its terminal.
 
-**RU** · Для первого запуска без двух демонстрационных проектов задайте `ATLAS_EMPTY=1`. На уже созданную базу этот параметр не влияет.
+**RU** · Новая база по умолчанию пуста. Для учебных проектов перед первым запуском задайте `ATLAS_SAMPLE=ru` или `ATLAS_SAMPLE=en`. Переменная `ATLAS_EMPTY=1` отключает примеры. Существующая база от этого не меняется. [Учебные исполнители](RUNS.md) используют отдельные условные единицы. В режиме `--pilot` они отключены.
 
-**EN** · Set `ATLAS_EMPTY=1` before the first launch to skip the two sample projects. It has no effect on an existing database.
+**EN** · A new database starts empty by default. Set `ATLAS_SAMPLE=ru` or `ATLAS_SAMPLE=en` before the first start for sample projects. Set `ATLAS_EMPTY=1` to skip samples. Existing databases are unaffected. [Test runners](RUNS.md) use separate training units. They are disabled under `--pilot`.
 
 ## Закрытый контейнер / Private container
 
@@ -63,6 +63,12 @@ docker compose -f deploy/compose.yaml port atlas 8080
 ```sh
 docker compose -f deploy/compose.yaml exec -T atlas python -B atlas.py --issue
 ```
+
+## Обновление с 1.0.0 / Upgrading from 1.0.0
+
+**RU** · Перед сменой версии дождитесь завершения запусков и сверьте неопределённые результаты. Сохраните проверенную резервную копию и исходный комплект 1.0.0. Распакуйте `Qury-Atlas-1.1.0.zip` в отдельный каталог. Проверьте SHA-256 архива и его манифест до запуска. Остановите только прежний Atlas. Используйте прежний путь к данным с новым комплектом. Для Docker проверьте имя проекта Compose и образ `qury-atlas:1.1.0`. Примените команды сборки и запуска выше, сохранив тот же проект. Сверьте версию, ID задач, назначения и историю. Службу systemd обновляйте по [отдельной инструкции](PILOT.md).
+
+**EN** · Before switching versions, let runs finish and reconcile uncertain outcomes. Retain the verified backup and full 1.0.0 distribution. Extract `Qury-Atlas-1.1.0.zip` to a separate directory. Verify the archive SHA-256 and manifest before starting. Stop only the old Atlas instance. Reuse its data path with the new release. For Docker, check the Compose project name and `qury-atlas:1.1.0` image. Run the build and start commands above under the same project. Check the version, task IDs, assignments and history. Follow the [separate systemd instructions](PILOT.md) for that deployment.
 
 ## Остановка и откат / Stop and rollback
 
