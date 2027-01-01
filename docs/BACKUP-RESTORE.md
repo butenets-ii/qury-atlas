@@ -1,0 +1,77 @@
+# Qury Atlas 0.2.0 · Копия и восстановление / Backup and restore
+
+**RU** · Одна копия SQLite охватывает все проекты, права, задачи, журнал, снимки и сами вложения. Файлы за внешними ссылками, служебные сеансы, код приложения и отдельный каталог `ATLAS_CONNECTIONS` в неё не входят. Храните копию, её контрольную сумму и номер релиза отдельно от репозитория. База не шифруется приложением. ZIP задания содержит только выбранный контекст.
+
+**EN** · One SQLite backup covers every project, permission, task, event, snapshot and uploaded file. External link targets, sign-in sessions, application code and the separate `ATLAS_CONNECTIONS` directory are excluded. Keep the backup, its checksum and the release version outside the repository. Atlas does not encrypt the database. A task ZIP contains selected context only.
+
+## 1. Копия / Backup
+
+**RU** · В корне совместимого релиза используйте тот же `ATLAS_DATA`, что у работающего экземпляра. По умолчанию это `state`. Выберите новый файл в закрытом каталоге. В примерах ниже путь демонстрационный. В Linux при необходимости замените `python` на `python3`.
+
+**EN** · From the matching release root, use the same `ATLAS_DATA` as the running instance. It defaults to `state`. Choose a new filename in a private directory. Adjust these example paths as needed. On Linux substitute `python3` if required.
+
+**Windows · PowerShell**
+
+```powershell
+$copy = Join-Path $HOME 'atlas-backup-01.sqlite3'
+python -B storage.py backup "$copy"
+if ($LASTEXITCODE -ne 0) { throw 'Backup failed' }
+Get-FileHash -LiteralPath $copy -Algorithm SHA256
+```
+
+**Linux · sh**
+
+```sh
+umask 077
+copy="$HOME/atlas-backup-01.sqlite3"
+python3 -B storage.py backup "$copy" && sha256sum "$copy"
+```
+
+**RU** · Сохраните подтверждённую копию на отдельном защищённом носителе. Сверьте SHA-256 после переноса. При ошибке проверьте место и повторите с новым именем. Не копируйте активную базу по частям и не удаляйте служебные файлы SQLite.
+
+**EN** · Keep a successful backup on separate protected storage. Compare SHA-256 after transfer. On failure, check free space and retry with a new name. Avoid copying a live database by hand or removing SQLite sidecar files.
+
+## 2. Восстановление / Restore
+
+**RU** · Используйте только доверенную совместимую копию. Остановите экземпляр перед переключением. Восстановление требует **нового пустого каталога**. Оно не объединяет истории и не заменяет текущую базу. Выполните пример в том же терминале с переменной `copy` из шага 1. Для теста сохраните настройки исходного экземпляра и не подключайте провайдеры.
+
+**EN** · Restore a trusted, compatible copy only. Stop the instance before switching directories. Restore requires **a new empty directory**. It leaves the existing database alone and does not merge histories. Use the same terminal with `copy` from step 1. For a trial restore, retain the original settings and leave providers disconnected.
+
+**Windows · PowerShell**
+
+```powershell
+$trial = Join-Path $HOME 'atlas-restored-01'
+New-Item -ItemType Directory -Path $trial -ErrorAction Stop | Out-Null
+$env:ATLAS_DATA = $trial
+python -B storage.py restore "$copy"
+if ($LASTEXITCODE -ne 0) { throw 'Restore failed' }
+```
+
+**Linux · sh**
+
+```sh
+trial="$HOME/atlas-restored-01"
+mkdir -m 700 "$trial" && ATLAS_DATA="$trial" python3 -B storage.py restore "$copy"
+```
+
+**RU** · Atlas проверяет схему, целостность SQLite, связи записей и SHA-256 вложений. После восстановления подключения поставлены на общую паузу. Сверьте прерванные задания и расходы до снятия паузы.
+
+**EN** · Atlas checks the schema, SQLite integrity, foreign keys and attachment SHA-256 hashes. Restore pauses provider activity globally. Reconcile interrupted jobs and costs before resuming.
+
+**RU** · Только после успешного восстановления запустите Atlas с `ATLAS_DATA`, указывающим на новый каталог. В PowerShell переменная уже задана в текущем окне, в Linux используйте `ATLAS_DATA="$trial" python3 -B atlas.py --open`. Проверьте ID задачи, журнал и скачанное вложение. Для перехода закрепите выбранный путь в настройках запуска. Для отмены остановите процесс и верните прежний путь и релиз. Прежний каталог сохраните до завершения проверки.
+
+**EN** · Only after success, start Atlas with `ATLAS_DATA` pointing at the new directory. PowerShell already set this for the current window. On Linux use `ATLAS_DATA="$trial" python3 -B atlas.py --open`. Check a task ID, its history and a downloaded file. Persist the selected path in your startup settings. To undo, stop the process and switch back to the original path and release. Retain the original directory through verification.
+
+## Контейнер / Container
+
+**RU** · Для копии используйте `docker compose -f deploy/compose.yaml exec -T atlas python -B storage.py backup /data/copy-01.sqlite3` и перенесите файл на отдельный носитель. Для восстановления используйте тот же образ в одноразовом процессе без сети, исходную копию смонтируйте отдельно только для чтения, а в `/data` подключите пустой каталог с правами для UID/GID 18741. Выполните `python -B storage.py restore /backup/copy-01.sqlite3`. После проверки смените `ATLAS_HOST_DATA` по [инструкции](DEPLOYMENT.md).
+
+**EN** · Use `docker compose -f deploy/compose.yaml exec -T atlas python -B storage.py backup /data/copy-01.sqlite3` and move the resulting file to separate storage. For recovery, use the same image in a one-off process with networking disabled. Mount the backup read-only at `/backup` and a new empty directory writable by UID/GID 18741 at `/data`. Run `python -B storage.py restore /backup/copy-01.sqlite3`. Once verified, switch `ATLAS_HOST_DATA` per the [deployment guide](DEPLOYMENT.md).
+
+## Самопроверка / Self-test
+
+`python -B tests/check_backup.py -v`
+
+**RU** · Проверяет восстановление синтетического вложения во временном каталоге. Свой архив проверьте отдельно.
+
+**EN** · Checks a sample attachment in a temporary directory. Verify your own archive separately.

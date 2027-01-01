@@ -1,0 +1,15 @@
+# Decision log
+
+| ID | Choice | Consequence |
+| --- | --- | --- |
+| 01 | Maintain the original Python and SQLite codebase | Existing schema 1 databases migrate in place after a verified copy |
+| 02 | Separate task identity from assignment and job | A manual transfer keeps its history and cannot reopen an old execution |
+| 03 | Archive instead of delete | Project history and file references survive cleanup |
+| 04 | Keep bounded evidence files in SQLite | One backup covers both metadata and bytes, with 1 MiB per file and 32 MiB per project |
+| 05 | Default to manual use | First launch requires no model credentials and cannot create a charge |
+| 06 | Separate connection settings from source and user input | A reviewed adapter controls the destination and auth for a project |
+| 07 | Persist a reservation before submission | Uncertain outcomes must be reconciled, including interruption at restart |
+| 08 | Release a reviewed allowlist in a clean repository | Working history, databases and private service addresses stay outside public sources |
+
+[Source review](THIRD_PARTY_NOTICES.md) · [Design](ARCHITECTURE.md)
+

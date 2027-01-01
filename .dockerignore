@@ -1,0 +1,12 @@
+# Send only the runtime files to the builder.
+**
+!atlas.py
+!storage.py
+!adapters.py
+!execution.py
+!web/
+web/**
+!web/index.html
+!web/app.js
+!web/app.css
+!web/mark.svg

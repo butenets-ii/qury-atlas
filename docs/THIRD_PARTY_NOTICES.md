@@ -1,0 +1,45 @@
+# Qury Atlas 0.2.0 — сторонние компоненты и первоисточники
+
+Qury Atlas is original code under the [MIT license](../LICENSE). The references below informed design choices. No code, branding, fonts, enterprise features, bundled runtime or dependencies from these projects are distributed. Python, SQLite and the browser are provided by the operator. The Docker base image is a separate download.
+
+## Состав поставки
+
+Серверный код Atlas, разметка HTML, стили CSS, JavaScript и графика SVG написаны с нуля. Не включены фрагменты чужого кода, фирменное оформление, модели и компоненты Enterprise. Для перечисленных ниже проектов нет скопированных файлов или модификаций. Названия приведены для идентификации источников. Ссылки на лицензии относятся к указанным версиям исходных проектов.
+
+Владелец предоставляет [Python 3.11+](https://docs.python.org/3/license.html) с модулем [sqlite3](https://docs.python.org/3/library/sqlite3.html), встроенной [SQLite](https://sqlite.org/copyright.html) и современный браузер. Зависимости устанавливать через pip не требуется. Базовый образ для серверной сборки поставляется отдельно. До распространения собранного образа нужно проверить лицензии его конкретного состава.
+
+Если в будущем в поставку войдут внешние исходники, для каждого файла здесь следует указать репозиторий, тег или коммит, исходный путь, применимую лицензию, авторские уведомления и изменения.
+
+## Изученные решения
+
+Проверено 1 января 2027 года. Теги и корневые лицензии сверены по релизам. Ссылки на текущую документацию описывают поведение на дату проверки. Сторонние системы в рамках изучения не запускались.
+
+### Paperclip
+
+[v2026.1221.0 · f5ed6c4](https://github.com/paperclipai/paperclip/releases/tag/v2026.1221.0) · [MIT, © 2025 Paperclip AI](https://github.com/paperclipai/paperclip/blob/v2026.1221.0/LICENSE)
+
+[Сервер Node.js и интерфейс React](https://github.com/paperclipai/paperclip/blob/v2026.1221.0/README.md) ведут задачи, роли, согласования и расходы. В Atlas полезны [переписка и передача вместе с сообщением](https://github.com/paperclipai/paperclip-docs/blob/main/docs/experimental/task-chat.md), [явные блокеры и один активный исполнитель](https://github.com/paperclipai/paperclip-docs/blob/main/docs/guides/day-to-day/issues.md). Снимок, закрытие прежнего запуска, назначение и запись события должны проходить одной транзакцией. Автономные запуски исключены.
+
+В [открытой заявке №11288](https://github.com/paperclipai/paperclip/issues/11288) описано чтение файлов соседних организаций процессами с общим UID. Для будущего исполнения в Atlas планируются отдельный UID и контейнер на проект с доступом только к рабочему каталогу этого проекта.
+
+В [бюллетенях безопасности](https://github.com/paperclipai/paperclip/security/advisories) отмечены [наследование личных подключений](https://github.com/paperclipai/paperclip/security/advisories/GHSA-gqqj-85qm-8qhf), [пропущенная проверка доступа к организации](https://github.com/paperclipai/paperclip/security/advisories/GHSA-47wq-cj9q-wpmp) и [доверие локальному запросу без проверки Host](https://github.com/paperclipai/paperclip/security/advisories/GHSA-x8hx-rhr2-9rf7). Важные меры для Atlas — проверять пользователя и проект на сервере, ограничивать Host и Origin, исключить наследование профиля владельца. Бюллетени относятся к указанным в них версиям. Уязвимость выбранного тега не установлена.
+
+### OpenHands
+
+[v1.60.1 · c9efdf1](https://github.com/OpenHands/OpenHands/releases/tag/v1.60.1) · [MIT, © 2025 OpenHands contributors](https://github.com/OpenHands/OpenHands/blob/v1.60.1/LICENSE)
+
+[Agent Canvas и сервер](https://github.com/OpenHands/OpenHands/blob/v1.60.1/README.md) разделены. [REST и WebSocket](https://docs.openhands.dev/overview/introduction) связывают клиента, исполнителя и рабочую область. [Сохранённое состояние SDK](https://docs.openhands.dev/sdk/guides/convo-persistence) содержит события, настройки и потенциально секреты. [Смена агента ACP](https://github.com/OpenHands/docs/blob/main/openhands/usage/agent-canvas/acp-agents.mdx) применяется к следующим диалогам. В Atlas сохраняется ID задачи, новый запуск получает разрешённую сводку. Внутреннюю сессию и учётные данные между провайдерами не переносим. Условия Enterprise отдельно не исследовались.
+
+### OpenCode
+
+[v2.7.0 · 0bca64a](https://github.com/anomalyco/opencode/releases/tag/v2.7.0) · [MIT, © 2025 opencode](https://github.com/anomalyco/opencode/blob/v2.7.0/LICENSE)
+
+[Документация сервера](https://opencode.ai/docs/server/) перенаправляет на [экспериментальный HTTP API](https://opencode.ai/docs/build/api). Модель и агента можно выбирать для следующего вызова. Отправка задания подтверждает постановку в очередь, завершение определяется отдельным событием или чтением результата. В Atlas эти статусы следует различать, а внешний ID сессии хранить внутри адаптера. Перед подключением нужна проверка схемы установленной версии.
+
+### LibreChat
+
+[v0.9.0 · 1587bdc, предварительный релиз](https://github.com/LibreChat-AI/LibreChat/releases/tag/v0.9.0) · [MIT, © 2026 LibreChat](https://raw.githubusercontent.com/LibreChat-AI/LibreChat/v0.9.0/LICENSE)
+
+[Клиент и Node.js API](https://raw.githubusercontent.com/LibreChat-AI/LibreChat/v0.9.0/package.json) разделены. Полезны [выбор модели для следующего сообщения с сохранением авторства](https://github.com/LibreChat-AI/docs/blob/main/content/docs/user_guides/models.mdx) и [навигация по проектам](https://www.librechat.ai/docs/user_guides/projects). [Общая память](https://www.librechat.ai/docs/features/memory) может попадать в новые чаты. В Atlas контекст ограничивается выбранным проектом и задачей.
+
+[Продолжение обзора — Vibe Kanban, OpenAgents, Open WebUI, ACP и MCP](SOURCES-2.md)

@@ -1,0 +1,13 @@
+# Contributing to Qury Atlas
+
+Use Python 3.11+ with the standard library, SQLite and a modern browser. A clean clone runs locally without a model or API key. Keep your development data outside the repository and use synthetic records only. See [README](README.md).
+
+1. Describe the user journey, affected trust boundary and how you verified it.
+2. Keep changes small. No external scripts, remote fonts, telemetry, bundled credentials, or provider calls in tests. Name new dependencies and their exact licenses before inclusion.
+3. Preserve stable IDs, existing snapshots and append-only events. Include a migration path and an isolated restore check for schema changes.
+4. Run `python -B tests/check_storage.py`, `python -B tests/check_backup.py` and `python -B tests/check_adapter.py`. On Windows with Edge, run `python -B tests/check_browser.py`. Verify changed flows in Russian and English and include actual viewport sizes.
+5. Review staged changes with `git diff --cached` and `git status --short`. New source files require an explicit addition to the allowlists in `.gitignore` and `tests/build_release.py`. Review every screenshot separately. Do not commit live project names, personal paths, private links, browser profiles, databases, PDFs from real tasks or local exports.
+6. Explain any test you could not run. Follow [SECURITY.md](SECURITY.md) for vulnerability reports.
+
+The project is distributed under the [MIT license](LICENSE). Only submit material you can license on those terms.
+

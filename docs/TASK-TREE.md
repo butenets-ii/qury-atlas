@@ -1,0 +1,30 @@
+# Release tree · 0.2.0
+
+- Workspace
+  - Favorites, archive, search, filters, dependency queue and cross-project overview
+  - Per-project profile policy, cost limits and pause controls
+- Task
+  - History, decisions with evidence, file metadata, manual result import
+  - Snapshot, handoff, stale-write protection and explicit acceptance
+  - Brief ZIP and full project export
+- Execution
+  - Offline-first manual assignment
+  - Loopback test and opt-in HTTPS adapter
+  - Reservation, single submission, pause, cancellation and settlement
+- Operations
+  - One-click Windows launch and headless Python CLI
+  - Private deployment template, recovery and clean release packaging
+
+## Synthetic example
+
+```text
+Northlight Studio   P-STUDIO
+  T-101  Exhibition route
+    T-102  Exhibit labels, depends on T-101
+Field Notes         P-FIELD
+  T-201  Journal format, blocked
+  T-202  Weekly planner, depends on T-201
+```
+
+A parent controls nesting. A dependency controls readiness. The in-app guide reflects the actual project tree.
+

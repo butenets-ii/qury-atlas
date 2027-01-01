@@ -1,0 +1,59 @@
+name: qury-atlas
+services:
+  atlas:
+    image: qury-atlas:0.2.0
+    pull_policy: never
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      network: none
+    user: "18741:18741"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid,nodev,mode=1777
+    pids_limit: 64
+    cpus: "0.50"
+    mem_limit: 256m
+    memswap_limit: 256m
+    environment:
+      ATLAS_ORIGIN: "${ATLAS_ORIGIN:?Set the HTTPS origin of the private reverse proxy}"
+      ATLAS_DATA: /data
+      ATLAS_EMPTY: "${ATLAS_EMPTY:-0}"
+    volumes:
+      - type: bind
+        source: "${ATLAS_HOST_DATA:?Set an absolute path to a dedicated data directory}"
+        target: /data
+        bind:
+          create_host_path: false
+    ports:
+      - "127.0.0.1:${ATLAS_PORT:-18861}:8080"
+    networks: [atlas]
+    restart: "${ATLAS_RESTART:-no}"
+    stop_grace_period: 20s
+    logging:
+      driver: local
+      options:
+        max-size: "2m"
+        max-file: "3"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -B
+        - -c
+        - |-
+          import http.client, os, urllib.parse, sys
+          host = urllib.parse.urlsplit(os.environ['ATLAS_ORIGIN']).netloc
+          c = http.client.HTTPConnection('127.0.0.1', 8080, timeout=3)
+          c.request('GET', '/healthz', headers={'Host': host})
+          sys.exit(0 if c.getresponse().status == 200 else 1)
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+networks:
+  atlas:
+    driver: bridge

@@ -1,0 +1,697 @@
+"use strict";
+const $=s=>document.querySelector(s), root=$("#root"), dialog=$("#dialog");
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const paths={
+ star:"M12 3l3 6 7 1-5 4.7 1.2 6.7L12 18l-6.2 3.4L7 14.7 2 10l7-1z",
+ box:"M3 4h18v5H3zM5 9v11h14V9M10 13h4", pause:"M8 4v16M16 4v16",play:"M6 4v16l14-8z",
+ attach:"M8 13l7-7a3 3 0 1 1 4 4L10 19a5 5 0 0 1-7-7l9-9M7 15l8-8",
+ grid:"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+ list:"M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1",
+ team:"M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M17 4a4 4 0 0 1 0 7M22 21v-2a5 5 0 0 0-4-5",
+ clock:"M3 11a9 9 0 1 1 3 8M3 4v7h6M12 7v6l4 2",
+ arrow:"M5 12h14m-6-6 6 6-6 6", out:"M13 4h7v7 M20 4 9 15 M10 5H4v15h15v-6",
+ plus:"M12 5v14M5 12h14", edit:"M4 16 16 4l4 4L8 20H4zM14 6l4 4",
+ search:"M18 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0M16 16l5 5",
+ check:"M4 12l5 5L20 6", close:"M6 6l12 12M6 18 18 6",
+ swap:"M4 7h16l-4-4M20 17H4l4 4", flag:"M5 21V4c5-5 9 5 15 0v10c-6 5-10-5-15 0",
+ copy:"M8 8h12v13H8zM4 16V3h11", zip:"M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4",
+ book:"M5 4h14v16H5zM9 4v16M12 9h4M12 12h4",
+ send:"M3 4l18 8-18 8 3-8zM6 12h14", info:"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v5M12 7v.2",
+ server:"M3 4h18v6H3zM3 14h18v6H3zM7 7h.2M7 17h.2", map:"M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15",
+ layers:"M3 7l9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4", chat:"M3 4h18v13H9l-6 4z"
+};
+const icon=(k,n=18)=>`<svg aria-hidden="true" width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k]}"/></svg>`;
+const btn=(a,label,i="",cls="",key="")=>`<button type="button" data-a="${a}" data-k="${esc(key)}" class="${cls}">${i?icon(i):""}${esc(label)}</button>`;
+const link=(href,label,cls="",i="")=>`<a href="#${esc(href)}" class="${cls}">${i?icon(i):""}${esc(label)}</a>`;
+const ext=(href,label)=>/^https?:\/\/[^\s@/\\]+(?:[/?#]|$)/i.test(href)?`<a href="${esc(href)}" target="_blank" rel="noopener noreferrer" class="link">${esc(label)} ${icon("out",15)}</a>`:"";
+const empty=s=>`<p class="empty">${esc(s)}</p>`;
+
+let B,P,T,D,search="",filter="",profileFilter="",projectFilter="",sequence=0,toastTimer,formState,busy=false;
+let language="ru",pollTimer;
+try {language=localStorage.getItem("atlas.language")==="en"?"en":"ru"} catch {}
+document.documentElement.lang=language;
+const tr=(ru,en)=>language==="en"?en:ru;
+const home=()=>tr("Проекты","Projects"), noItems=()=>tr("Нет подходящих задач","No matching tasks");
+const createProject=()=>btn("newProject",tr("Новый проект","New project"),"plus","primary");
+const createTask=()=>B.owner?btn("newTask",tr("Новая задача","New task"),"plus","primary"):"";
+const locale=()=>`<button type="button" class="language" data-a="lang" title="${tr("Switch to English","Переключить на русский")}" aria-label="${tr("Switch to English","Переключить на русский")}"><span lang="ru">RU</span><span lang="en">EN</span></button>`;
+const stamp=s=>new Date(s).toLocaleString(language==="ru"?"ru-RU":"en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",year:"numeric"});
+const byId=id=>B.projects.find(p=>p.p===id);
+const stateName=s=>tr(s,["Queued","In progress","Blocked","Under review","Confirmed complete"][B.states.indexOf(s)]||s);
+const profileName=name=>tr(name,({"Локальная модель":"Local model","Другой профиль":"Other profile"})[name]||name);
+const dot=s=>`<span class="pill s${B.states.indexOf(s)}">${esc(stateName(s))}</span>`;
+const letter=(p,small=false)=>`<span class="monogram ${esc(p.color)} ${small?"small":""}">${esc(p.name.slice(0,1).toUpperCase())}</span>`;
+const person=name=>`<span class="person"><span class="avatar v${B.profiles.indexOf(name)}">${esc(profileName(name).slice(0,1))}</span>${esc(profileName(name))}</span>`;
+const taskURL=(p,t)=>"task/"+p.p+"/"+t.t;
+const projectURL=(p,v="tasks")=>"project/"+p.p+"/"+v;
+const blocked=t=>t.status===B.states[2],closed=t=>t.status===B.states[4];
+const active=t=>!t.archived&&!closed(t);
+const paused=p=>B.paused||p.paused;
+const locked=t=>["running","cancelling","unknown"].includes(t.job?.state);
+const roles=p=>new Set(p.tasks.filter(active).map(t=>t.role)).size;
+const allowed=p=>p.allowed||B.profiles;
+const manual=()=>tr("Вручную","Manual");
+const modelName=m=>!m||m==="manual"?manual():m;
+const usd=n=>"$"+((Number(n)||0)/1e6).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:6});
+const spare=p=>(p.budget||0)-(p.spent||0)-(p.held||0);
+const eventName=k=>({
+  project:tr("Проект","Project"),create:tr("Назначение","Assignment"),handoff:tr("Передача","Handoff"),
+  decision:tr("Решение","Decision"),snapshot:tr("Снимок","Snapshot"),note:tr("Сообщение","Message"),
+  edit:tr("Правка","Edit"),import:tr("Ручной импорт","Manual import"),confirm:tr("Подтверждение","Confirmation"),
+  reopen:tr("Возврат","Reopened"), restore:tr("Восстановление","Restored"),attach:tr("Вложение","Attachment"),
+  archive:tr("Архив","Archive"),execute:tr("Запуск","Run"),cancelJob:tr("Отмена","Cancellation"),
+  settle:tr("Сверка","Reconciliation"),projectFlags:tr("Настройки","Settings"),pauseAll:tr("Пауза","Pause"),
+  attachment:tr("Вложение","Attachment"),jobResult:tr("Ответ","Response"),jobUnknown:tr("Нужна сверка","Review cost"),
+  pause:tr("Пауза","Pause"),probe:tr("Проверка подключения","Connection check"),
+  result:tr("Ответ","Response"),error:tr("Ошибка","Error")
+})[k]||k;
+function toast(message){
+  $("#toast").textContent=message;$("#toast").hidden=false;
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("#toast").hidden=true,4200);
+}
+async function api(op,params={}){
+  const r=await fetch("/api",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...params,op})});
+  if(r.ok&&["projectZip","zip"].includes(op))return r.blob();
+  if(r.status===401)loginScreen();
+  const d=await r.json();
+  if(!r.ok){
+    const detail=d.error||tr("Не удалось завершить действие","Action failed");
+    throw Error(language==="en"&&/[а-яё]/i.test(detail)?(r.status===409?"Check for updates or conflicts. ":r.status===403?"Access denied. ":"Action failed. ")+detail:detail);
+  }
+  return d;
+}
+let stoppedInstance=false;
+function loginScreen(stopped=false){
+  stoppedInstance=stopped;
+  clearTimeout(pollTimer);sequence++;
+  dialog.close();B=P=T=D=null;search=filter=profileFilter=projectFilter="";
+  document.title="Qury Atlas";
+  root.innerHTML=`<main class="login"><div class="between"><img src="/mark.svg" width="46" alt="">${locale()}</div><h1>Qury Atlas</h1>
+    <h2>${stopped?tr("Экземпляр остановлен","Instance stopped"):tr("Вход в картотеку","Sign in to your workspace")}</h2>
+    <p>${tr("Для локального входа запустите","For local access run")} <b>Start-Atlas.cmd</b>. ${tr("Atlas откроется в новой вкладке.","Atlas will open in a new tab.")}</p>
+    <p>${tr("Для доступа к серверу используйте новую одноразовую ссылку.","Use a fresh one-time link to access the server.")}</p></main>`;
+}
+const projects=()=>B.projects.filter(p=>!p.archived).sort((a,b)=>Number(!!b.favorite)-Number(!!a.favorite));
+const pauseButton=()=>B.owner?btn("pauseAll",B.paused?tr("Снять паузу","Resume"):tr("Пауза для всех","Pause all"),B.paused?"play":"pause",B.paused?"warning":"plain"):"";
+function shell(page){
+  const nav=(id,name,i)=>link(id,name,"nav "+(page===id?"active":""),i);
+  const activeProjects=projects(), favorites=activeProjects.filter(p=>p.favorite);
+  const pin=favorites.length?favorites:activeProjects.slice(0,6);
+  return `<aside>
+    <a class="brand" href="#home"><img src="/mark.svg" alt="" width="37">Qury Atlas</a>
+    <nav aria-label="${tr("Навигация","Navigation")}">${nav("home",home(),"grid")}${nav("all",tr("Все задачи","All tasks"),"list")}${nav("queue",tr("Очередь","Queue"),"layers")}${nav("archive",tr("Архив","Archive"),"box")}${nav("map",tr("Карта Atlas","Atlas guide"),"map")}</nav>
+    ${pin.length?`<section class="sideprojects"><h4>${favorites.length?tr("Избранное","Favorites"):tr("Мои проекты","My projects")}</h4>${pin.map(p=>`<a class="nav ${P?.p===p.p?"active":""}" href="#${projectURL(p)}">${letter(p,true)}<span>${esc(p.name)}</span></a>`).join("")}</section>`:""}
+    <div class="foot">${btn("system",B.local?tr("На компьютере","Local"):tr("На сервере","Server"),"server","plain")}<small>Qury Atlas · ${esc(B.version)}</small></div>
+  </aside><div class="body">
+  <header><label class="search">${icon("search")}<input id="search" type="search" placeholder="${tr("Найти проект или задачу","Find a project or task")}" aria-label="${tr("Поиск","Search")}" value="${esc(search)}"><kbd>/</kbd></label>
+    <div class="tools">${pauseButton()}${locale()}<button data-a="system" class="user" title="${tr("Состояние и выход","Status and sign out")}" aria-label="${tr("Состояние и выход","Status and sign out")}">${icon("server")}</button></div>
+  </header><main>${B.paused?`<div class="notice paused">${icon("pause")}${tr("Запуски на паузе во всех проектах. Картотека доступна.","Runs are paused across all projects. Your records remain available.")}</div>`:""}<div id="view"></div></main></div>`;
+}
+function contours(){
+  return `<svg aria-hidden="true" viewBox="0 0 210 122" class="contour">${Array.from({length:12},(_,i)=>`<path d="M${20+i*7} -5 C ${12+i*9} ${67+i*3}, ${125+i*4} ${-9+i*5}, ${141+i*7} 50 S 195 ${82+i*3}, 225 ${99+i*5}"/>`).join("")}</svg>`;
+}
+
+function star(p){
+  const label=p.favorite?tr("Убрать из избранного","Remove from favorites"):tr("В избранное","Add to favorites");
+  return B.owner&&!p.archived?`<button type="button" class="star ${p.favorite?"chosen":""}" title="${label}" aria-label="${label} · ${esc(p.name)}" aria-pressed="${!!p.favorite}" data-a="favorite" data-k="${esc(p.p)}">${icon("star",20)}</button>`:"";
+}
+function tile(p){
+  const list=p.tasks.filter(active),issues=list.filter(blocked);
+  const current=list.find(t=>t.status===B.states[1])||list[0];
+  const badge=p.archived?tr("В архиве","Archived"):p.paused?tr("На паузе","Paused"):issues.length?tr("Есть блокер","Blocked"):current?tr("В работе","Active"):tr("Без активных задач","No open tasks");
+  return `<article class="tile ${esc(p.color)}">${contours()}
+    <div class="topline">${letter(p)}<span class="pill ${issues.length||p.paused?"s2":current&&!p.archived?"s4":""}">${badge}</span>${star(p)}</div>
+    <h2>${link(projectURL(p),p.name)}</h2><p class="muted">${esc(p.summary||p.p)}</p>
+    <div class="stats"><span>${icon("list",16)}${tr("Открыто","Open")} <b>${list.length}</b></span><span>${icon("team",16)}${tr("Роли","Roles")} <b>${roles(p)}</b></span><span>${icon("flag",15)}${tr("Блокеры","Blockers")} <b>${issues.length}</b></span></div>
+    <div class="current"><small>${tr("Текущая задача","Current task")}</small>${current?link(taskURL(p,current),current.title):tr("Нет открытых задач","No open tasks")}</div>
+    <div class="tilefoot"><a href="#${projectURL(p)}">${tr("Открыть проект","Open project")} ${icon("arrow",16)}</a>${p.office?ext(p.office,"Office"):!p.archived&&B.owner?btn("office",tr("Указать Office","Set Office link"),"out","plain",p.p):""}</div>
+  </article>`;
+}
+const all=()=>B.projects.flatMap(p=>p.tasks.map(t=>[p,t]));
+const matches=(p,t)=>[p.p,p.name,p.summary,t?.t,t?.title,t?.role,t?.profile,t?.model,t?.version,t?.next,t?.questions,t?.goal,t?.decision].join(" ").toLowerCase().includes(search.trim().toLowerCase());
+const passes=(p,t)=>matches(p,t)&&(!filter||t.status===filter)&&(!profileFilter||t.profile===profileFilter)&&(!projectFilter||p.p===projectFilter);
+const findProjects=p=>matches(p)||p.tasks.some(t=>matches(p,t));
+function row(p,t,sub=false,tree=false){
+  const badge=locked(t)?`<small class="jobmark">${esc(jobName(t.job))}</small>`:"";
+  return `<a class="taskrow ${sub?"child":""}" href="#${taskURL(p,t)}">
+    <div><small>${esc(t.t)} ${tree?"":" · "+esc(p.name)}</small><strong>${sub?"↳ ":""}${esc(t.title)}</strong>${badge}
+    ${tree&&t.deps.length?`<small>${tr("Зависит от","Depends on")} ${esc(t.deps.join(", "))}</small>`:""}</div>
+    ${person(t.profile)}${dot(t.status)}${icon("arrow",16)}</a>`;
+}
+const rows=items=>items.map(([p,t])=>row(p,t)).join("")||empty(noItems());
+function options(list,value,none="",label=x=>x){
+  return list.map(x=>`<option value="${esc(x)}" ${x===value?"selected":""}>${esc(x?label(x):none)}</option>`).join("");
+}
+function filters(full=false,queue=false){
+  const select=(id,list,value,label,fn)=>`<select id="${id}" aria-label="${label}">${options(["",...list],value,label,fn)}</select>`;
+  return `<div class="filters">${full?select("projectFilter",projects().map(p=>p.p),projectFilter,tr("Все проекты","All projects"),id=>byId(id).name)+select("profileFilter",B.profiles,profileFilter,tr("Все профили","All profiles"),profileName):""}
+    ${queue?"":select("filter",B.states,filter,tr("Все статусы","All statuses"),stateName)}</div>`;
+}
+function welcome(){
+  const steps=[
+    ["grid",tr("Создайте проект","Create a project"),tr("Укажите название и краткую цель. Профили можно выбрать позже.","Give it a name and a short goal. You can choose profiles later.")],
+    ["list",tr("Поставьте задачу","Add a task"),tr("Запишите критерии результата и первое решение.","Record success criteria and your first decision.")],
+    ["swap",tr("Продолжите с другим ИИ","Continue with another AI"),tr("Передайте снимок, скопируйте задание и добавьте полученный ответ.","Hand off a snapshot, copy the brief and import the response.")]
+  ];
+  return `<section class="welcome panel teal">${contours()}<div class="intro"><div class="overline">Qury Atlas · ${esc(B.version)}</div>
+    <h1>${tr("Ваши проекты и решения","Your projects and decisions")}</h1>
+    <p>${tr("Начните вручную. Картотека работает без подключения моделей и не отправляет задания автоматически.","Start manually. No model connection is required, and tasks are never sent automatically.")}</p>
+    <div class="actions">${B.owner?createProject():empty(tr("Владелец пока не открыл вам проекты.","No projects have been shared with you yet."))}${link("map",tr("Как это работает","How it works"),"link","book")}</div></div>
+    <div class="steps">${steps.map(([i,title,body])=>`<div>${icon(i,22)}<h2>${title}</h2><p>${body}</p></div>`).join("")}</div></section>`;
+}
+function overview(page){
+  if(page==="archive"){
+    const archived=B.projects.filter(p=>p.archived&&findProjects(p));
+    const tasks=all().filter(([p,t])=>!p.archived&&t.archived&&matches(p,t));
+    return `<div class="title"><div><h1>${tr("Архив","Archive")}</h1><p>${tr("Откройте карточку, чтобы вернуть её в работу. Задачи архивных проектов остаются внутри них.","Open an item to restore it. Tasks in archived projects stay inside their projects.")}</p></div></div>
+      ${archived.length?`<div class="tiles">${archived.map(tile).join("")}</div>`:""}
+      <section class="panel archivedtasks"><div class="panelhead"><h2>${tr("Архивные задачи","Archived tasks")}</h2></div>${tasks.length?rows(tasks):empty(tr("Нет отдельных задач в архиве","No individually archived tasks"))}</section>`;
+  }
+  const items=all().filter(([p,t])=>!p.archived&&!t.archived&&passes(p,t));
+  if(page==="queue"||page==="all"){
+    const queue=page==="queue";
+    return `<div class="title"><div><h1>${queue?tr("Очередь","Queue"):tr("Все задачи","All tasks")}</h1>
+      ${queue?`<p>${tr("Сначала показаны задачи с выполненными зависимостями. Автозапуск выключен.","Tasks with completed dependencies appear first. Automatic runs are off.")}</p>`:""}</div>
+      ${projects().length?createTask():B.owner?createProject():""}</div>
+      <section class="panel"><div class="panelhead"><h2>${queue?tr("Готовы к работе","Ready to start"):tr("Задачи проектов","Project tasks")}</h2>${filters(true,queue)}</div>
+      ${queue?queueRows(items):rows(items)}</section>`;
+  }
+  if(!B.projects.length&&!search)return welcome();
+  const issues=items.filter(([,t])=>blocked(t)),list=projects().filter(findProjects);
+  const caption=search?tr("Результаты поиска","Search results"):tr("Картотека задач, решений и материалов","Tasks, decisions and reference files");
+  return `<div class="title"><div><h1>${home()}</h1><p>${caption}</p></div>${B.owner?createProject():""}</div>
+    <div class="tiles">${list.map(tile).join("")||empty(tr("Нет активных проектов по этим условиям","No matching active projects"))}</div>
+    <div class="overview"><section class="panel"><div class="panelhead"><h2>${tr("Задачи","Tasks")} ${link("all",tr("Все →","All →"),"link")}</h2>${filters()}</div>
+      ${rows(search?items:items.slice(0,6))}</section>
+    <section class="panel issues"><div class="panelhead"><h2>${tr("Блокеры","Blockers")} <em>${issues.length}</em></h2></div>
+    ${issues.map(([p,t])=>`<a href="#${taskURL(p,t)}"><small>${esc(p.name)} · ${esc(t.t)}</small><strong>${esc(t.questions||t.title)}</strong><span>${esc(t.next)}</span></a>`).join("")||empty(tr("Открытых блокеров нет","No open blockers"))}</section></div>`;
+}
+function queueRows(items){
+  const q=items.filter(([,t])=>t.status===B.states[0]);
+  const ready=([p,t])=>t.deps.every(id=>p.tasks.some(x=>x.t===id&&closed(x)));
+  return rows(q.filter(ready))+`<div class="panelhead"><h2>${tr("Ожидают зависимости","Waiting for dependencies")}</h2></div>`+rows(q.filter(x=>!ready(x)));
+}
+function evidenceLink(ref,task){
+  const file=task?.files?.find(f=>f.id===ref);
+  const resolved=file&&T?btn("download",file.name,"zip","plain",file.id):ext(ref,ref)||esc(file?.name||ref);
+  return `<div class="evidence">${icon("attach",15)}${tr("Основание","Evidence")} · ${resolved}</div>`;
+}
+
+// Translate only system labels. Free-form messages and user-provided values stay verbatim.
+function eventBody(e){
+  if(language!=="en")return e.body;
+  const m=e.meta||{};
+  switch(e.kind){
+    case "create":return "Task created · "+profileName(m.profile)+" / "+m.role;
+    case "project":return e.body.startsWith("Создан проект")?"Project created · "+m.name:"Project settings updated";
+    case "snapshot":return "Snapshot #"+m.snapshot+" · "+profileName(m.profile);
+    case "archive":return m.archived?"Archived":"Restored from archive";
+    case "confirm":return "Confirmed complete";
+    case "edit":return "Task updated";
+    case "reopen":return "Returned to queue";
+    case "execute":return "One run authorized";
+    case "cancelJob":return "Cancellation requested";
+    case "jobUnknown":return "Review the result and cost before continuing.";
+    case "pause":return e.body==="Общая пауза"?"All runs paused":"Global pause lifted";
+    case "probe":return m.ok?"Connection checked":e.body;
+    case "settle":return "Owner verified the cost · "+usd(m.cost);
+    default:return e.body;
+  }
+}
+function timeline(items){
+  return items.map(e=>{
+    const m=e.meta||{},task=T||P.tasks.find(t=>t.t===e.t);
+    let details="";
+    if(T&&m.snapshot&&["snapshot","handoff"].includes(e.kind))details=btn("readSnapshot",tr("Открыть снимок","View snapshot"),"book","plain",m.snapshot);
+    if(e.kind==="edit")details=`<details><summary>${tr("Изменённые поля","Changed fields")}</summary><pre>${esc(JSON.stringify(m.changes,null,2))}</pre></details>`;
+    if(!T&&e.t)details+=link(taskURL(P,e),e.t+" →","link");
+    if(e.kind==="project"||e.kind==="create")details+=`<details><summary>${tr("При сохранении","Saved values")}</summary><pre>${esc(JSON.stringify(m,null,2))}</pre></details>`;
+    const name=e.kind==="jobResult"&&m.kind==="test"?tr("Проверка адаптера · без модели","Adapter test · no model"):eventName(e.kind);
+    const run=D.runs?.find(r=>r.n===m.run);
+    const info=[m.run?"№"+m.run:"",m.profile||run?.profile,m.role||run?.role,m.model||run?modelName(m.model||runModel(run)):"",m.version,m.cost!=null?usd(m.cost):""].filter(Boolean).join(" · ");
+    return `<div class="entry ${esc(e.kind)}"><div class="meta"><b>${esc(e.author)}</b><span>${e.kind==="handoff"?icon("swap",16):""} ${esc(name)}</span><time datetime="${esc(e.at)}">${stamp(e.at)}</time></div>
+      <div class="text">${esc(eventBody(e))}</div>${m.newRun&&e.kind==="handoff"?`<div class="transfer">${icon("arrow",16)} ${esc(["№"+m.newRun,modelName(m.newModel)].join(" · "))}</div>`:""}<small>${esc(info)}</small>${m.evidence?evidenceLink(m.evidence,task):""}${details}</div>`;
+  }).join("")||empty(tr("Пока нет записей","No entries yet"));
+}
+const mode=p=>p.connection?.enabled?(p.connection.kind==="test"?tr("Тест подключения · без ИИ","Connection test · no AI"):p.connection.model):tr("Провайдер не настроен","Provider not configured");
+function project(tab){
+  const items=P.tasks.filter(t=>(P.archived||!t.archived)&&passes(P,t));
+  const flat=filter||search;
+  const children=new Map();
+  const ids=new Set(items.map(t=>t.t));
+  for(const t of items){
+    const key=!flat&&ids.has(t.parent)?t.parent:"";
+    if(!children.has(key))children.set(key,[]);
+    children.get(key).push(t);
+  }
+  function tree(id=""){
+    return (children.get(id)||[]).map(t=>row(P,t,!!id,true)+(children.has(t.t)?`<div class="branch">${tree(t.t)}</div>`:"")).join("");
+  }
+  let content;
+  if(tab==="team"){
+    content=`<div class="panelhead"><h2>${tr("Разрешённые профили","Allowed profiles")}</h2><small>${esc(mode(P))}</small></div>`+
+    [...new Set([...allowed(P),...P.tasks.filter(active).map(t=>t.profile)])].map(name=>{
+      const tasks=P.tasks.filter(t=>t.profile===name&&active(t));
+      return `<div class="member">${person(name)}<div>${tasks.map(t=>link(taskURL(P,t),t.role+" · "+t.t,"link")).join(" ")||tr("Без назначений","Unassigned")}</div><small>${allowed(P).includes(name)?[...new Set(tasks.map(t=>esc(modelName(t.model))))].join(", ")||manual():tr("Назначение отключено","Assignments disabled")}</small></div>`;
+    }).join("");
+  }else if(tab==="tasks"){
+    const blank=!P.tasks.length?tr("Проект создан. Добавьте первую задачу и выберите исполнителя.","Project ready. Add your first task and choose a profile."):noItems();
+    content=`<div class="panelhead"><h2>${tr("Дерево задач","Task tree")}</h2>${filters()}</div>${tree()||empty(blank)}`;
+  }else content=timeline(D.events.filter(e=>tab==="log"||e.kind==="decision").reverse());
+  return `<div class="crumb">${link("home",home())} / ${esc(P.p)}</div>
+    <div class="title"><div><div class="actions"><h1>${esc(P.name)}</h1>${star(P)}</div><p>${esc(P.summary)}</p></div>
+      <div class="actions">${P.office?ext(P.office,"Office"):""}${B.owner?btn("projectZip",tr("ZIP проекта","Project ZIP"),"zip"):""}
+      ${B.owner?P.archived?btn("archiveProject",tr("Восстановить проект","Restore project"),"box"):btn("editProject",tr("Настройки","Settings"),"edit"):""}
+      ${P.archived?"":createTask()}</div></div>
+    ${P.archived||P.paused?`<div class="notice">${P.archived?tr("Проект в архиве","Project archived"):tr("Запуски проекта приостановлены","Project runs paused")}</div>`:""}
+    <div class="tabs">${[["tasks",tr("Задачи","Tasks")],["decisions",tr("Решения","Decisions")],["team",tr("Команда","Team")],["log",tr("Журнал","Activity")]].map(([k,label])=>link(projectURL(P,k),label,tab===k?"currenttab":"")).join("")}</div>
+    <section class="panel">${content}</section>`;
+}
+
+function jobName(j){
+  return {
+    running:j.kind==="test"?tr("Проверка адаптера","Testing adapter"):tr("Модель выполняет задание","Model running"),
+    cancelling:tr("Запрошена отмена","Cancellation requested"),
+    unknown:tr("Нужна сверка расходов","Cost review required"),
+    completed:j.kind==="test"?tr("Проверка завершена","Test complete"):tr("Запуск завершён","Run complete"),
+    settled:tr("Расходы сверены","Cost reconciled")
+  }[j.state]||j.state;
+}
+function jobPanel(){
+  const j=T.job,c=P.connection;
+  if(!j&&(!T.model||T.model==="manual"||closed(T)||P.archived||T.archived))return "";
+  const reason=!c?.enabled||T.model!==c.model?tr("Модель недоступна. Проверьте настройки проекта.","Model unavailable. Check project settings."):
+    !allowed(P).includes(T.profile)?tr("Профиль отключён в проекте.","Profile disabled in this project."):
+    blocked(T)||T.deps.some(id=>!P.tasks.some(t=>t.t===id&&closed(t)))?tr("Сначала снимите блокер и закройте зависимости.","Resolve blockers and dependencies first."):
+    P.tasks.some(t=>t.job?.state==="unknown")?tr("Сначала сверьте расходы проекта.","Reconcile project costs first."):
+    paused(P)?tr("Запуски на паузе","Runs paused"):c.reserve>spare(P)?tr("Свободного бюджета не хватает на резерв.","Available budget is below the required reserve."):"";
+  const test=(j?.kind||c?.kind)==="test";
+  let action="",caption="";
+  if(!j){
+    caption=reason||[test?tr("Без обращения к ИИ","No AI model"):tr("Резерв","Reserve")+" "+usd(c.reserve),tr("Только по подтверждению","Confirmation required")].join(" · ");
+    if(!reason&&B.owner)action=btn("execute",test?tr("Проверить адаптер","Test adapter"):tr("Запустить модель","Run model"),"play");
+  }else{
+    caption=[["running","cancelling","unknown"].includes(j.state)?tr("Резерв","Reserved")+" "+usd(j.reserve):tr("Стоимость","Cost")+" "+usd(j.cost),j.error].filter(Boolean).join(" · ");
+    if(B.owner&&j.state==="running")action=btn("cancelJob",tr("Отменить запуск","Cancel run"),"close");
+    if(B.owner&&j.state==="unknown")action=btn("settle",tr("Сверить расход","Reconcile cost"),"check");
+    if(!locked(T)&&!closed(T))caption+=" · "+tr("Для нового запуска создайте передачу.","Hand off to start another run.");
+  }
+  return `<div class="notice execution"><div><b>${esc(j?jobName(j):test?tr("Тест адаптера","Adapter test"):tr("Модель выбрана","Model selected"))} · ${esc(j?.model||T.model)}</b><small>${esc(caption)}</small></div>${action}</div>`;
+}
+function runModel(r){
+  if(r.model)return r.model;
+  if(r.n===T.run)return T.model;
+  const e=D.events.find(x=>x.kind==="handoff"&&x.meta?.newRun===r.n||x.kind==="create"&&r.n===1);
+  return e?.meta?.newModel||e?.meta?.model;
+}
+function task(){
+  const done=closed(T),archived=T.archived||P.archived,editable=B.owner&&!done&&!archived&&!locked(T);
+  const actions=!B.owner||archived?"":locked(T)?"":done?btn("reopen",tr("Вернуть в очередь","Reopen"),"list"):
+    btn("edit",tr("Изменить","Edit"),"edit")+btn("handoff",tr("Передать другому ИИ","Hand off to another AI"),"swap","primary");
+  const archive=B.owner&&!P.archived&&!locked(T)?btn("archive",T.archived?tr("Восстановить","Restore"):tr("В архив","Archive"),"box","plain"):"";
+  const related=[T.parent,...T.deps].filter(Boolean);
+  const rows=[[tr("Цель","Goal"),T.goal],[tr("Критерии результата","Success criteria"),T.criteria],[tr("Сводка","Summary"),T.summary],
+    [tr("Факты","Facts"),T.facts],[tr("Ограничения","Constraints"),T.limits],[tr("Последнее решение","Last decision"),T.decision],
+    [tr("Последний результат","Latest result"),[T.result,T.result_source].filter(Boolean).join("\n")],
+    [tr("Открытые вопросы","Open questions"),T.questions],[tr("Следующий шаг","Next step"),T.next]];
+  return `<div class="crumb">${link("home",home())} / ${link(projectURL(P),P.name)} / ${esc(P.p)} · ${esc(T.t)}</div>
+    <div class="title"><div><h1>${esc(T.title)}</h1><div class="actions">${dot(T.status)}${person(T.profile)}<span>${esc(T.role)} · №${esc(T.run)} · ${esc(modelName(T.model))}</span></div></div>
+    <div class="actions">${archive}${actions}</div></div>
+    ${archived?`<div class="notice">${P.archived?tr("Проект в архиве","Project archived"):tr("Задача в архиве","Task archived")}</div>`:""}${jobPanel()}
+    <div class="detail">
+      <div class="flow">
+        <section class="panel thread"><div class="panelhead"><h2>${tr("Переписка и события","Messages and activity")}</h2><span class="muted">${D.events.length}</span></div>
+        <div id="timeline" tabindex="0">${timeline(D.events)}</div>
+        ${!B.owner||done||archived?"":`<div class="composer"><form id="note" autocomplete="off"><textarea required name="text" maxlength="4000" rows="2" placeholder="${tr("Записать сообщение в задачу…","Write a task message…")}" aria-label="${tr("Сообщение","Message")}"></textarea>
+        <div class="actions">${editable?btn("decision",tr("Решение","Decision"),"check","plain")+btn("import",tr("Импорт ответа","Import response"),"plus","plain"):""}<button class="primary" ${editable?"":"disabled"}>${icon("send")}${tr("Записать","Save")}</button></div></form>
+        <small>${editable?tr("Сообщение останется в журнале. Модель не запускается.","Saved to activity only. No model will run."):tr("Черновик можно записать после завершения запуска и сверки расходов.","Save your draft once the run and cost review finish.")}</small></div>`}</section>
+        <section class="panel pad"><h2>${tr("Назначения","Assignments")}</h2>${D.runs.map(r=>`<div class="run"><b>№${esc(r.n)} · ${esc(profileName(r.profile))}</b><small>${esc(r.role)} · ${esc(modelName(runModel(r)))} · ${stamp(r.started)}</small><span>${r.ended?tr("Закрыто","Closed"):tr("Текущее","Current")}</span></div>`).join("")}
+          ${editable&&T.result?btn("confirm",tr("Подтвердить завершение","Confirm completion"),"check"):""}</section>
+      </div>
+      <section class="panel pad context"><div class="between"><h2>${tr("Контекст","Context")}</h2><span class="mono">${esc(T.version||tr("Нет версии","No version"))}</span></div>
+        <div class="actions">${B.owner&&!archived&&!locked(T)?btn("snapshot",tr("Сохранить контекст","Save context"),"book"):""}${btn("copy",tr("Скопировать задание","Copy brief"),"copy")}${btn("zip",tr("Собрать ZIP для нового чата","Build ZIP for a new chat"),"zip")}</div>
+        <small>${tr("Редакция","Revision")} ${T.rev} · ${tr("снимков","snapshots")} ${T.snapshot}</small>
+        ${rows.map(([k,v])=>`<div class="datum"><small>${k}</small><div class="text">${esc(v||"—")}</div></div>`).join("")}
+        <div class="datum"><small>${tr("Родитель и зависимости","Parent and dependencies")}</small>${related.map((id,i)=>link("task/"+P.p+"/"+id,(i===0&&T.parent?tr("Родитель ","Parent "):tr("Зависит от ","Depends on "))+id,"link")).join(" ")||"—"}</div>
+        <div class="datum"><small>${tr("Материалы по ссылкам","Reference links")}</small>${T.links?.trim()?T.links.split("\n").map(x=>ext(x.trim(),x.trim())).join("<br>"):"—"}</div>
+        <div class="datum"><small>${tr("Файлы задачи","Task files")}</small>${(T.files||[]).map(f=>`<div class="file">${btn("download",f.name,"zip","plain",f.id)}<small>${esc(f.id)} · ${f.size} B</small><details><summary>SHA-256</summary><code>${esc(f.sha256)}</code></details></div>`).join("")||"—"}
+          ${editable?`<div class="actions">${btn("attach",tr("Прикрепить файл","Attach file"),"attach")}</div>`:""}</div>
+      </section>
+    </div>`;
+}
+function mapView(){
+  return `<div class="title"><h1>${tr("Карта Atlas","Atlas guide")}</h1>${btn("system",tr("Состояние","Status"),"server")}</div>
+  <section class="panel pad"><h2>${tr("Как передать задачу","How to hand off")}</h2>
+    <ol class="guide"><li>${tr("Запишите цель, факты, последнее решение и версию в карточке.","Record the goal, facts, latest decision and version in the task.")}</li>
+    <li>${tr("Выберите другой профиль, проверьте сводку и подтвердите передачу. Atlas закроет прежнее назначение и сохранит снимок.","Choose another profile, review the summary and confirm. Atlas closes the previous assignment and saves a snapshot.")}</li>
+    <li>${tr("Скопируйте задание или скачайте ZIP и проверьте содержимое перед передачей в другой чат. Затем импортируйте ответ с источником и версией.","Copy the brief or download a ZIP. Review it before sharing it in a different chat. Import the response with its source and version.")}</li></ol>
+    <p>${tr("История остаётся в Atlas. Сессии провайдеров не переносятся. Ссылка Office открывает отдельную вкладку без синхронизации.","History stays in Atlas. Provider sessions are not transferred. Office links open in a new tab without syncing.")}</p></section>
+  <section class="panel pad"><h2>${tr("Картотека","Workspace")}</h2>
+    ${projects().map(p=>`<h3>${link(projectURL(p),p.name,"link")} · ${esc(p.p)}</h3>${p.tasks.filter(t=>!t.archived).map(t=>row(p,t,!!t.parent,true)).join("")||empty(tr("Пока без задач","No tasks yet"))}`).join("")||empty(tr("Пока нет активных проектов","No active projects yet"))}
+  </section>`;
+}
+function draw(){
+  const page=location.hash.slice(1).split("/")[0]||"home";
+  if(!$("#view"))return;
+  $("#view").innerHTML=T?task():P?project(location.hash.split("/")[2]||"tasks"):page==="map"?mapView():overview(page);
+  if(T)$("#timeline").scrollTop=$("#timeline").scrollHeight;
+}
+// Keep the draft in the current tab only. Restore it only for the same task.
+function paint(){
+  const old=$("#note textarea"),timeline=$("#timeline"),cursor=old&&[old.selectionStart,old.selectionEnd];
+  const focus=old&&document.activeElement===old;
+  const scroll=timeline&&timeline.scrollTop+timeline.clientHeight<timeline.scrollHeight-20?timeline.scrollTop:null;
+  document.title=(T?.title||P?.name||home())+" · Qury Atlas";
+  root.innerHTML=shell(location.hash.slice(1).split("/")[0]||"home");draw();
+  const note=$("#note textarea");
+  if(note&&old&&old.dataset.task===taskURL(P,T)){
+    note.value=old.value;
+    if(focus){note.focus({preventScroll:true});note.setSelectionRange(...cursor)}
+    if(scroll!==null)$("#timeline").scrollTop=scroll;
+  }
+  if(note)note.dataset.task=taskURL(P,T);
+}
+function schedule(){
+  clearTimeout(pollTimer);
+  if(!B||!all().some(([,t])=>["running","cancelling"].includes(t.job?.state))&&!["running","cancelling"].includes(T?.job?.state))return;
+  pollTimer=setTimeout(async()=>{
+    if(dialog.open||busy||document.hidden||$("#search")===document.activeElement)return schedule();
+    try{await render(true)}catch(e){fail(e);schedule()}
+  },2500);
+}
+async function render(poll=false){
+  clearTimeout(pollTimer);
+  const seq=++sequence;
+  const [page,p,t]=location.hash.slice(1).split("/");
+  const b=await api("board");
+  if(!B&&b.language==="en"){try{if(!localStorage.getItem("atlas.language"))language="en"}catch{language="en"}}
+  document.documentElement.lang=language;
+  const selected=["project","task"].includes(page)?b.projects.find(x=>x.p===p):null;
+  if(!selected&&["project","task"].includes(page))throw Error(tr("Проект недоступен","Project unavailable"));
+  const detail=selected?await api(page,{p,t}):null;
+  if(seq!==sequence)return;
+  if(poll&&(dialog.open||busy||$("#search")===document.activeElement||JSON.stringify([b,detail])===JSON.stringify([B,D])))return schedule();
+  B=b;P=selected;D=detail;T=detail?.task;
+  paint();schedule();
+}
+
+const field=(name,title,v="",type="input",max=2000,required=false)=>`<label class="field"><span>${esc(title)}${required?" *":""}</span>${type==="area"?`<textarea name="${name}" rows="3" maxlength="${max}" ${required?"required":""}>${esc(v)}</textarea>`:`<input name="${name}" value="${esc(v)}" maxlength="${max}" ${required?"required":""}>`}</label>`;
+const choice=(name,label,items,v,fn=x=>x)=>`<label class="field"><span>${esc(label)}</span><select name="${name}">${options(items,v,"",fn)}</select></label>`;
+const tick=(name,label,value,checked=false)=>`<label class="tick"><input type="checkbox" name="${name}" value="${esc(value)}" ${checked?"checked":""}>${esc(label)}</label>`;
+const moneyField=(name,label,value="")=>`<label class="field">${esc(label)}<input name="${name}" inputmode="decimal" required placeholder="0.00" value="${value===""?"":Number(value)/1e6}" maxlength="16"></label>`;
+const two=(a,b)=>`<div class="pair">${a}${b}</div>`;
+const ident=()=>({p:P.p,t:T.t,run:T.run,rev:T.rev});
+const assignment=(d=D)=>language==="en"&&d.assignmentEn?d.assignmentEn:d.assignment;
+function present(op,title,body,submit=tr("Сохранить","Save"),record={}){
+  formState={op,record};
+  dialog.innerHTML=`<div class="panelhead"><h2 id="modal-title">${esc(title)}</h2><button class="plain" data-a="close" aria-label="${tr("Закрыть","Close")}">${icon("close")}</button></div>
+  <form id="editor"><div class="formbody">${body}</div><div class="error" role="alert"></div>
+  ${submit?`<div class="formfoot">${btn("close",tr("Отмена","Cancel"))}<button class="primary" type="submit">${esc(submit)}</button></div>`:""}</form>`;
+  if(!dialog.open)dialog.showModal();
+  $("#editor").setAttribute("autocomplete","off");
+  dialog.scrollTop=0;
+}
+function projectForm(p){
+  const c=p?.connection;
+  const controls=`<fieldset><legend>${tr("Разрешённые профили","Allowed profiles")}</legend><div class="checks">${B.profiles.map(x=>tick("allowed",profileName(x),x,!p||allowed(p).includes(x))).join("")}</div></fieldset>
+    <small>${tr("Профиль обозначает исполнителя в карточке. Доступ к модели настраивается отдельно на сервере.","A profile identifies the assignee. Model access is configured separately on the server.")}</small>
+    ${moneyField("budget",tr("Бюджет проекта, USD","Project budget, USD"),p?.budget||0)}
+    ${p?`<small>${tr("Израсходовано","Spent")} ${usd(p.spent)} · ${tr("В резерве","Reserved")} ${usd(p.held)} · ${tr("Доступно","Available")} ${usd(spare(p))}</small>`:""}
+    <small>${tr("Нулевой бюджет не допускает платных запусков. Точность до 0,000001 USD.","A zero budget blocks paid runs. Precision up to 0.000001 USD.")}</small>`;
+  const status=p?`<div class="connection"><strong>${esc(mode(p))}</strong><small>${esc(c?.enabled?c.kind+" · "+c.model+" · "+tr("резерв","reserve")+" "+usd(c.reserve):c?.reason&&c.reason!=="Провайдер не настроен"?c.reason:tr("Доступна работа вручную","Manual mode available"))}</small>
+    ${c?.enabled?btn("probe",tr("Проверить подключение","Check connection"),"server","",p.p)+`<small id="probe-result" role="status"></small>`:""}</div>`:"";
+  present(p?"updateProject":"newProject",p?tr("Настройки проекта","Project settings"):tr("Новый проект","New project"),
+    field("name",tr("Название","Name"),p?.name,"input",65,true)+field("summary",tr("Краткое описание","Short description"),p?.summary,"area",380)+
+    two(choice("color",tr("Цвет","Color"),["blue","teal","amber","iris"],p?.color||"blue",x=>({blue:tr("Синий","Blue"),teal:tr("Зелёный","Green"),amber:tr("Песочный","Sand"),iris:tr("Сиреневый","Lilac")})[x]),
+      tick("favorite",tr("В избранное","Add to favorites"),"1",p?.favorite))+
+    field("office",tr("Ссылка на Office · необязательно","Office link · optional"),p?.office,"input",500)+
+    `<small>${tr("Ссылка открывается вручную. Не вставляйте ключи доступа.","Open the link manually. Never include credentials.")}</small>`+
+    `<details class="settings" ${p?"open":""}><summary>${tr("Профили, модель и бюджет","Profiles, model and budget")}</summary><div>${status}${controls}</div></details>`+
+    (p?`<div class="between">${btn("pauseProject",p.paused?tr("Снять паузу","Resume runs"):tr("Пауза проекта","Pause project"),p.paused?"play":"pause","",p.p)}${btn("archiveProject",tr("В архив","Archive"),"box","plain",p.p)}</div><small>${tr("Пауза и архив меняют проект отдельно. Сначала сохраните правки.","Pause and archive are separate actions. Save changes first.")}</small>`:""),
+    tr("Сохранить","Save"),p?{p:p.p,rev:p.rev}:{});
+}
+function relations(p,t){
+  const list=p.tasks.filter(x=>x.t!==t?.t&&(!x.archived||x.t===t?.parent||t?.deps.includes(x.t)));
+  return `<label class="field">${tr("Родительская задача","Parent task")}<select name="parent"><option value="">${tr("Нет","None")}</option>${list.map(x=>`<option value="${esc(x.t)}" ${t?.parent===x.t?"selected":""}>${esc(x.title)}</option>`).join("")}</select></label>
+    ${list.length?`<fieldset><legend>${tr("Зависит от","Depends on")}</legend>${list.map(x=>tick("deps",x.title,x.t,t?.deps.includes(x.t))).join("")}</fieldset>`:""}`;
+}
+function profiles(p,t){
+  const list=allowed(p),c=p.connection;
+  if(!list.length)return `<div class="notice">${tr("В настройках проекта выберите хотя бы один профиль.","Enable at least one profile in project settings.")}</div>`;
+  const modelChoices=c?.enabled&&B.owner?["manual",c.model]:["manual"];
+  const selected=t?list.find(x=>x!==t.profile):list[0];
+  return two(choice("profile",t?tr("Новый профиль","Next profile"):tr("Профиль","Profile"),list,selected,profileName),
+    choice("model",tr("Режим / модель","Mode / model"),modelChoices,"manual",m=>m==="manual"?manual():c.kind==="test"?tr("Тест · ","Test · ")+m:m));
+}
+function taskForm(t){
+  const list=projects(),p=P||list[0];
+  if(!p){if(B.owner)projectForm();return}
+  const a=t||{};
+  present(t?"edit":"newTask",t?tr("Изменить задачу","Edit task"):tr("Новая задача","New task"),
+    (P?`<strong>${esc(P.name)}</strong>`:choice("p",tr("Проект","Project"),list.map(x=>x.p),p.p,x=>byId(x).name))+
+    field("title",tr("Задача","Task"),a.title,"input",140,true)+
+    (t?`<p>${esc(profileName(t.profile)+" · "+t.role)}. ${tr("Роль и профиль меняются при передаче.","Change the profile or role during handoff.")}</p>`:
+      `<div id="profiles">${profiles(p)}</div>`+field("role",tr("Роль","Role"),tr("Аналитик","Analyst"),"input",65,true))+
+    two(choice("status",tr("Статус","Status"),B.states.slice(0,4),a.status,stateName),field("version",tr("Версия кода или хэш","Version or hash"),a.version,"input",100))+
+    field("goal",tr("Цель","Goal"),a.goal,"area")+field("criteria",tr("Критерии результата","Success criteria"),a.criteria,"area")+
+    field("summary",tr("Сводка","Summary"),a.summary,"area")+field("facts",tr("Подтверждённые факты","Verified facts"),a.facts,"area")+
+    field("limits",tr("Ограничения","Constraints"),a.limits,"area")+field("questions",tr("Открытые вопросы или блокер","Open questions or blocker"),a.questions,"area")+
+    field("next",tr("Следующий шаг","Next step"),a.next,"area")+field("links",tr("Материалы · по одной ссылке HTTP(S) на строку","Reference links · one HTTP(S) URL per line"),a.links,"area",2500)+
+    `<div id="relations">${relations(p,t)}</div>`,tr("Сохранить","Save"),t?{...ident(),role:t.role}:P?{p:P.p}:{});
+}
+function handoff(){
+  return present("handoff",tr("Передать другому ИИ","Hand off to another AI"),
+    `<div class="notice"><div><strong>№${T.run} · ${esc(T.profile)} · ${esc(T.role)}</strong>
+    <p>${tr("Atlas закроет текущее назначение, сохранит снимок и откроет новое назначение в той же задаче. Передача не отправляет данные модели.","Atlas will close the current assignment, save a snapshot and create a new assignment in this task. This sends no data to a model.")}</p></div></div>`+
+    profiles(P,T)+field("role",tr("Роль","Role"),T.role,"input",65,true)+
+    field("summary",tr("Сводка","Summary"),T.summary,"area")+field("next",tr("Следующий шаг и сообщение","Next step and message"),T.next,"area")+
+    `<details><summary>${tr("Контекст до изменений","Context before edits")}</summary><pre>${esc(assignment())}</pre></details>`,tr("Подтвердить передачу","Confirm handoff"),{...ident(),confirmed:true});
+}
+function executionForm(a){
+  const c=P.connection,j=T.job,record={...ident(),confirmed:true};
+  if(a==="cancelJob")return present(a,tr("Отменить запуск?","Cancel run?"),
+    `<p>${tr("Отмена не гарантирует, что провайдер не спишет деньги. При неопределённом итоге резерв останется до сверки.","The provider may still charge for work. The reserve remains until any uncertain outcome is reconciled.")}</p>`,
+    tr("Подтвердить отмену","Confirm cancellation"),record);
+  if(a==="settle")return present(a,tr("Сверка расходов","Reconcile cost"),
+    `<strong>${esc(j.model)} · ${esc(j.id)}</strong><p>${tr("Проверьте списание у провайдера. Подтверждение зафиксирует сумму и освободит резерв.","Verify the provider charge. Confirmation records this cost and releases the reserve.")}</p>
+    <p>${tr("Резерв","Reserve")} ${usd(j.reserve)}</p>`+moneyField("cost",tr("Фактическая стоимость, USD","Actual cost, USD")),
+    tr("Подтвердить расход","Confirm cost"),record);
+  const test=c.kind==="test";
+  return present(a,test?tr("Тест адаптера","Adapter test"):tr("Запустить модель?","Run the model?"),
+    `<strong>${esc(P.name)} · ${esc(T.t)} · ${esc(c.kind)} / ${esc(c.model)}</strong>
+    <p>${test?tr("Это локальная проверка адаптера. ИИ не вызывается.","This local adapter check does not call an AI model."):tr("Задание будет передано внешнему провайдеру. Возможны расходы. Проверьте данные перед отправкой.","The brief will be sent to the external provider and may incur charges. Review it before sending.")}</p>
+    <div class="notice"><div><strong>${tr("Резерв","Reserve")} ${usd(c.reserve)}</strong><small>${tr("Доступно до запуска","Available before run")} ${usd(spare(P))}</small></div></div>
+    <small>${tr("История, ссылки из поля материалов и вложения исключены. Проверьте содержимое полей.","History, reference links and attachments are excluded. Review these fields.")}</small>
+    <details open><summary>${tr("Данные задания","Task data")}</summary><pre>${esc(D.outbound||assignment())}</pre></details>`,
+    test?tr("Запустить проверку","Run check"):tr("Подтвердить и отправить","Confirm and send"),{...record,reserve:c.reserve});
+}
+
+function saveBlob(blob,name){
+  const el=document.createElement("a");
+  const url=URL.createObjectURL(blob);
+  el.href=url;el.download=name;el.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+function archiveForm(p){
+  const isProject=!!p,item=p||T;
+  const title=isProject?(item.archived?tr("Восстановить проект?","Restore project?"):tr("Перенести проект в архив?","Archive project?")):
+    (item.archived?tr("Восстановить задачу?","Restore task?"):tr("Перенести задачу в архив?","Archive task?"));
+  present(isProject?"projectFlags":"archive",title,
+    `<strong>${esc(p?.name||T?.title)}</strong><p>${tr("Содержимое и история сохранятся.","Contents and history will be preserved.")}</p>`,
+    item.archived?tr("Восстановить","Restore"):tr("В архив","Archive"),{...(p?{p:p.p,rev:p.rev}:ident()),archived:!item.archived});
+}
+function pauseForm(p){
+  const off=p?p.paused:B.paused;
+  const label=off?tr("Снять паузу","Resume"):tr("Приостановить","Pause");
+  present(p?"projectFlags":"pauseAll",label+" · "+(p?p.name:tr("Все проекты","All projects")),
+    `<p>${off?tr("Автоматического перезапуска заданий не будет.","Tasks will not restart automatically."):tr("Новые запуски будут заблокированы. Atlas запросит отмену активных запусков. Уже выполненная работа может быть оплачена.","New runs will be blocked and Atlas will request cancellation of active runs. Work already done may still be charged.")}</p>`,
+    label,{...(p?{p:p.p,rev:p.rev}:{}),paused:!off});
+}
+async function click(a,k){
+  switch(a){
+    case "lang":
+      language=tr("en","ru");
+      document.documentElement.lang=language;
+      try{localStorage.setItem("atlas.language",language)}catch{}
+      if(B)paint();else loginScreen(stoppedInstance);
+      return;
+    case "close":dialog.close();return;
+    case "newProject":return projectForm();
+    case "editProject":return projectForm(P);
+    case "office":return projectForm(byId(k));
+    case "favorite":{
+      const p=byId(k);
+      await api("projectFlags",{p:p.p,rev:p.rev,favorite:!p.favorite});await render();return;
+    }
+    case "archiveProject":return archiveForm(k?byId(k):P);
+    case "archive":return archiveForm();
+    case "pauseProject":return pauseForm(byId(k));
+    case "pauseAll":return pauseForm();
+    case "newTask":return taskForm();
+    case "edit":return taskForm(T);
+    case "decision":return present(a,tr("Принятое решение","Decision"),
+      field("text",tr("Что решили","Decision text"),"","area",2000,true)+field("version",tr("Версия кода или хэш","Version or hash"),T.version,"input",100)+
+      `<label class="field">${tr("Основание · ссылка HTTP(S) или ID файла задачи","Evidence · HTTP(S) URL or task file ID")}<input name="evidence" maxlength="500" list="materials"></label>
+      <datalist id="materials">${(T.files||[]).map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join("")}</datalist>
+      ${(T.files||[]).length?`<div class="actions">${T.files.map(f=>btn("useFile",f.name,"attach","",f.id)).join("")}</div>`:""}`,
+      tr("Записать решение","Record decision"),ident());
+    case "useFile":$("#editor [name=evidence]").value=k;return;
+    case "import":return present(a,tr("Импорт ответа","Import response"),
+      `<p>${tr("Укажите источник и автора. Atlas обновит версию и последний результат, пометив запись как ручной импорт.","Enter the source and author. Atlas will update the version and latest result, marked as a manual import.")}</p>`+
+      field("source",tr("Источник","Source"),T.profile,"input",120,true)+two(field("version",tr("Версия","Version"),T.version,"input",100,true),field("role",tr("Роль","Role"),T.role,"input",65,true))+
+      field("text",tr("Текст или замечание","Response or comment"),"","area",6000,true),tr("Сохранить результат","Save result"),ident());
+    case "handoff":return handoff();
+    case "execute":case "cancelJob":case "settle":return executionForm(a);
+    case "attach":return present(a,tr("Прикрепить файл","Attach file"),
+      `<label class="field">${tr("Файл до 1 МиБ","File up to 1 MiB")}<input type="file" name="file" required accept=".txt,.md,.csv,.json,.log,.png,.jpg,.jpeg,.pdf"></label>
+      <small>UTF-8 (.txt, .md, .csv, .json, .log), PNG, JPEG, PDF · ${tr("до 32 МиБ на проект. Не добавляйте секреты.","up to 32 MiB per project. Keep secrets out.")}</small>`,
+      tr("Прикрепить","Attach"),ident());
+    case "download":{
+      const d=await api("download",{p:P.p,t:T.t,id:k});
+      const bytes=Uint8Array.from(atob(d.content),ch=>ch.charCodeAt(0));
+      saveBlob(new Blob([bytes],{type:"application/octet-stream"}),d.name);return;
+    }
+    case "probe":{
+      const output=$("#probe-result");
+      output.textContent=tr("Проверка…","Checking…");
+      dialog.querySelector(".error").textContent="";
+      try{
+        const r=await api("probe",{p:k});
+        output.textContent=tr("Подключение проверено","Connection checked")+" · "+r.kind+" / "+r.model;
+      }catch(e){output.textContent="";throw e}
+      return;
+    }
+    case "copy":
+      try{await navigator.clipboard.writeText(assignment());toast(tr("Задание скопировано","Brief copied"))}
+      catch{present("",tr("Текст задания","Task brief"),field("copy",tr("Выделите и скопируйте","Select and copy"),assignment(),"area",50000),"");dialog.querySelector("textarea").select()}
+      return;
+    case "projectZip":{
+      const id=P.p;
+      saveBlob(await api(a,{p:id,rev:P.rev,lang:language}),id+"-project.zip");
+      toast(tr("ZIP проекта собран. Храните его в защищённом месте.","Project ZIP ready. Keep it in a safe place."));return;
+    }
+    case "zip":{
+      const id=T.t;
+      saveBlob(await api("zip",{...ident(),lang:language,...(k?{n:Number(k)}:{})}),id+"-context"+(k?"-"+k:"")+".zip");
+      toast(tr("ZIP сформирован в Atlas","Brief ZIP ready"));return;
+    }
+    case "readSnapshot":{
+      const record=ident(),d=await api(a,{...record,n:Number(k)});
+      if(record.p!==P?.p||record.t!==T?.t)return;
+      return present("",tr("Снимок №","Snapshot #")+k,btn("zip",tr("Скачать этот снимок","Download this snapshot"),"zip","",k)+`<pre>${esc(assignment(d))}</pre>`,"");
+    }
+    case "system":return present("",tr("Состояние Atlas","Atlas status"),
+      `<p><b>${B.local?tr("Локальная версия","Local instance"):tr("Серверный режим","Server mode")} · ${esc(B.version)} · ${B.owner?tr("Владелец","Owner"):tr("Только чтение","Read only")}</b></p>
+      <p>${tr("Сохранение, передача и ручной импорт не вызывают модели. Запуск модели требует настройки и отдельного подтверждения.","Saving, handoff and manual import do not call models. Running a model requires setup and separate confirmation.")}</p>
+      ${P?`<p>${esc(P.name)} · ${esc(mode(P))}</p>`:""}
+      <p>${tr("Office открывается по ссылке в отдельной вкладке. Синхронизации нет.","Office opens via a link in a separate tab. No sync is active.")}</p>
+      <div class="actions">${btn("logout",tr("Выйти","Sign out"))}${B.local&&B.owner?btn("stop",tr("Остановить Atlas","Stop Atlas")):""}</div>`,"");
+    case "stop":return present(a,tr("Остановить Atlas?","Stop Atlas?"),`<p>${tr("Карточки сохранятся. Для нового входа запустите","All records will be kept. To sign in again, run")} Start-Atlas.cmd.</p>`,tr("Остановить","Stop"));
+    case "logout":await api(a);loginScreen();return;
+
+    case "confirm": {
+    const resultRun=T.result_run||0;
+    return present(a,tr("Подтвердить завершение","Confirm completion"),
+      `<p>${tr("Проверьте результат. После подтверждения текущее назначение закроется.","Review the result. Confirmation closes the current assignment.")}</p>
+      <strong>${esc(T.result_source||tr("Источник не указан","Source unavailable"))}</strong>
+      <p>${tr("Назначение результата","Result assignment")} ${resultRun?"№"+resultRun:tr("не указано","unknown")} · ${tr("текущее","current")} №${T.run}</p>
+      ${resultRun!==T.run?`<div class="notice paused">${tr("Результат не привязан к текущему назначению. Убедитесь, что он по-прежнему актуален.","This result is not linked to the current assignment. Check that it is still valid.")}</div>`:""}
+      <pre>${esc(T.result)}</pre>`,tr("Подтвердить результат","Confirm result"),{...ident(),confirmed:true,resultRun});
+    }
+    case "snapshot":case "reopen":
+      await api(a,ident());await render();toast(a==="snapshot"?tr("Снимок сохранён","Snapshot saved"):tr("Задача возвращена в очередь","Task queued again"));return;
+  }
+}
+function fail(e){
+  if(dialog.open)dialog.querySelector(".error").textContent=e.message;
+  else toast(e.message);
+}
+function micros(s){
+  const n=s.trim().replace(",",".");
+  if(!/^\d+(?:\.\d{1,6})?$/.test(n))throw Error(tr("Введите сумму в USD, до шести знаков после запятой.","Enter a USD amount with up to six decimal places."));
+  const [whole,frac=""]=n.split("."),value=Number(whole)*1e6+Number(frac.padEnd(6,"0"));
+  if(!Number.isSafeInteger(value))throw Error(tr("Слишком большая сумма","Amount too large"));
+  return value;
+}
+async function dataFor(op,record,f){
+  const data={...record,...Object.fromEntries(f)};
+  if(["newTask","handoff"].includes(op)&&!data.profile)throw Error(tr("Включите профиль в настройках проекта.","Enable a profile in project settings."));
+  if(["edit","newTask"].includes(op))data.deps=f.getAll("deps");
+  if(["updateProject","newProject"].includes(op)){
+    data.allowed=f.getAll("allowed");
+    data.favorite=f.has("favorite");
+    data.budget=micros(data.budget);
+  }
+  if(op==="settle")data.cost=micros(data.cost);
+  if(op==="attach"){
+    const file=f.get("file");
+    if(!file?.size||file.size>1048576)throw Error(tr("Выберите непустой файл до 1 МиБ","Choose a non-empty file up to 1 MiB"));
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    let binary="";
+    for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+    delete data.file;
+    data.name=file.name;data.content=btoa(binary);
+  }
+  return data;
+}
+document.addEventListener("click",async e=>{
+  const target=e.target.closest("[data-a]");
+  if(!target||busy)return;
+  busy=true;
+  try{await click(target.dataset.a,target.dataset.k)}catch(err){fail(err)}finally{busy=false}
+});
+document.addEventListener("submit",async e=>{
+  e.preventDefault();if(busy)return;
+  const form=e.target, f=new FormData(form);
+  const {op,record}=form.id==="note"?{op:"note",record:ident()}:formState;
+  if(!op)return;
+  busy=true;
+  try{
+    const data=await dataFor(op,record,f);
+    const res=await api(op,data);
+    if(op==="note")form.reset();
+    dialog.close();
+    if(op==="stop"){loginScreen(true);return}
+    search=filter=profileFilter=projectFilter="";
+    const dest=op==="newTask"?"task/"+res.p+"/"+res.t:op==="newProject"?"project/"+res.p+"/tasks":"";
+    if(dest)location.hash=dest;else await render();
+    toast(op==="handoff"?tr("Передача записана · контекст сохранён","Handoff recorded · context saved"):tr("Сохранено","Saved"));
+  }catch(e){fail(e)}finally{busy=false}
+});
+document.addEventListener("change",e=>{
+  const el=e.target;
+  if(el.id==="filter"){filter=el.value;draw()}
+  if(el.id==="profileFilter"){profileFilter=el.value;draw()}
+  if(el.id==="projectFilter"){projectFilter=el.value;draw()}
+  if(el.name==="p"&&$("#relations")){
+    const p=byId(el.value);
+    $("#relations").innerHTML=relations(p);
+    $("#profiles").innerHTML=profiles(p);
+  }
+});
+document.addEventListener("input",e=>{
+  if(e.target.id==="search"){
+    search=e.target.value;
+    if(T||P&&!location.hash.endsWith("/tasks")||location.hash==="#map"){
+      location.hash="all";return;
+    }
+    draw();
+  }
+});
+document.addEventListener("keydown",e=>{
+  if(e.key==="/"&&!dialog.open&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&$("#search")){e.preventDefault();$("#search").focus()}
+});
+window.addEventListener("hashchange",async()=>{
+  dialog.close();filter=profileFilter=projectFilter="";
+  if(location.hash!=="#all")search="";
+  window.scrollTo(0,0);
+  try{await render();if(search&&$("#search")){$("#search").focus();$("#search").setSelectionRange(search.length,search.length)}}
+  catch(e){fail(e);if(B)location.hash="home"}
+});
+async function init(){
+  if(location.hash.startsWith("#login=")){
+    const code=location.hash.slice(7);history.replaceState(null,"","/");
+    await api("login",{code});
+  }
+  await render();
+}
+init().catch(e=>{loginScreen();toast(e.message)});

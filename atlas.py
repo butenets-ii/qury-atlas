@@ -1,0 +1,278 @@
+"""Qury Atlas · owner-only HTTP entry point."""
+import argparse
+import hashlib
+import http.client
+import json
+import os
+import re
+import secrets
+import sys
+import threading
+import time
+import webbrowser
+from contextlib import closing
+from http.cookies import SimpleCookie
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit
+
+import execution
+from storage import (BASE, DATA, VERSION, Problem, api, clean, connect, dump, exclusive,
+                     initialize, require, transaction)
+
+AUTH = DATA / "local-auth.sqlite3"
+PORT = int(os.environ.get("ATLAS_PORT") or "18861")
+LIMIT = 1450000
+PUBLIC = {"/":("index.html","text/html"),"/app.js":("app.js","text/javascript"),
+          "/app.css":("app.css","text/css"),"/mark.svg":("mark.svg","image/svg+xml")}
+READS = {"board","project","task","readSnapshot","zip","download","projectZip"}
+
+
+def digest(value):
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def init_auth(origin):
+    with closing(connect(AUTH)) as db, db:
+        db.executescript("""
+            BEGIN IMMEDIATE;
+            CREATE TABLE IF NOT EXISTS auth(key TEXT PRIMARY KEY,kind TEXT,actor TEXT,expires INTEGER);
+            DELETE FROM auth;
+            CREATE TABLE IF NOT EXISTS service(origin TEXT);
+            DELETE FROM service;
+        """)
+        db.execute("INSERT INTO service VALUES(?)",(origin,))
+
+
+def issue(origin,actor="owner"):
+    require(AUTH.is_file(),"Сначала запустите Atlas")
+    value=secrets.token_urlsafe(32)
+    with closing(connect(AUTH)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        require(db.execute("SELECT 1 FROM service WHERE origin=?",(origin,)).fetchone(),
+                "Адрес экземпляра не совпал")
+        db.execute("DELETE FROM auth WHERE expires<=?",(time.time(),))
+        db.execute("INSERT INTO auth VALUES(?,?,?,?)",(digest(value),"once",actor,int(time.time())+300))
+    return origin+"/#login="+value
+
+
+def identify(value,exchange=False):
+    with closing(connect(AUTH)) as db, db:
+        if exchange:
+            db.execute("BEGIN IMMEDIATE")
+        row=db.execute("SELECT actor FROM auth WHERE key=? AND kind=? AND expires>?",
+            (digest(value),"once" if exchange else "session",time.time())).fetchone()
+        require(row,"Войдите через Start-Atlas.cmd или получите у владельца новую ссылку",401)
+        if exchange:
+            db.execute("DELETE FROM auth WHERE key=?",(digest(value),))
+            session=secrets.token_urlsafe(32)
+            db.execute("INSERT INTO auth VALUES(?,?,?,?)",
+                       (digest(session),"session",row["actor"],int(time.time())+43200))
+            return session
+        return row["actor"]
+
+
+class AtlasHTTP(ThreadingHTTPServer):
+    daemon_threads=False
+    allow_reuse_address=False
+    slots=threading.BoundedSemaphore(12)
+
+    def process_request(self,request,address):
+        if not self.slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        request.settimeout(12)
+        super().process_request(request,address)
+
+    def process_request_thread(self,request,address):
+        try:
+            super().process_request_thread(request,address)
+        finally:
+            self.slots.release()
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version="QuryAtlas/"+VERSION
+    sys_version=""
+
+    def log_message(self,*args):
+        pass
+
+    def respond(self,data,status=200,kind="application/json",headers=()):
+        if not isinstance(data,bytes):
+            data=dump(data).encode()
+        self.send_response(status)
+        self.send_header("Content-Type",kind+("" if kind=="application/zip" else "; charset=utf-8"))
+        self.send_header("Content-Length",str(len(data)))
+        self.send_header("Cache-Control","no-store")
+        self.send_header("Referrer-Policy","no-referrer")
+        self.send_header("X-Content-Type-Options","nosniff")
+        self.send_header("X-Frame-Options","DENY")
+        self.send_header("Content-Security-Policy",
+            "default-src 'none'; connect-src 'self'; img-src 'self'; script-src 'self'; "
+            "style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+        for name,value in headers:
+            self.send_header(name,value)
+        self.end_headers()
+        self.wfile.write(data)
+
+    def cookie(self,session):
+        secure="; Secure" if self.server.remote else ""
+        return ("Set-Cookie",f"{self.server.cookie}={session}; HttpOnly; SameSite=Strict; "
+                f"Path={'/' if self.server.remote else '/api'}; Max-Age={43200 if session else 0}{secure}")
+
+    def dispatch(self):
+        if self.command=="GET" and self.path=="/healthz":
+            return self.respond(dict(ok=True))
+        require(self.headers.get_all("Host")==[self.server.host],"Неверный узел",403)
+        if self.command=="GET":
+            require(self.path in PUBLIC,"Не найдено",404)
+            file,kind=PUBLIC[self.path]
+            return self.respond((BASE/"web"/file).read_bytes(),kind=kind)
+        require(self.path=="/api","Не найдено",404)
+        require(self.headers.get_all("Origin")==[self.server.origin],"Неверный источник",403)
+        require(self.headers.get_content_type()=="application/json"
+                and "Transfer-Encoding" not in self.headers,"Нужен JSON",415)
+        lengths=self.headers.get_all("Content-Length",[])
+        require(len(lengths)==1 and re.fullmatch("[0-9]{1,7}",lengths[0]),"Нужен размер",411)
+        size=int(lengths[0])
+        require(0<size<=LIMIT,"Слишком большой запрос",413)
+        data=json.loads(self.rfile.read(size).decode("utf-8"))
+        require(isinstance(data,dict))
+        dump(data).encode("utf-8")
+        op=clean(data,"op",24,True)
+        require(op=="attach" or size<=96*1024,"Слишком большой запрос",413)
+        if op=="login":
+            session=identify(clean(data,"code",100,True),True)
+            return self.respond(dict(ok=True),headers=[self.cookie(session)])
+        cookies=SimpleCookie(self.headers.get("Cookie",""))
+        current=cookies.get(self.server.cookie)
+        key=current.value if current else ""
+        actor=identify(key)
+        if op=="logout":
+            with closing(connect(AUTH)) as db:
+                db.execute("DELETE FROM auth WHERE key=?",(digest(key),))
+            return self.respond(dict(ok=True),headers=[self.cookie("")])
+        if op=="stop":
+            require(not self.server.remote and actor=="owner","Остановка недоступна",403)
+            execution.shutdown()
+            self.respond(dict(ok=True))
+            threading.Thread(target=self.server.shutdown,daemon=True).start()
+            return
+        if op=="probe":
+            return self.respond(execution.probe(actor,data))
+        with transaction(op not in READS) as db:
+            result=api(db,actor,data)
+            if op=="board":
+                result["local"]=not self.server.remote
+                if execution._fault.is_set():
+                    result["paused"]=True
+        if op=="execute":
+            result=execution.dispatch(result)
+        elif op in ("pauseAll","cancelJob","projectFlags","updateProject"):
+            execution.notify()
+        if op in ("zip","projectZip"):
+            name="atlas-context.zip" if op=="zip" else "atlas-project.zip"
+            return self.respond(result,kind="application/zip",
+                                headers=[("Content-Disposition",f'attachment; filename="{name}"')])
+        self.respond(result)
+
+    def handle_http(self):
+        try:
+            self.dispatch()
+        except Problem as exc:
+            self.respond(dict(error=str(exc)),exc.status)
+        except (ValueError,RecursionError,TypeError):
+            self.respond(dict(error="Неверный формат запроса"),400)
+        except (ConnectionError,TimeoutError):
+            pass
+        except Exception as exc:
+            print("Request failed",type(exc).__name__,file=sys.stderr)
+            self.respond(dict(error="Операция не выполнена. Обновите карточку."),500)
+
+    do_POST=do_GET=handle_http
+
+
+def serve(args,origin):
+    remote=args.container
+    bind=("0.0.0.0",8080) if remote else ("127.0.0.1",0 if args.check else PORT)
+    with AtlasHTTP(bind,Handler) as server:
+        if args.check:
+            origin="http://127.0.0.1:"+str(server.server_port)
+        server.origin=origin
+        server.host=urlsplit(origin).netloc
+        server.remote=remote
+        server.cookie="__Host-qa" if remote else "qa_"+str(server.server_port)
+        initialize()
+        init_auth(origin)
+        print("Qury Atlas",VERSION,origin,flush=True)
+        if args.open:
+            if not webbrowser.open(issue(origin)):
+                print("Browser unavailable. Use python -B atlas.py --issue")
+        try:
+            server.serve_forever(poll_interval=0.25)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            execution.shutdown()
+            with closing(connect(AUTH)) as db:
+                db.executescript("DELETE FROM auth; DELETE FROM service;")
+
+
+def verify_existing():
+    """Check the local server before giving a reopened tab a login link."""
+    expected=(BASE/"web"/"index.html").read_bytes()
+    with closing(http.client.HTTPConnection("127.0.0.1",PORT,timeout=3)) as client:
+        client.request("GET","/")
+        response=client.getresponse()
+        require(response.status==200
+                and response.getheader("Server","").strip()==Handler.server_version
+                and response.read(len(expected)+1)==expected,
+                "На локальном порту отвечает другое приложение. Вход отменён.")
+
+
+def main():
+    os.umask(0o077)
+    require(1024<=PORT<=65535,"ATLAS_PORT must be 1024–65535")
+    parser=argparse.ArgumentParser()
+    mode=parser.add_mutually_exclusive_group(required=True)
+    for name in ("open","serve","container","check","issue"):
+        mode.add_argument("--"+name,action="store_true")
+    args=parser.parse_args()
+    local=f"http://127.0.0.1:{PORT}"
+    origin=local
+    if args.container or (args.issue and os.environ.get("ATLAS_ORIGIN")):
+        origin=os.environ.get("ATLAS_ORIGIN","")
+        require(re.fullmatch(r"https://[a-z0-9.-]+(?::[0-9]{1,5})?",origin)
+                and urlsplit(origin).hostname and DATA.as_posix()=="/data",
+                "Нужны ATLAS_DATA=/data и ATLAS_ORIGIN=https://имя-узла")
+    if args.issue:
+        if origin==local:
+            verify_existing()
+        print(issue(origin))
+        return
+    if args.check:
+        require(DATA.parent.name.startswith("qa-check-") and DATA.name=="state",
+                "Только для временного стенда")
+    entered=False
+    try:
+        with exclusive():
+            entered=True
+            serve(args,origin)
+    except OSError:
+        if not entered and args.open and AUTH.exists():
+            verify_existing()
+            webbrowser.open(issue(origin))
+            return
+        raise
+
+
+if __name__=="__main__":
+    try:
+        main()
+    except Problem as exc:
+        sys.exit(str(exc))
+    except OSError as exc:
+        if getattr(exc,"winerror",None)==10048 or exc.errno==98:
+            sys.exit(f"Port {PORT} is busy. Set ATLAS_PORT to a free port. No application was stopped.")
+        sys.exit(f"Atlas unavailable. Check instance, port {PORT} and data permissions ({exc.errno}).")
+

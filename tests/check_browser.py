@@ -1,0 +1,152 @@
+"""Windows smoke test. Edge CLI, disposable profiles, actual Start-Atlas.cmd."""
+import http.client
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+from contextlib import contextmanager
+from pathlib import Path
+from urllib.parse import urlsplit
+
+TESTS=Path(__file__).resolve().parent
+ROOT=TESTS.parent
+EDGE=Path(os.environ.get("ProgramFiles(x86)",r"C:\Program Files (x86)"))/"Microsoft/Edge/Application/msedge.exe"
+
+
+def send(op,expected=200,cookie="",host=None,origin=None,**kwargs):
+    u=urlsplit(address)
+    conn=http.client.HTTPConnection(u.hostname,u.port,timeout=8)
+    conn.request("POST","/api",json.dumps(dict(op=op,**kwargs)).encode(),{
+        "Content-Type":"application/json","Cookie":cookie,
+        "Host":host or u.netloc,"Origin":origin or address})
+    r=conn.getresponse()
+    body=r.read()
+    conn.close()
+    assert r.status==expected,(op,r.status,body[:100])
+    if op=="login" and r.status==200:
+        return r.getheader("Set-Cookie").split(";")[0]
+    return body if op in ("zip","projectZip") else json.loads(body)
+
+
+def ticket(who="owner"):
+    return atlas.issue(address,who).split("#login=")[1]
+
+
+@contextmanager
+def start():
+    global address
+    proc=subprocess.Popen(["cmd.exe","/d","/c","Start-Atlas.cmd","--check"],cwd=work,
+        stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf-8",
+        creationflags=subprocess.CREATE_NO_WINDOW)
+    line=proc.stdout.readline()
+    assert line.startswith("Qury Atlas 0.2.0 http://127.0.0.1:"),line
+    address=line.split()[-1]
+    try:
+        yield
+    finally:
+        send("stop",cookie=send("login",code=ticket()))
+        assert proc.wait(timeout=12)==0
+
+
+def browser(width,name,expected=None):
+    profile=work/("edge-"+name)
+    args=[str(EDGE),"--headless","--no-first-run","--no-default-browser-check",
+          "--disable-background-networking","--disable-extensions","--disable-sync",
+          "--disable-gpu","--disable-component-update","--disable-features=msEdgeFirstRunExperience",
+          "--user-data-dir="+str(profile),"--window-size="+str(width)+",1050",
+          "--virtual-time-budget=18000","--hide-scrollbars"]
+    if expected:
+        args.append("--dump-dom")
+    else:
+        args.append("--screenshot="+str(TESTS/("preview-"+name+".png")))
+    args.append(atlas.issue(address))
+    p=subprocess.run(args,stdin=subprocess.DEVNULL,capture_output=True,timeout=55,cwd=work,
+                     creationflags=subprocess.CREATE_NO_WINDOW)
+    if expected:
+        out=p.stdout.decode("utf-8","replace")
+        match=re.search(r'data-test="(.*?)"',out)
+        if not match or match[1]!=expected:
+            print("Edge",p.returncode,len(out),(match[1] if match else "no mark"),
+                  re.sub("<[^>]+>"," ",out)[-750:],p.stderr.decode("utf8","replace")[-450:])
+            raise AssertionError(name)
+        print(expected,"viewport",re.search(r'data-width="(.*?)"',out)[1],flush=True)
+    else:
+        assert p.returncode==0
+
+
+def access():
+    send("board",401)
+    send("board",403,host="invalid.test")
+    send("board",403,origin="https://invalid.test")
+    code=ticket()
+    owner=send("login",code=code)
+    send("login",401,code=code)
+    with atlas.transaction(True) as db:
+        db.execute("INSERT INTO grants VALUES('test-reader','P-FIELD')")
+    viewer=send("login",code=ticket("test-reader"))
+    assert [p["p"] for p in send("board",cookie=viewer)["projects"]]==["P-FIELD"]
+    send("task",403,cookie=viewer,p="P-STUDIO",t="T-101")
+    send("zip",403,cookie=viewer,p="P-STUDIO",t="T-101",rev=1)
+    send("note",403,cookie=viewer,p="P-FIELD",t="T-201",rev=1,run=1,text="x")
+    send("task",404,cookie=owner,p="P-FIELD",t="T-101")
+    send("newTask",400,cookie=owner,p="P-FIELD",title="test",profile="Astra",role="QA",
+         status="В работе",deps=["T-101"])
+    print("access, once, host/origin, project isolation OK",flush=True)
+    return owner
+
+
+def check_zip():
+    login=send("login",code=ticket())
+    raw=send("zip",cookie=login,p="P-STUDIO",t="T-101",n=3)
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        assert set(z.namelist())=={"context.json","ASSIGNMENT.txt"}
+        ctx=json.loads(z.read("context.json"))
+        assert ctx["t"]=="T-101" and ctx["profile"]=="Astra" and ctx["run"]==3
+        assert ctx["version"]=="demo-a19c72" and "DEMO-42" in ctx["decision"]
+        assert "events" not in ctx and "Field Notes" not in z.read("ASSIGNMENT.txt").decode()
+        print("ZIP OK",ctx["t"],ctx["run"],ctx["version"],flush=True)
+
+
+if __name__=="__main__":
+    assert EDGE.exists()
+    with tempfile.TemporaryDirectory(dir=TESTS,prefix="qa-check-",ignore_cleanup_errors=True) as tmp:
+        work=Path(tmp).resolve()
+        assert work.parent==TESTS and work.name.startswith("qa-check-")
+        os.environ["ATLAS_DATA"]=str(work/"state")
+        for key in ("ATLAS_SAMPLE","ATLAS_EMPTY","ATLAS_CONNECTIONS","ATLAS_PORT","ATLAS_ORIGIN"):
+            os.environ.pop(key,None)
+        sys.path.insert(0,str(ROOT))
+        import atlas
+        assert atlas.DATA==work/"state"
+        for f in ["atlas.py","storage.py","adapters.py","execution.py","Start-Atlas.cmd"]:
+            shutil.copy2(ROOT/f,work/f)
+        shutil.copytree(ROOT/"web",work/"web")
+        if "--preview" in sys.argv:
+            with start():
+                browser(1460,"desktop")
+                browser(500,"phone")
+                with (work/"web/app.js").open("ab") as f:
+                    f.write(b'\nsetTimeout(()=>location.hash="task/P-STUDIO/T-101",850);\n')
+                browser(1360,"card")
+            shutil.copyfile(ROOT/"web/app.js",work/"web/app.js")
+            atlas.AUTH=work/"qa-check-en"/"state"/"local-auth.sqlite3"
+            os.environ["ATLAS_DATA"]=str(atlas.AUTH.parent)
+            os.environ["ATLAS_SAMPLE"]="en"
+            with start():
+                browser(1440,"en")
+        else:
+            with (work/"web/app.js").open("ab") as f:
+                f.write((TESTS/"scenario.js").read_bytes())
+            with start():
+                old=access()
+                browser(1440,"desktop","handoff-ok")
+            with start():
+                send("board",401,cookie=old)
+                browser(500,"phone","restart-ok")
+                check_zip()
+

@@ -1,0 +1,75 @@
+# Qury Atlas 0.2.0 · Развёртывание / Deployment
+
+## Локальный запуск / Local use
+
+**RU** · Из корня релиза запустите первое действие ниже. Нужен Python 3.11+ с SQLite. В Linux используйте `python3`, если команды `python` нет. Выберите отдельный закрытый каталог данных вне исходников через `ATLAS_DATA`. По умолчанию используется `state`. Для работы без автоматического открытия браузера запустите вторую команду и выполните третью из другого терминала с тем же окружением.
+
+**EN** · From the release root, run the first command. Use Python 3.11+ with SQLite and substitute `python3` on Linux if necessary. Point `ATLAS_DATA` at a private directory outside the source tree. The default is `state`. For a headless start, use the second command and run the third in another terminal with the same environment.
+
+```sh
+python -B atlas.py --open
+```
+
+```sh
+python -B atlas.py --serve
+```
+
+```sh
+python -B atlas.py --issue
+```
+
+**RU** · Адрес по умолчанию — `http://127.0.0.1:18861/`. При конфликте задайте свободный `ATLAS_PORT` перед запуском и выдачей ссылки. Держите ссылку для входа в тайне. Используйте доверенную машину и отдельный профиль браузера. Cookie могут передаваться на другие порты того же имени. Остановите процесс клавишами Ctrl+C в его терминале.
+
+**EN** · The default URL is `http://127.0.0.1:18861/`. If busy, set `ATLAS_PORT` to a free port before starting the service and issuing links. Keep sign-in links private. Use a trusted machine and a separate browser profile. Cookies may reach other ports on the same host. Stop the process with Ctrl+C in its terminal.
+
+**RU** · Для первого запуска без двух демонстрационных проектов задайте `ATLAS_EMPTY=1`. На уже созданную базу этот параметр не влияет.
+
+**EN** · Set `ATLAS_EMPTY=1` before the first launch to skip the two sample projects. It has no effect on an existing database.
+
+## Закрытый контейнер / Private container
+
+**RU** · Вариант для одного владельца в закрытой сети. Не публикуйте встроенный HTTP-сервер в интернете. Нужны обновлённый Docker Engine 28+ на Linux, Compose, свободный локальный порт и отдельное имя за доверенным HTTPS-прокси. Ограничьте доступ на прокси, сохраните исходные Host и Origin, задайте тайм-ауты и лимиты запросов. На хосте подготовьте отдельный локальный каталог с правами 0700 и владельцем, соответствующим UID/GID контейнера с учётом преобразования идентификаторов. Не используйте папку исходников. Проверьте, что имя проекта Compose свободно.
+
+**EN** · This example is for one owner on a private network. Keep the built-in HTTP server off the public internet. Use a patched Docker Engine 28+ on Linux, Compose, a free loopback port and a dedicated hostname behind a trusted HTTPS proxy. Restrict proxy access, preserve the original Host and Origin, and apply timeouts and request limits. Prepare a dedicated local data directory outside the source tree with mode 0700. Match its owner to the container UID/GID, accounting for any user namespace mapping. Check for an existing Compose project with the same name first.
+
+| Параметр / Setting | Значение / Value |
+|---|---|
+| `ATLAS_ORIGIN` | Точный внешний HTTPS-адрес без пути и завершающего `/` / Exact browser HTTPS origin, no path or trailing slash |
+| `ATLAS_HOST_DATA` | Абсолютный путь существующего каталога / Absolute path to the prepared host directory |
+| `ATLAS_DATA` | `/data` в контейнере / inside the container |
+| Прокси / Proxy upstream | `http://127.0.0.1:18861` → `8080` в контейнере / inside the container |
+| UID/GID | `18741:18741` |
+| Лимиты / Limits | 0.5 CPU · 256 MiB RAM · 64 PID · 16 MiB tmpfs |
+| `ATLAS_RESTART` | `no` по умолчанию / by default. `unless-stopped` после проверки / after validation |
+
+**RU** · Замените оба примера ниже. Сборка может загрузить базовый образ. Прокси и сертификат настраиваются отдельно. Переменные нужны для всех последующих команд Compose.
+
+**EN** · Replace both placeholders below. Building may fetch the base image. Configure the proxy and its certificate separately. Keep these variables set for subsequent Compose commands.
+
+```sh
+export ATLAS_HOST_DATA='/absolute/path/to/private-state'
+export ATLAS_ORIGIN='https://atlas.example.invalid'
+docker compose -f deploy/compose.yaml config --quiet
+docker compose -f deploy/compose.yaml build atlas
+docker compose -f deploy/compose.yaml up -d --no-build --pull never atlas
+docker compose -f deploy/compose.yaml ps atlas
+docker compose -f deploy/compose.yaml port atlas 8080
+```
+
+**RU** · Проверьте публикацию только на `127.0.0.1` и отказ в доступе с посторонних устройств. `/healthz` показывает доступность процесса. Получите одноразовую ссылку в своей закрытой консоли, войдите через HTTPS и проверьте сохранение тестовой задачи после перезапуска. Конфигурация провайдеров `ATLAS_CONNECTIONS` хранится отдельно от данных и исходников. Она не включена в образ и не подключена этим Compose. Сеть bridge сама по себе не блокирует исходящие подключения.
+
+**EN** · Confirm a loopback-only binding and denied access from unauthorized devices. `/healthz` checks process availability. Issue a one-time link in a private console, sign in over HTTPS and verify a test task survives a restart. Keep `ATLAS_CONNECTIONS` separate from data and source code. This image and Compose configuration omit provider settings. Bridge networking alone does not block outbound connections.
+
+```sh
+docker compose -f deploy/compose.yaml exec -T atlas python -B atlas.py --issue
+```
+
+## Остановка и откат / Stop and rollback
+
+```sh
+docker compose -f deploy/compose.yaml stop atlas
+```
+
+**RU** · Перед обновлением сохраните релиз, ID образа, настройки и [проверенную копию](BACKUP-RESTORE.md). Для отката остановите Atlas, восстановите совместимую копию в новый пустой каталог, смените `ATLAS_HOST_DATA` и запустите предыдущий релиз с сохранённым образом. Сохраните прежний каталог до проверки.
+
+**EN** · Before upgrading, keep the release, image ID, configuration and a [verified backup](BACKUP-RESTORE.md). To roll back, stop Atlas, restore a compatible backup to a new empty directory, switch `ATLAS_HOST_DATA` and use the previous release with its saved image. Keep the previous directory until verification succeeds.

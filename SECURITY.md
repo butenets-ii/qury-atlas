@@ -1,0 +1,19 @@
+# Security model · 0.2.x
+
+Qury Atlas is a single-owner application for a trusted workstation or a private server. Keep the HTTP service off public networks. Anyone with write access to the application directory or read access to its data, backups or login links is inside the trust boundary. SQLite files are unencrypted. Use a protected user account, disk encryption and a private OS directory. Keep public source code separate from the working installation.
+
+## Report an issue
+
+Use the repository's private vulnerability reporting form when enabled. Otherwise contact the maintainer privately before sharing details. If no private channel is available, request a contact method in an issue without publishing exploit details, private data or logs. Include the build, platform, affected operation, and a minimal reproduction using only invented data. Never send login links, real prompts, provider responses, keys, state or database files. Only the latest 0.2.x release is targeted for fixes.
+
+## Boundaries
+
+- Loopback by default. Local cookies are HttpOnly and SameSite Strict. Different ports on the same host share a cookie boundary. Avoid untrusted local servers and browser extensions. Use a dedicated browser profile. For private deployments require a dedicated HTTPS hostname and a proxy that authenticates users, preserves Host and restricts clients. Limit body size, rate and timeouts at the proxy. The Python HTTP service is intended for modest private use.
+- A five-minute one-use link grants owner access. A fragment keeps it out of normal HTTP access logs. OS process arguments or browser history may temporarily expose the link. Sessions expire after twelve hours, on logout or restart. Private HTTPS cookies are Secure. A new link is required after restarting.
+- Project grants and task ownership are verified on the server. All write operations require the owner. No new user management, tenant sandbox, remote shell, plugins, command execution, or arbitrary network targets. Agents are labels until a project-specific connection is approved. All connections run inside the trusted Atlas process. Do not grant an untrusted worker access to this process or the SQLite volume.
+- Treat pasted text, model outputs, URLs and files as untrusted. Files are data in SQLite. Name and format checks are basic safeguards, not antivirus. Do not run downloaded content or open untrusted CSVs with formulas enabled. Task briefs omit raw messages and binary files. Check the summary and free-text fields before any sharing. Project exports contain the full history, links and materials. Keep them private.
+- Keep external model access disabled unless you understand the provider, payload, pricing, network policy, and resource limits. Use separate restricted credentials per project, only on the server. Use provider-side caps where available. Local estimates cannot guarantee the provider's final invoice. A pending cancellation or ambiguous failure requires reconciliation. Never automatically retry a potentially submitted request.
+- Restore trusted backups under a new directory. Verify the project history before re-enabling external calls. Never import a database from an untrusted sender. If you suspect compromise, stop Atlas, revoke the provider credentials separately, preserve a private copy for investigation and recover into a clean installation.
+
+[Deployment](docs/DEPLOYMENT.md) · [Backups](docs/BACKUP-RESTORE.md) · [Provider policy](docs/PROVIDERS.md)
+

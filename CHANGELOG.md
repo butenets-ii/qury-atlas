@@ -1,0 +1,17 @@
+# Changes
+
+## 0.2.0 · 2027-01-01
+
+First public distribution based on the original 0.1.0 application.
+
+- Added favorites, reversible archives, project policies and budget controls. Included Russian and English interface options with fictional sample projects.
+- Added evidence files, references from decisions, versioned snapshots, review of handoff and completion, and project ZIPs.
+- Added an opt-in text provider interface, a loopback test adapter and the OpenAI Responses transport. No live provider use or subscription access was verified. Default behavior stays offline.
+- Added one submission per assignment, durable cost holds, cancellation, reconciliation and pause controls.
+- Added a clean-install workflow, a verified schema migration and backup restore into a separate directory. Localhost remains the default. Docker and private HTTPS deployment are operator-managed.
+- Included an MIT license, security guidance, offline tests and release packaging.
+
+## 0.1.0
+
+Local foundation with a durable task thread, manual handoff, context export, and independent project access checks.
+
