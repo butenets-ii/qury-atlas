@@ -1,10 +1,16 @@
-# Qury Atlas 1.2.0 · Подключения к моделям / Model access
+# Qury Atlas 1.3.0 · Подключения к моделям / Model access
 
 [Контракт задач и Office](ADAPTERS.md) · [Карта проекта](../README.md)
 
 **Встроенная модель, учебные проверки и сетевые подключения включаются отдельно.** По умолчанию они выключены. Профиль задачи и запись решения не дают права на внешний вызов.
 
 **The built-in model, practice checks and network providers have separate permissions.** They are off by default. A profile name or a recorded decision cannot authorize an external request.
+
+## Generation / Генерация
+
+Check a capability JSON description offline (up to 4,096 bytes). For a separate trial, open [Generation → Check contract](GENERATION.md) on a manual task. Leave the task fields unselected to use the sample or select fields for a JSON input up to 1,024 bytes. Approve one check and cancel within five seconds if needed. Its synthetic reply appears in history without replacing the working result. **Not connected** remains the expected state. There is no model download, model call or API charge. The proposed limits for a separately approved live runtime are 600 MiB for downloads and 2,048 MiB of RAM. The built-in action finder and configured network profiles are independent of this check.
+
+Описание возможностей в JSON до 4 096 байт можно сверить без сети. Для отдельной пробы в ручной карточке откройте [Генерация → Проверить контракт](GENERATION.md). Оставьте поля невыбранными для учебного примера или выберите поля для входа до 1 024 байт в JSON. Разрешите одну проверку. На отмену есть пять секунд. Синтетический ответ останется в журнале, рабочий результат не изменится. Ожидаемое состояние — **«Не подключён»**. Загрузки модели и вызовов API нет. Расход — $0. Для отдельной согласованной среды предусмотрены пределы в 600 МиБ загрузки и 2 048 МиБ оперативной памяти. Встроенный поиск действий и сетевые профили работают независимо от этой проверки.
 
 ## Find an action on the card / Поиск действия в карточке
 
@@ -34,7 +40,7 @@ The `test` transport expects a separate local HTTP test server with synthetic re
 
 ## Proposed runtime for a general-purpose LLM / Проект подключения универсальной языковой модели
 
-A general-purpose language model needs a separately authorized runtime and integration test. Atlas 1.2.0 ships the specialized action finder only. It includes no client for a local LLM service, runtime discovery or automatic failover. The following requirements describe a future adapter.
+The offline contract in 1.3.0 cannot start a live language model. A real runtime needs separate approval and an integration test. The requirements below apply to future live execution.
 
 1. **Identity and isolation.** Register a primary and an optional backup for one project. Pin each runtime identity, model ID, version, mode and configuration fingerprint. Use a separate unprivileged process or container per project with its own OS identity, private socket and scoped secrets. The worker has no access to Atlas storage, other projects, host keys or a container control socket.
 2. **Network and capabilities.** Deny outbound traffic by default. Allow only the configured local channel and verify the peer before dispatch. Allowlist the exact model, operations and input fields. Reject unknown IDs and unsupported tools. No shell, arbitrary paths, web-supplied endpoints or credentials. Set memory, CPU, output and time limits.
@@ -42,7 +48,7 @@ A general-purpose language model needs a separately authorized runtime and integ
 4. **Reserve and dispatch once.** Persist the attempt ID and conservative reservation before submission. Track actual usage separately from practice units. Block when permission, cost bounds or capacity are unknown. Return bounded text, usage and status as data. Log the chosen identity, outcome and reservation changes without prompt bodies or secrets.
 5. **Stop safely.** Distinguish a confirmed cancellation before dispatch from an unknown outcome after dispatch. For an unknown outcome, retain the reservation, block retry and fallback and reconcile the original attempt before any new approval. A timeout, lost connection or restart cannot prove the worker stopped.
 
-Для универсальной языковой модели нужно отдельно разрешить и проверить среду выполнения. В Atlas 1.2.0 встроен поиск предстоящего действия. Клиента локального сервиса генерации текста, автоматического поиска моделей и переключения при сбое нет. Для будущего адаптера предлагаются следующие требования.
+В 1.3.0 проверка контракта не запускает языковую модель. Для генерации текста требуется отдельно разрешить и проверить среду выполнения. Ниже приведены требования к будущему живому подключению.
 
 1. **Изоляция.** Для проекта зафиксировать основной и при необходимости запасной исполнитель, их идентификаторы, версии модели, режимы и отпечатки конфигураций. Использовать отдельный непривилегированный процесс или контейнер с собственной системной учётной записью и закрытым сокетом. Исключить доступ к базе Atlas, другим проектам, ключам хоста и управлению контейнерами.
 2. **Доступ.** Запретить исходящие соединения по умолчанию. Разрешить только заданный локальный канал с проверкой исполнителя. Явно перечислить модели, операции и поля входа. Заблокировать произвольные пути, адреса, команды и неподдерживаемые инструменты. Ограничить время, память, процессор и объём вывода.

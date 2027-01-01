@@ -1,4 +1,4 @@
-# Qury Atlas 1.2.0 · Первый обмен заданием / Your first assignment
+# Qury Atlas 1.3.0 · Первый обмен заданием / Your first assignment
 
 [RU](#ru) · [EN](#en) · [Без графической среды / Headless](#headless) · [Восстановление / Restore](#restore)
 
@@ -10,6 +10,8 @@
 4. **Ответьте в Atlas B.** На другом устройстве запустите чистый Atlas. На главной нажмите **Открыть задание** и выберите ZIP до 10 МиБ. Введите полученную контрольную сумму SHA-256. Atlas B проверит пакет в памяти. Выбирайте только доверенный экземпляр. Проверьте действующие решения и доказательства. Укажите источник и результат, предложите следующий шаг. Нажмите **Скачать ответ** до закрытия окна. Черновик не сохраняется. Верните JSON лично отправителю.
 5. **Примите ответ в A.** В той же карточке нажмите **Ответ по пакету**. Выберите JSON. Сравните каждое предложение со снимком и текущей карточкой. Сохраните свои правки при конфликте. Решения владельца оформляйте отдельно. Для продолжения работ используйте A.
 6. **Проверьте резерв.** Откройте **Состояние Atlas → Создать копию**, затем **Пробное восстановление → Проверить**. Сверьте дату и числа. Сохраните файл SQLite с SHA-256 отдельно от компьютера. Для проверки после потери тестовой установки выполните [восстановление](#restore).
+
+**Проверка контракта.** В отдельной ручной карточке откройте [Генерация](GENERATION.md) → **Проверить контракт** и разрешите одну проверку. На отмену есть 5 секунд. Синтетический ответ появится в журнале, рабочий результат не изменится. Состояние «Не подключён» сохраняется.
 
 **Поиск следующего действия.** В новой карточке с ручным назначением напишите в сводке с новой строки «Сверить число ламп со спецификацией». Откройте [Локальная модель](LOCAL-MODEL.md) → **Лимит**, задайте **1** в новом проекте и нажмите **Предпросмотр → Разрешить один раз**. На отмену есть 5 секунд. Сверьте цитату с указанным полем. Модель может воздержаться от ответа. Текст и снимок сохраняются в истории. Решения и следующий шаг остаются прежними. В режиме `--pilot` доступна только ручная работа.
 
@@ -25,6 +27,8 @@
 4. **Reply in Atlas B.** Start a clean Atlas on another computer. Choose **Open assignment** on the home page. Supply the ZIP (up to 10 MiB) and the expected SHA-256. Atlas B checks the packet in memory. Choose a trusted instance. Inspect current decisions and evidence. Enter a source, result and proposed next step. Choose **Download reply** before closing. Drafts are discarded. Return the JSON privately.
 5. **Review in A.** Open **Packet reply** in the original card. Load the JSON. Compare each proposal with the snapshot and current card. Keep your local edits in a conflict. Record owner decisions separately. Continue work in A.
 6. **Test recovery.** In the status panel, create a backup. Open **Test restore** and run the check. Compare the date and counts. Keep the SQLite file and its SHA-256 on separate protected storage. Follow [restore](#restore) to simulate a lost test installation.
+
+**Contract check.** On a separate manual task, open [Generation](GENERATION.md) → **Check contract** and approve once. You have five seconds to cancel. Look for a synthetic reply in history. The working result stays intact and the status remains **Not connected**.
 
 **Find an action.** On a new manual task, add “Check the lamp count against the specification” on its own line in the summary. Choose [Local model](LOCAL-MODEL.md) → **Limit**, set **1** in a fresh project, then select **Preview → Allow once**. You have five seconds to cancel. Compare the quote with the named field. The model may abstain. History retains the text and snapshot. Decisions and the next step stay unchanged. The `--pilot` service is manual only.
 
@@ -77,8 +81,8 @@ mkdir -m 700 "$ATLAS_DATA" &&
   python3 -B storage.py restore copy.sqlite3
 ```
 
-**RU** · После успешного восстановления в Linux с рабочим столом выполните `python3 -B atlas.py --open`. Без него используйте [два терминала](#headless) и в обоих укажите новый `ATLAS_DATA`. Для отката с 1.2.0 на 1.1.0 остановите Atlas и сохраните новые данные отдельно. Восстановите полный резерв, сделанный до обновления, средствами 1.1.0 в пустой каталог. Обе версии используют схему SQLite 3.
+**RU** · После успешного восстановления в Linux с рабочим столом выполните `python3 -B atlas.py --open`. Без него используйте [два терминала](#headless) и в обоих укажите новый `ATLAS_DATA`. Для отката с 1.3.0 на 1.2.0 остановите Atlas и сохраните новые данные отдельно. Восстановите полный резерв, сделанный до обновления, средствами 1.2.0 в пустой каталог. Обе версии используют схему SQLite 3.
 
-**EN** · After a successful Linux restore, run `python3 -B atlas.py --open` on a desktop or use [two terminals](#headless) with the restored `ATLAS_DATA` in both. To roll back from 1.2.0 to 1.1.0, stop Atlas and preserve newer data separately. Restore the full pre-upgrade backup with 1.1.0 into an empty directory. Both releases use SQLite schema 3.
+**EN** · After a successful Linux restore, run `python3 -B atlas.py --open` on a desktop or use [two terminals](#headless) with the restored `ATLAS_DATA` in both. To roll back from 1.3.0 to 1.2.0, stop Atlas and preserve newer data separately. Restore the full pre-upgrade backup with 1.2.0 into an empty directory. Both releases use SQLite schema 3.
 
 [Резерв / Recovery](RECOVERY.md) · [Откат / Rollback](BACKUP-RESTORE.md) · [Безопасность / Security](../SECURITY.md)

@@ -47,7 +47,7 @@ for table in ("events","snapshots"):
                    " BEGIN SELECT RAISE(ABORT,'append only'); END;\n")
 
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 UPGRADE = """
 CREATE TABLE controls(id INTEGER PRIMARY KEY CHECK(id=1),paused INTEGER NOT NULL);
 INSERT INTO controls VALUES(1,0);
@@ -540,7 +540,7 @@ def history(db,p,t=None):
 def visible_history(db,actor,p,t=None):
     entries=history(db,p,t)
     if actor!="owner":
-        entries=[e for e in entries if e["kind"] not in ("ownerRequest","replyMerge","replyUndo")]
+        entries=[e for e in entries if e["kind"] not in ("ownerRequest","replyMerge","replyUndo","officeConfig","officeQueue")]
     return entries
 
 
@@ -683,7 +683,8 @@ def api(db,actor,d):
     if op in ("calendarPreview","calendarExport"):
         from calendar_export import calendar_request
         return calendar_request(db,project,d)
-    if op in ("project","officePreview","officeApply","officeSample","officeReport"):
+    if op in ("project","officePreview","officeApply","officeSample","officeReport","officeConfigPreview",
+              "officeConfigApply","officeRead","officeDecide"):
         import office
         if op=="project":
             entries=visible_history(db,actor,p)
@@ -692,6 +693,7 @@ def api(db,actor,d):
                     audit=entry["meta"].get("audit",{})
                     audit.pop("raw",None)
             return dict(project=project,events=entries,office=office.summary(db,p),
+                        officeChannel=office.channel(db,p) if actor=="owner" else None,
                         reviews=office.reports(db,p) if actor=="owner" else [])
         if op=="officeReport":
             reviews=office.reports(db,p)
@@ -704,6 +706,9 @@ def api(db,actor,d):
             return dict(raw=raw,sha256=hashlib.sha256(raw.encode()).hexdigest())
         require(not project["archived"],"Проект в архиве / Archived project",409)
         return office.handle(db,project,d)
+    if op=="generationStatus":
+        import generation
+        return generation.status(actor,project,d)
     if op=="providerPlan":
         import adapters
         return adapters.plan(project,d,db.execute("SELECT paused FROM controls").fetchone()[0])

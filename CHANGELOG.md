@@ -1,5 +1,13 @@
 # Changes
 
+## 1.3.0 · Generation contract and Office review / Контракт генерации и сверка Office
+
+- Add a [common generation adapter contract](docs/GENERATION.md) and offline capability JSON validation. A one-time check on a manual task allows five seconds to cancel and records a synthetic reply in history. It leaves the working result intact. No model is connected to this check. API cost is $0.
+- Import a read-only [Office configuration](docs/OFFICE.md) without addresses or secrets. Filter the change queue and confirm local edits without writing to the source.
+- Retain SQLite schema 3. [Roll back](docs/BACKUP-RESTORE.md) using the original 1.2.0 release and full pre-upgrade backup.
+
+В карточке появилась разовая проверка генеративного адаптера без сети. Описание возможностей проверяется в JSON. На отмену есть пять секунд. Синтетический ответ остаётся в журнале и не заменяет рабочий результат. Для запуска модели требуется отдельное согласование. В Office добавлены импорт конфигурации только для чтения, фильтры очереди и подтверждение изменений. Записи в источник нет.
+
 ## 1.2.0 · Local action finder / Поиск предстоящего действия
 
 - Add [`atlas-action-v1`](local_model.py), an offline RU/EN model that quotes one candidate line from `facts`, `summary` or `next` with its source field or abstains. It leaves decisions and the next step unchanged.

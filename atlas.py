@@ -27,7 +27,7 @@ LIMIT = 1450000
 PUBLIC = {"/":("index.html","text/html"),"/app.js":("app.js","text/javascript"),
           "/app.css":("app.css","text/css"),"/mark.svg":("mark.svg","image/svg+xml")}
 TRANSFER_SLOT=threading.BoundedSemaphore(1)
-READS = {"transferPreview","transferZip","inspectTransfer","previewMerge","previewRequest","changes","calendarPreview","board","project","task","readSnapshot","zip","download","projectZip","packetZip","previewReply","officePreview","officeSample","officeReport","providerPlan"}
+READS = {"generationStatus","officeConfigPreview","officeRead","transferPreview","transferZip","inspectTransfer","previewMerge","previewRequest","changes","calendarPreview","board","project","task","readSnapshot","zip","download","projectZip","packetZip","previewReply","officePreview","officeSample","officeReport","providerPlan"}
 
 
 def digest(value):
@@ -206,7 +206,7 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(dict(ok=True))
             threading.Thread(target=self.server.shutdown,daemon=True).start()
             return
-        require(self.server.runtime!="pilot" or op not in ("probe","execute"),
+        require(self.server.runtime!="pilot" or op not in ("probe","execute","generationStatus"),
                 "Пилот работает вручную / Manual pilot only",403)
         if op in ("operations","checkDatabase","createBackup","recoveryList","testRestore","prepareRollback"):
             return self.respond(operations.handle(self.server,actor,data,execution._fault.is_set()))

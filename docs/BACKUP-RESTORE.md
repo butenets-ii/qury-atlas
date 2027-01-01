@@ -1,4 +1,10 @@
-# Qury Atlas 1.2.0 · Копия и восстановление / Backup and restore
+# Qury Atlas 1.3.0 · Копия и восстановление / Backup and restore
+
+## 1.3.0
+
+**RU** · Схема SQLite 3 сохранена. До обновления завершите запуски, сохраните комплект 1.2.0 и [проверьте полный резерв](RECOVERY.md) этой версии. Для отката остановите 1.3.0, отдельно сохраните новые данные и восстановите резерв средствами 1.2.0 в новый пустой каталог. Перед переключением сверьте карточки, вложения и журнал. Для [ручного пилота](PILOT.md) сохраните исходную привязку к HTTPS.
+
+**EN** · SQLite schema 3 is unchanged. Finish pending runs and keep the 1.2.0 release with its [verified full backup](RECOVERY.md) before upgrading. To roll back, stop 1.3.0, preserve newer data separately and use 1.2.0 to restore the backup into a new empty directory. Check tasks, attachments and history before switching. Keep the original HTTPS binding for the [manual pilot](PILOT.md).
 
 ## 1.2.0
 

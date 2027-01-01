@@ -1,4 +1,8 @@
-# Qury Atlas · 1.2.0
+# Qury Atlas · 1.3.0
+
+## 1.3 · Review a contract and incoming changes
+
+[Generation](GENERATION.md) validates capability JSON offline. Check that the synthetic reply is visible in history and the working result survives. [Office](OFFICE.md) accepts read-only configuration without addresses or secrets. Filter the queue and check that only confirmed changes affect Atlas. Live generation and access to an actual Office source require separate approval.
 
 ## 1.2 · Find an action in existing text
 
@@ -24,10 +28,14 @@ Owners can try two [test runners](RUNS.md) on manual assignments. Each requires 
 
 ## Proposed next steps
 
-- **General-purpose local LLM** · With explicit authorization, apply the [proposed adapter contract](PROVIDERS.md) to an isolated runtime. Verify its identity, deny outbound traffic and test failure without retry. Switching to a backup must require a fresh approval.
+- **General-purpose local LLM** · With explicit authorization, apply the [proposed runtime requirements](PROVIDERS.md) to an isolated runtime. Verify its identity, deny outbound traffic and test failure without retry. Switching to a backup must require a fresh approval.
 
 - **Multiple models** · With separate authorization, validate two official adapters on one synthetic task. Check context, cost limits and cancellation, then return to the first profile without duplicating work.
 - **Office** · Validate one explicitly approved read-only source against a synthetic project. Check stable identifiers, selective import, conflicts, stale input and replay. Preserve the manual file workflow.
+
+## 1.3 · Проверка контракта и очередь изменений
+
+[Генерация](GENERATION.md) проверяет JSON без сети. Проверьте сохранность рабочего результата и появление синтетического ответа в журнале. [Office](OFFICE.md) принимает конфигурацию только для чтения без адресов и секретов. Сверьте очередь после фильтрации и подтверждения. Изменения затрагивают только Atlas. Живая генерация и доступ к рабочему Office требуют отдельного согласования.
 
 ## 1.2 · Поиск действия в тексте карточки
 

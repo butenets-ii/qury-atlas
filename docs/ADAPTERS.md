@@ -1,5 +1,13 @@
 # Interfaces and ownership
 
+## 1.3.0 · Generation and Office
+
+[Generation](GENERATION.md) defines a common adapter contract. A capability JSON document can be checked offline. The owner can allow one synthetic check on a manual task and cancel within five seconds. Its journal entry preserves the working result. The live runtime stays unconfigured pending approval.
+
+[Office](OFFICE.md) accepts read-only configuration without endpoints or secrets. Filter the queue and confirm local changes. The source retains its records unchanged.
+
+[Генерация](GENERATION.md) проверяет JSON с описанием возможностей адаптера без сети. Синтетический ответ остаётся в журнале, рабочий результат не меняется. Для живого вызова требуется отдельное согласование. Конфигурация [Office](OFFICE.md) для чтения не содержит адресов или секретов. Владелец фильтрует очередь и подтверждает изменения только в Atlas.
+
 ## Provider interface implemented in 0.2.0
 
 ```text

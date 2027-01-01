@@ -29,3 +29,7 @@ Use `python -B tests/check_recovery.py` and on Windows with Edge `python -B test
 
 
 On Windows with Edge, run `python -B tests/check_browser.py --permits` for the test queue, owner preview and cancellation. Use disposable data.
+
+## Generation and read-only Office review
+
+Use synthetic inputs only. Run `python -B tests/check_generation.py` for the [generation contract](docs/GENERATION.md) and `python -B tests/check_office_read.py` for the Office queue. On a manual task, compare the working result before and after a synthetic check. Try cancellation separately. For Office, filter the changes and verify only confirmed selections affect local records. Keep addresses, secrets and real source data out of fixtures.

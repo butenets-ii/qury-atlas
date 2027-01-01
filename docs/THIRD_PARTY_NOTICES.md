@@ -1,4 +1,10 @@
-# Qury Atlas 1.2.0 — сторонние компоненты и первоисточники
+# Qury Atlas 1.3.0 — сторонние компоненты и первоисточники
+
+## 1.3.0
+
+The [generation contract](GENERATION.md), offline check, synthetic reply, tests and Office review changes are original Atlas contributions under [MIT](../LICENSE). The check bundles no generative model, model weights, provider SDK or additional runtime.
+
+Контракт генерации, автономная проверка, синтетический ответ, тесты и изменения сверки Office входят в собственный код Atlas под лицензией MIT. Для проверки не распространяются веса генеративной модели, SDK провайдера или дополнительная среда выполнения.
 
 ## 1.2.0
 

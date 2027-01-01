@@ -30,6 +30,9 @@
 !/docs/CHANGES.md
 !/docs/DECISIONS.md
 !/docs/DEPLOYMENT.md
+!/docs/GENERATION.md
+!/docs/contract.png
+!/docs/contract-mobile.png
 !/docs/HANDOFF.md
 !/docs/LOCAL-MODEL.md
 !/docs/local.png
@@ -60,6 +63,7 @@
 !/docs/transfer.png
 !/docs/welcome.png
 !/execution.py
+!/generation.py
 !/handoff.py
 !/local_model.py
 !/model_routes.py
@@ -80,6 +84,7 @@
 !/tests/check_browser.py
 !/tests/check_calendar.py
 !/tests/check_changes.py
+!/tests/check_generation.py
 !/tests/check_handoff.py
 !/tests/check_local_model.py
 !/tests/check_merge.py
@@ -90,6 +95,7 @@
 !/tests/check_requests.py
 !/tests/check_storage.py
 !/tests/check_transfer.py
+!/tests/generation.js
 !/tests/local_model.js
 !/tests/merge.js
 !/tests/ops.js

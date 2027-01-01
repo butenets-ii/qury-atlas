@@ -143,3 +143,9 @@ Use a [specialized local model](LOCAL-MODEL.md) trained on original synthetic RU
 Локальная модель выбирает строку с указанием поля или воздерживается от ответа. Она работает в процессе Atlas без сетевых вызовов. Текст и снимок сохраняются в истории задачи. Решения и следующий шаг остаются под контролем владельца. Отдельный лимит успешных запросов на проект по умолчанию равен нулю и не переносится. На отмену после однократного подтверждения есть пять секунд. В ручном пилоте и при `ATLAS_DISABLE_LOCAL=1` запуск заблокирован. Схема SQLite 3 сохранена. Для отката нужен полный резерв предыдущего выпуска.
 
 The [Office review exercise](../tests/check_office_read.py) uses two synthetic projects. Check previews, owner edits and replay across revisions. Работа с реальным Office требует отдельного разрешения и проверки.
+
+## 1.3.0 · Keep synthetic replies separate / Проверка без замены результата
+
+The [generation adapter](GENERATION.md) checks capability JSON offline. A one-time check records a synthetic reply only in task history. It costs $0 and leaves the working result unchanged. A live runtime requires separate approval. The [Office queue](OFFICE.md) applies only confirmed changes to local records. An imported configuration supplies no addresses, secrets or write access.
+
+Ответ проверки [генеративного адаптера](GENERATION.md) помечен как синтетический и остаётся в журнале. Рабочий результат сохраняется. Подтверждение проверки не разрешает подключить модель. В [очереди Office](OFFICE.md) владелец выбирает локальные изменения. Запись в источник исключена. Схема SQLite 3 сохранена. Для возврата к 1.2.0 нужен полный резерв прежней версии.

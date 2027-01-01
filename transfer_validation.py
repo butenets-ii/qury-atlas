@@ -23,7 +23,7 @@ SECRET_KEYS = {"authorization", "password", "cookie", "secrets", "token", "sessi
 TASK_EVENTS = set("create edit archive note decision import attachment snapshot handoff confirm reopen "
                   "calendar execute cancelJob settle jobResult jobUnknown officeStatus packet "
                   "ownerRequest replyMerge replyUndo".split())
-PROJECT_EVENTS = set("project pause restore upgrade officeBinding officeImport officeRejected probe transfer".split())
+PROJECT_EVENTS = set("project pause restore upgrade officeBinding officeConfig officeQueue officeImport officeRejected probe transfer".split())
 
 
 def check(value):
@@ -152,6 +152,7 @@ def validate(data, blobs, *, rehearsal=False):
     for t, d in cards.items():
         check(all(runs[t,d["run"]][k] == d[k] for k in ("profile","role")))
     fixtures={}
+    checks={}
     local_jobs={}
     entries={}
     assignments=set()
@@ -165,6 +166,10 @@ def validate(data, blobs, *, rehearsal=False):
         assignment=(row["t"],row["n"])
         check(assignment not in assignments)
         assignments.add(assignment)
+        if row["kind"]=="contract":
+            check(row["model"]=="contract-check-v1" and row["reserve"]==row["cost"]==0
+                  and row["state"] in ("completed","settled"))
+            checks[row["id"]]=row
         if row["kind"]=="local":
             check(row["model"]=="atlas-action-v1" and row["reserve"]==row["cost"]==0
                   and row["state"] in ("completed","settled"))
@@ -194,6 +199,30 @@ def validate(data, blobs, *, rehearsal=False):
             continue
         m=e["meta"]
         jid=m["id"]
+        if jid in checks:
+            import generation
+            row=checks[jid]
+            check(e["t"]==row["t"] and m["run"]==row["n"] and m["model"]==row["model"]
+                  and m["kind"]=="contract" and m["synthetic"] is True and jid not in done
+                  and m["schema"]==generation.SCHEMA)
+            if e["kind"]=="execute":
+                check(jid not in entries and m["reserve"]==0 and re.fullmatch("[0-9a-f]{64}",m["scope"]))
+                original=snapshots[e["t"],m["snapshot"]]
+                text=generation.brief(original,m["selection"])
+                check(original["run"]==row["n"] and generation.digest(text)==m["inputSha256"]
+                      and m["fingerprint"]==generation.digest(generation.encode(generation.CHECK)))
+                entries[jid]=(m,text)
+            elif row["state"]=="completed":
+                check(jid in entries and e["kind"]=="jobResult" and e["body"]==generation.RECEIPT
+                      and e["author"]=="Atlas · TEST" and m["cost"]==0)
+                request,text=entries[jid]
+                check(all(request[k]==m[k] for k in ("inputSha256","selection","fingerprint","snapshot"))
+                      and m["usage"]==dict(inputBytes=len(text.encode()),outputTokens=0))
+                done.add(jid)
+            else:
+                check(jid in entries and e["kind"]=="settle" and m["cost"]==0)
+                done.add(jid)
+            continue
         if jid in local_jobs:
             row=local_jobs[jid]
             check(m["model"]==row["model"] and m["kind"]=="local" and m["run"]==row["n"]
@@ -226,7 +255,7 @@ def validate(data, blobs, *, rehearsal=False):
                 done.add(jid)
             continue
         if jid not in fixtures:
-            check(m.get("kind") not in ("fixture","local") and not m.get("fixture"))
+            check(m.get("kind") not in ("fixture","local","contract") and not m.get("fixture"))
             continue
         row=fixtures[jid]
         price=UNITS[row["model"]]
@@ -243,7 +272,7 @@ def validate(data, blobs, *, rehearsal=False):
             else:
                 check(e["kind"]=="settle" and m["fixture"] is True and m["usedUnits"]==0)
             done.add(jid)
-    check(done==set(fixtures)|set(local_jobs))
+    check(done==set(fixtures)|set(local_jobs)|set(checks))
 
 
 def journal(events,p,cards,snapshots,runs,attachments,jobs):
@@ -256,6 +285,8 @@ def journal(events,p,cards,snapshots,runs,attachments,jobs):
     prior_decisions = {}
     projected = {}
     binding = None
+    configured = False
+    last_queue = None
     last = 0
     check(events and events[0]["kind"] == "project")
     for e in events:
@@ -363,6 +394,19 @@ def journal(events,p,cards,snapshots,runs,attachments,jobs):
         elif kind=="officeBinding":
             check(binding is None and office.matches("[a-z][a-z0-9-]{7,47}",m["scope"]))
             binding=(m["source"],m["scope"])
+        elif kind in ("officeConfig","officeQueue"):
+            check(binding==(m["source"],m["scope"]))
+            check(configured==(kind=="officeQueue"))
+            office.validate_channel_event(kind,m,p)
+            if kind=="officeQueue":
+                pending=last_queue["deferred"] if last_queue else []
+                prior=last_queue["revision"] if last_queue else 0
+                check(m["revision"]==(prior if pending else prior+1))
+                if pending:
+                    check((m["accepted"] or m["rejected"]) and
+                          set(pending)==set(m["accepted"]+m["rejected"]+m["deferred"]))
+                last_queue=m
+            configured=True
         elif kind.startswith("office"):
             if kind!="officeRejected":
                 check(binding==(m["source"],m["scope"]))

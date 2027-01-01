@@ -528,7 +528,7 @@ function overview(page){
     return `<div class="title"><div><h1>${queue?tr("Очередь","Queue"):tr("Все задачи","All tasks")}</h1>
       ${queue?`<p>${tr("Сначала показаны задачи с выполненными зависимостями. Автозапуск выключен.","Tasks with completed dependencies appear first. Automatic runs are off.")}</p>`:""}</div>
       ${projects().length?createTask():B.owner?createProject():""}</div>
-      ${queue?localQueue(items)+trialQueue(items):""}<section class="panel"><div class="panelhead"><h2>${queue?tr("Готовы к работе","Ready to start"):tr("Задачи проектов","Project tasks")}</h2>${filters(true,queue)}</div>
+      ${queue?genQueue(items)+localQueue(items)+trialQueue(items):""}<section class="panel"><div class="panelhead"><h2>${queue?tr("Готовы к работе","Ready to start"):tr("Задачи проектов","Project tasks")}</h2>${filters(true,queue)}</div>
       ${queue?queueRows(items):rows(items)}</section>`;
   }
   if(!B.projects.length&&!search)return welcome();
@@ -569,12 +569,12 @@ function eventBody(e){
     case "confirm":return "Confirmed complete";
     case "edit":return "Task updated";
     case "reopen":return "Returned to queue";
-    case "execute":return m.kind==="local"?"Local request queued":m.kind==="fixture"?"Test queued":"One run authorized";
+    case "execute":return m.kind==="contract"?"Synthetic contract check":m.kind==="local"?"Local request queued":m.kind==="fixture"?"Test queued":"One run authorized";
     case "cancelJob":return "Cancellation requested";
     case "jobUnknown":return "Review the result and cost before continuing.";
     case "pause":return e.body==="Общая пауза"?"All runs paused":"Global pause lifted";
     case "probe":return m.ok?"Connection checked":e.body;
-    case "settle":return m.kind==="local"?"Local run stopped":m.fixture?"Test cancelled":"Owner verified the cost · "+usd(m.cost);
+    case "settle":return m.kind==="contract"?"Contract check stopped":m.kind==="local"?"Local run stopped":m.fixture?"Test cancelled":"Owner verified the cost · "+usd(m.cost);
     default:return e.body;
   }
 }
@@ -602,7 +602,7 @@ function timeline(items){
     }
     if(!T&&e.t)details+=link(taskURL(P,e),e.t+" →","link");
     if(e.kind==="project"||e.kind==="create")details+=`<details><summary>${tr("При сохранении","Saved values")}</summary><pre>${esc(JSON.stringify(m,null,2))}</pre></details>`;
-    const name=e.kind==="jobResult"&&m.kind==="local"?tr("Локальная модель · CPU","Local model · CPU"):e.kind==="jobResult"&&m.kind==="fixture"?tr("Тест · без модели","Test · no AI"):e.kind==="jobResult"&&m.kind==="test"?tr("Проверка адаптера · без модели","Adapter test · no model"):eventName(e.kind);
+    const name=e.kind==="jobResult"&&m.kind==="contract"?tr("Синтетический ответ","Synthetic reply"):e.kind==="jobResult"&&m.kind==="local"?tr("Локальная модель · CPU","Local model · CPU"):e.kind==="jobResult"&&m.kind==="fixture"?tr("Тест · без модели","Test · no AI"):e.kind==="jobResult"&&m.kind==="test"?tr("Проверка адаптера · без модели","Adapter test · no model"):eventName(e.kind);
     const run=D.runs?.find(r=>r.n===m.run);
     const info=[m.run?"№"+m.run:"",m.profile||run?.profile,m.role||run?.role,m.model||run?modelName(m.model||runModel(run)):"",m.version,m.usedUnits!=null?m.usedUnits+" "+trialUnit():m.cost!=null?usd(m.cost):""].filter(Boolean).join(" · ");
     return `<div id="event-${esc(e.id)}" class="entry ${esc(e.kind)}"><div class="meta"><b>${esc(e.author)}</b><span>${e.kind==="handoff"?icon("swap",16):""} ${esc(name)}</span><time datetime="${esc(e.at)}">${stamp(e.at)}</time></div>
@@ -675,8 +675,34 @@ function reviewHistory(){
   }).join("")}</details>`;
 }
 
+const officeOutcome=k=>({
+  accepted:tr("Принято","Accepted"), rejected:tr("Отклонено","Declined"), deferred:tr("Отложено","Deferred")
+})[k];
+function officeChannelView(ch,write){
+  const {config:c,history,next,total}=ch,last=history[history.length-1],pending=last?.deferred.length;
+  const action=pending?tr("Продолжить сверку","Resume review"):tr("Получить снимок","Fetch snapshot");
+  const group=(h,k)=>`<p><b>${officeOutcome(k)} · ${h[k].length}</b>
+    ${h[k].map(key=>{
+      const [id,field]=key.split(".");
+      return `<small>${esc(field?id+" · "+changeName(field):changeName(id))}</small>`;
+    }).join(" / ")}</p>`;
+  return `<section class="office-channel office-intro">
+    <small>${tr("Учебный канал · только чтение · без сети","Sample channel · read only · offline")}</small>
+    <h3>${esc(c.source+" / "+c.scope)}</h3>
+    <p>${pending?tr("Осталось строк: ","Rows left: ")+pending+tr(". Завершите их до следующей версии.",". Finish these before the next revision."):
+      next?tr("Доступна версия ","Available revision ")+next+" / "+total:tr("Все версии рассмотрены","All revisions reviewed")}</p>
+    <div class="office-actions actions">
+      ${write&&next?btn("officeRead",action+" · r"+next,"layers","primary",String(next)):""}
+      ${write&&last&&!pending?btn("officeRead",tr("Повторить чтение","Read again")+" · r"+last.revision,"book","",String(last.revision)):""}
+    </div>
+    ${[...history].reverse().map(h=>`<details class="office-history" ${h===last?"open":""}>
+      <summary>r${h.revision} · ${stamp(h.at)} · ${tr("Решения владельца","Owner choices")}</summary>
+      ${["accepted","rejected","deferred"].map(k=>group(h,k)).join("")}
+    </details>`).join("")}
+  </section>`;
+}
 function officeTab(){
-  const x=D.office,write=B.owner&&!P.archived;
+  const x=D.office,write=B.owner&&!P.archived,ch=D.officeChannel;
   function channel(suffix,name,slots){
     const belongs=m=>m?.source==="office-"+suffix&&m.scope==="demo-scope-"+suffix;
     if(x&&!belongs(x))return "";
@@ -693,7 +719,7 @@ function officeTab(){
       ${last?.kind==="officeRejected"?`<small>r${rev} · ${tr("Отклонено","Declined")}</small>`:""}
     </div>`;
   }
-  const reads=write?channel("a",tr("А","A"),[1,3,5])+channel("b",tr("Б","B"),[2,4]):"";
+  const reads=write&&!ch?channel("a",tr("А","A"),[1,3,5])+channel("b",tr("Б","B"),[2,4]):"";
   const links=(x?.items||[]).map(item=>{
     const t=(P.tasks||[]).find(t=>t.t===item.t);
     if(!t)return "";
@@ -702,8 +728,11 @@ function officeTab(){
       ${link(taskURL(P,t),t.t+" →","link")}</div>`;
   }).join("");
   return `<div class="panelhead"><h2>Office · ${tr("Снимки","Snapshots")}</h2>
-    ${write?btn("officeFile",tr("Выбрать пакет","Select packet"),"attach","primary"):""}</div>
+    ${write&&!ch?`<div class="office-actions actions">
+      ${!x&&!D.reviews?.length?btn("officeConfigure",tr("Импорт настроек","Import settings"),"layers","primary"):""}
+      ${btn("officeFile",tr("Выбрать пакет","Select packet"),"attach",x?"primary":"")}</div>`:""}</div>
     <div class="pad">
+    ${ch?officeChannelView(ch,write):""}
     ${reads?`<section class="office-intro"><h3>${tr("Учебное чтение · без сети","Read a sample · offline")}</h3>
       <p>${x?tr("Повторное чтение не меняет карточки. Новая версия требует подтверждения.",
         "Reading again leaves cards unchanged. New versions need confirmation."):
@@ -712,10 +741,83 @@ function officeTab(){
     <p>${tr("Нет подключения к Office. Статус источника и статус карточки Atlas учитываются отдельно.",
       "No live Office connection. Source status and Atlas task status are separate.")}</p>
     ${links?`<details class="office-history"><summary>${tr("Карточки в Atlas","Cards in Atlas")} · ${x.items.length}</summary>${links}</details>`:""}
-    ${totalsView()}${x?officeView(x):`<div class="office-empty"><h3>${tr("Источник пока не привязан","No source linked yet")}</h3>
+    ${totalsView()}${x?officeView(x):ch?`<p>${tr("Принятых данных пока нет. Откройте очередь выше.","No accepted data yet. Review the queue above.")}</p>`:`<div class="office-empty"><h3>${tr("Источник пока не привязан","No source linked yet")}</h3>
     <p>${tr("Для импорта файла нужны JSON и отдельно полученный SHA-256.",
     "File import needs JSON and an independently supplied SHA-256.")}</p></div>`}
-    ${reviewHistory()}</div>`;
+    ${ch&&!x?"":reviewHistory()}</div>`;
+}
+function officeConfigPicker(){
+  const template=s=>btn("officeConfigFile",tr("Пример ","Sample ")+(s==="a"?tr("А","A"):tr("Б","B"))+" · JSON","zip","",s);
+  present("officeConfigPreview",tr("Импорт настроек","Import settings"),
+    `<section class="office-channel"><b>${esc(P.name+" · "+P.p)}</b>
+      <p>${tr("Скачайте настройки А или Б для этого проекта и выберите сохранённый JSON. Оба источника встроены в Atlas. Никаких адресов, путей или ключей.",
+        "Download settings A or B for this project and select the saved JSON. Both sources are built into Atlas. No addresses, paths or keys.")}</p>
+      <div class="office-actions actions">${template("a")}${template("b")}</div>
+      <label class="field">${tr("Файл настроек","Settings file")} · JSON · 2 KiB<input type="file" name="file" accept=".json,application/json" required></label>
+    </section>`,tr("Предпросмотр","Preview"),{p:P.p});
+}
+function officeConfigReview(data,x){
+  if(P?.p!==data.p||!dialog.open)return;
+  if(x.state==="duplicate"){dialog.close();return toast(tr("Настройки уже приняты","Already configured"))}
+  const c=x.config;
+  present("officeConfigApply",tr("Проверить настройки","Review settings"),
+    `<section class="office-channel"><small>${esc(c.schema)}</small><h3>${esc(P.name+" · "+c.project)}</h3>
+      <p>${esc(c.source+" / "+c.scope)} · ${tr("Версий","Revisions")} · ${x.total}</p>
+      <p>${tr("Только чтение встроенных примеров без сети. Подтверждение закрепит источник за этим проектом. Сменить его или подменить очередь файлом нельзя.",
+        "Read-only built-in samples, no network. Confirming permanently binds this source to the project. You cannot switch it or bypass the queue with a file.")}</p>
+      <small>${tr("Карточки создаются только при отдельной сверке.","Cards require a separate review.")}</small>
+      <details><summary>SHA-256</summary><code>${esc(x.sha256)}</code></details></section>`,
+    tr("Подключить учебный канал","Enable sample channel"),{...data,preview:x.preview,confirmed:true});
+}
+function officeQueueCount(){
+  const form=$("#editor"),filter=form.querySelector("#office-filter").value;
+  let shown=0;
+  const counts={accepted:0,rejected:0,deferred:0};
+  for(const row of form.querySelectorAll("[data-office-change]")){
+    const decision=row.querySelector("select").value;
+    counts[decision]++;
+    const show=filter==="all"||filter===decision||(filter==="conflict"&&row.dataset.officeChange==="conflict");
+    row.hidden=!show;
+    if(show)shown++;
+  }
+  form.querySelector("#office-no-matches").hidden=!!shown;
+  form.querySelector("#office-count").textContent=Object.keys(counts).map(k=>officeOutcome(k)+" "+counts[k]).join(" · ");
+}
+function officeQueue(p,x){
+  if(P?.p!==p)return;
+  if(x.state==="duplicate")return toast(tr("Уже рассмотрено. Повтора записи нет.","Already reviewed. No duplicate saved."));
+  const revision=x.revision;
+  const filterName=k=>({all:tr("Все строки","All rows"),conflict:tr("Конфликты","Conflicts")})[k]||officeOutcome(k);
+  const row=c=>{
+    const title=[c.id,changeName(c.field)].filter(Boolean).join(" · ");
+    const options=c.selectable?["deferred","accepted","rejected"]:["deferred","rejected"];
+    const option=k=>({accepted:tr("Принять","Accept"),rejected:tr("Отклонить","Decline"),deferred:tr("Отложить","Defer")})[k];
+    const fmt=v=>!v?"—":["health","status"].includes(c.field)?officeLabel(v):v;
+    const card=D.office?.items?.find(i=>i.id===c.id);
+    return `<div data-office-change="${c.conflict?"conflict":"regular"}">
+      <section class="office-choice${c.conflict?" conflicted":""}">
+        <b>${esc(title)}</b>${card?`<small>Atlas · ${esc(card.t)}</small>`:""}
+        <div class="delta-values"><span>${esc(fmt(c.before))}</span><i>→</i><strong>${esc(fmt(c.after))}</strong></div>
+        ${c.local?`<small>${tr("В Atlas","In Atlas")} · ${esc(c.field==="status"?stateName(c.local):c.local)}</small>`:""}
+        ${c.conflict?`<p class="conflict">${c.selectable?tr("Конфликт. Локальное название сохранится.","Conflict. Your local title stays."):tr("Нет в источнике. Карточка останется.","Absent at source. Your card stays.")}</p>`:""}
+        ${choice("officeDecision",tr("Решение","Choice")+" · "+title,options,"deferred",option)}
+      </section></div>`;
+  };
+  present("officeDecide",tr("Очередь изменений","Change queue")+" · r"+revision,
+    `<div class="diff-caption"><b>${esc(P.name+" · "+p)}</b><p>${esc(x.source+" / "+x.scope)} · ${stamp(x.checkedAt)}</p>
+      <small>${tr("Было → пришло. Меняются только сведения Office. Подтверждённые решения окончательны для этой версии.",
+        "Previous → incoming. Only Office details change. Confirmed choices are final for this revision.")}</small>
+      <details><summary>SHA-256</summary><code>${esc(x.sha256)}</code></details></div>
+    <label class="field">${tr("Фильтр","Filter")}
+      <select class="office-filter" id="office-filter">${["all","conflict","accepted","rejected","deferred"].map(k=>`<option value="${k}">${filterName(k)}</option>`).join("")}</select>
+    </label>
+    <div class="office-queue">${x.changes.map(row).join("")}</div>
+    <small id="office-no-matches" hidden>${tr("Подходящих строк нет","No matching rows")}</small>
+    <b id="office-count" role="status"></b>
+    <small>${tr("Сохраняются все строки, включая скрытые фильтром. Отложенные останутся в очереди. Для следующей версии завершите их сверку.",
+      "Saving includes rows hidden by filters. Deferred rows stay in the queue. Finish them before the next revision.")}</small>`,
+    tr("Сохранить решения","Save choices"),{p,revision,preview:x.preview,keys:x.changes.map(c=>c.key)});
+  officeQueueCount();
 }
 function officeUpload(){
   return present("officePreview",tr("Проверить пакет Office","Check Office packet"),
@@ -933,6 +1035,67 @@ function project(tab){
     <section class="panel">${content}</section>`;
 }
 
+const genTitle=()=>tr("Генерация","Generation");
+const disconnected=()=>tr("Не подключён","Not connected");
+const genStop=(p,t)=>btn("generationCancel",tr("Отменить проверку","Cancel check"),"close","",p.p+"/"+t.t+"/"+t.job.id);
+function genQueue(items){
+  const running=items.filter(([,t])=>t.job?.kind==="contract"&&locked(t));
+  if(!B.owner||!running.length)return "";
+  return `<section class="trial-box" id="generation-queue"><strong>${tr("Синтетическая проверка контракта","Synthetic contract check")}</strong>
+    ${running.map(([p,t])=>`<div class="trial-line"><div>${link(taskURL(p,t),t.title,"link")}
+      <small>${esc(p.name)} · №${t.run} · $0</small></div>${genStop(p,t)}</div>`).join("")}</section>`;
+}
+function genPanel(){
+  const j=T.job;
+  if(!B.owner||B.runtime==="pilot"||T.archived||P.archived||T.model!=="manual"||j&&j.kind!=="contract"||!j&&closed(T))return "";
+  const busyNow=j&&locked(T);
+  const entry=j&&D.events.find(e=>e.meta?.id===j.id&&e.meta?.kind==="contract"&&["jobResult","settle"].includes(e.kind));
+  return `<section class="gen-panel"><div class="trial-line"><div class="actions"><strong>${genTitle()}</strong>
+    <span class="gen-off">${disconnected()}</span></div>
+    ${busyNow?genStop(P,T):btn("generationStatus",j?tr("Возможности","Capabilities"):tr("Проверить контракт","Check contract"),"server")}</div>
+    ${busyNow?`<small>${tr("Синтетическая проверка в очереди. 5 секунд на отмену.","Synthetic check queued. Cancel within 5 seconds.")} · ${link("queue",tr("Очередь","Queue"),"link")}</small>`:entry?
+    `<div class="gen-result"><b>${esc(jobName(j))} · №${T.run}</b><p>${esc(entry.body)}</p>
+    <small>${tr("Рабочий результат сохранён без изменений","Working result unchanged")} · ${link(taskURL(P,T)+"/"+entry.id,tr("К записи","View event"),"link")}</small></div>`:
+    `<small>${tr("Модель не установлена. Можно проверить возможности и пройти весь путь с тестовым ответом.","No model installed. Review capabilities and try a synthetic reply.")}</small>`}</section>`;
+}
+const genFields=()=>({goal:tr("Цель","Goal"),criteria:tr("Критерии","Criteria"),summary:tr("Сводка","Summary"),next:tr("Дальше","Next step")});
+function genSetup(r){
+  const lim=r.limits,options=Object.entries(genFields()).filter(([k])=>T[k]?.trim());
+  const checkable=!r.disabled&&!T.job&&!paused(P)&&!blocked(T)&&allowed(P).includes(T.profile)
+    &&T.deps.every(id=>P.tasks.some(t=>t.t===id&&closed(t)))&&!P.tasks.some(t=>t.job?.state==="unknown");
+  present("generationPreview",genTitle(),
+    `<div class="gen-cap"><div class="trial-line"><b>atlas-local-text/1</b><span class="gen-off">${disconnected()}</span></div>
+     <div class="gen-meters"><span>${tr("Загрузка","Download")}<b>≤ ${lim.downloadMiB} MiB</b></span>
+     <span>RAM<b>≤ ${lim.memoryMiB} MiB</b></span><span>CPU<b>1 × ${lim.seconds} ${tr("с","s")}</b></span>
+     <span>${tr("Токены","Tokens")}<b>${lim.contextTokens} / ${lim.outputTokens}</b></span></div>
+     <small>${tr("Пределы будущего запуска. Потребление памяти не измерено. Без сети, инструментов и облачного резерва.",
+        "Planned limits, including context / output tokens. Memory use unmeasured. No network, tools or cloud fallback.")}</small></div>
+     <details class="gen-document"><summary>${tr("Проверить JSON возможностей","Check capabilities JSON")}</summary>
+      <p>${tr("Только описание. Проверка не устанавливает подключение и не доказывает изоляцию. Не добавляйте адреса и ключи.",
+        "Declaration only. Validation cannot connect or verify isolation. Do not include URLs or keys.")}</p>
+      <textarea id="gen-raw" rows="7" maxlength="4096" aria-label="JSON" spellcheck="false" autocomplete="off">${esc(JSON.stringify(r.example,null,2))}</textarea>
+      ${btn("generationInspect",tr("Сверить с лимитами","Check limits"),"check")}<p id="gen-report" role="status"></p>
+     </details>
+     ${checkable?`<fieldset class="gen-pick"><legend>${tr("Вход для теста","Test input")}</legend>
+       <small>${tr("По умолчанию используем встроенный пример. Отметьте только поля, которые хотите проверить на этом компьютере.","A built-in sample is used by default. Select only fields to check on this computer.")}</small>
+       <div class="actions">${options.map(([k,n])=>tick("selection",n,k)).join("")}</div></fieldset>
+       <small>${tr("Одна проверка на назначение. Создаст снимок и запись в журнале. Рабочий результат останется прежним.",
+          "One check per assignment. Saves a snapshot and timeline entry. Leaves the working result intact.")}</small>`:
+       `<p>${r.disabled?tr("Проверка отключена.","Check disabled."):T.job?tr("Для новой проверки передайте задачу.","Hand off to run another check."):tr("Сверьте профиль, паузу и блокеры.","Check the profile, pause state and blockers.")}</p>`}`,
+     checkable?tr("Предпросмотр теста","Preview test"):"",ident());
+}
+function genPreview(v){
+  const s=v.scope;
+  present("generationAllow",tr("Проверка без модели","Check without a model"),
+    `<div class="gen-cap"><b>${tr("Синтетический ответ","Synthetic response")} · $0</b>
+     <small>${esc(P.name)} · ${esc(s.t)} · r${s.rev} · №${s.run}</small>
+     <p>${tr("Исполнитель вернёт только квитанцию. Текст не передаётся за пределы Atlas.","The adapter returns only a test receipt. The input stays in Atlas.")}</p></div>
+     <small>${s.route.selection.map(k=>genFields()[k]).join(" · ")||tr("Встроенный пример","Built-in sample")}</small>
+     <pre class="gen-text">${esc(v.prompt)}</pre>
+     <p>${tr("Подтвердите за 90 секунд. После подтверждения у вас будет 5 секунд на отмену. Снимок внутри Atlas содержит и остальные поля карточки.",
+     "Approve within 90 seconds. You have 5 seconds to cancel. The private snapshot also retains the other task fields.")}</p>`,
+     tr("Разрешить один раз","Allow once"),{ticket:v.ticket,confirmed:true});
+}
 const localTitle=()=>tr("Локальная модель","Local model");
 const localField=k=>({facts:tr("Факты","Facts"),summary:tr("Сводка","Summary"),next:tr("Следующий шаг","Next step")})[k]||"";
 const localStop=(p,t)=>btn("localCancel",tr("Отменить запуск","Cancel run"),"close","",p.p+"/"+t.t+"/"+t.job.id);
@@ -1082,6 +1245,7 @@ function trialReview(view){
     tr("Разрешить один раз","Allow once"),{ticket:view.ticket,confirmed:true});
 }
 function jobName(j){
+  if(j.kind==="contract")return j.state==="completed"?tr("Контракт проверен","Contract checked"):j.state==="settled"?tr("Проверка остановлена","Check stopped"):tr("Тест контракта в очереди","Contract check queued");
   if(j.kind==="local")return j.state==="completed"?tr("Локальный ответ","Local result"):j.state==="settled"?tr("Локальный запуск остановлен","Local run stopped"):tr("Локальный запрос в очереди","Local request queued");
   if(j.kind==="fixture")return j.state==="completed"?tr("Тест завершён","Test complete"):j.state==="settled"?tr("Тест отменён","Test cancelled"):tr("Тест в очереди","Test queued");
   return {
@@ -1094,7 +1258,7 @@ function jobName(j){
 }
 function jobPanel(){
   const j=T.job,c=P.connection;
-  if(j?.kind==="fixture"||j?.kind==="local")return "";
+  if(["fixture","local","contract"].includes(j?.kind))return "";
   if(!j&&(!T.model||T.model==="manual"||closed(T)||P.archived||T.archived))return "";
   const reason=!c?.enabled||T.model!==c.model?tr("Модель недоступна. Проверьте настройки проекта.","Model unavailable. Check project settings."):
     !allowed(P).includes(T.profile)?tr("Профиль отключён в проекте.","Profile disabled in this project."):
@@ -1454,7 +1618,7 @@ function task(){
   return `<div class="crumb">${link("home",home())} / ${link(projectURL(P),P.name)} / ${esc(P.p)} · ${esc(T.t)}</div>
     <div class="title"><div><h1>${esc(T.title)}</h1><div class="actions">${dot(T.status)}${person(T.profile)}<span>${esc(T.role)} · №${esc(T.run)} · ${esc(modelName(T.model))}</span></div></div>
     <div class="actions">${btn("schedule",tr("Срок и история","Date & history"),"clock","",P.p+"/"+T.t)}${archive}${actions}</div></div>
-    ${archived?`<div class="notice">${P.archived?tr("Проект в архиве","Project archived"):tr("Задача в архиве","Task archived")}</div>`:""}${jobPanel()}${localPanel()}${trialPanel()}
+    ${archived?`<div class="notice">${P.archived?tr("Проект в архиве","Project archived"):tr("Задача в архиве","Task archived")}</div>`:""}${jobPanel()}${genPanel()}${localPanel()}${trialPanel()}
     ${mergePanel(editable)}
     ${reqPanel(editable)}
     ${handoffPanel(editable)}
@@ -1687,7 +1851,7 @@ function composeReply(record,f){
   toast(tr("Верните JSON в исходную карточку через «Ответ по пакету».","Return the JSON to the original task using Packet reply."));
 }
 dialog.addEventListener("close",()=>{
-  if(!dialog.open&&["readPacket","composeReply","trialAllow","localAllow","execute"].includes(formState?.op)){formState=null;dialog.replaceChildren()}
+  if(!dialog.open&&["readPacket","composeReply","trialAllow","localAllow","generationAllow","generationPreview","execute"].includes(formState?.op)){formState=null;dialog.replaceChildren()}
 });
 
 function projectForm(p){
@@ -1853,6 +2017,25 @@ async function click(a,k){
       field("source",tr("Источник","Source"),T.profile,"input",120,true)+two(field("version",tr("Версия","Version"),T.version,"input",100,true),field("role",tr("Роль","Role"),T.role,"input",65,true))+
       field("text",tr("Текст или замечание","Response or comment"),"","area",6000,true),tr("Сохранить результат","Save result"),ident());
     case "handoff":return handoff();
+    case "generationStatus":{
+      const ids=ident(),r=await api(a,{p:ids.p});
+      if(T?.p===ids.p&&T.t===ids.t&&T.rev===ids.rev)genSetup(r);
+      return;
+    }
+    case "generationInspect":{
+      const raw=$("#gen-raw").value,node=$("#gen-report");
+      node.textContent="";
+      const r=await api("generationStatus",{p:formState.record.p,raw});
+      if(node.isConnected&&raw===$("#gen-raw").value){
+        node.textContent=(r.report.compatible?tr("Описание соответствует лимитам","Declaration within limits"):
+          tr("Не подходит","Incompatible")+" · "+r.report.issues.join(", "))+" · "+disconnected();
+      }
+      return;
+    }
+    case "generationCancel":{
+      const [p,t,id]=k.split("/");
+      await api(a,{p,t,id});await render();return toast(tr("Проверка отменена","Check cancelled"));
+    }
     case "localSettings":return localSettings();
     case "localPreview":{
       const ids=ident(),r=await api(a,ids);
@@ -1970,6 +2153,16 @@ async function click(a,k){
       saveBlob(new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),"atlas-office-receipt.json");
       return;
     }
+    case "officeConfigure":return officeConfigPicker();
+    case "officeConfigFile":{
+      const config={schema:"atlas-office-read/1",project:formState.record.p,mode:"read-only",source:"office-"+k,scope:"demo-scope-"+k};
+      saveBlob(new Blob([JSON.stringify(config,null,2)],{type:"application/json"}),"atlas-office-"+k+".json");
+      return;
+    }
+    case "officeRead":{
+      const p=P.p;
+      return officeQueue(p,await api("officeRead",{p,revision:Number(k)}));
+    }
     case "officeFile":return officeUpload();
     case "officeDemo":{
       const p=P.p,index=Number(k);
@@ -2016,6 +2209,8 @@ function micros(s){
   return value;
 }
 async function dataFor(op,record,f){
+  if(op==="generationPreview")return {...record,selection:f.getAll("selection")};
+  if(op==="generationAllow")return record;
   if(op==="localSettings")return {...record,limit:Number(f.get("limit"))};
   if(op==="localAllow")return record;
   if(op==="trialSettings")return {...record,limit:Number(f.get("limit")),enabled:f.getAll("enabled")};
@@ -2058,6 +2253,18 @@ async function dataFor(op,record,f){
   }
   if(op==="makePacket"){
     data.files=f.getAll("files");data.includeOffice=f.has("includeOffice");
+  }
+  if(op==="officeConfigPreview"){
+    const file=f.get("file");
+    if(!file?.size||file.size>2048)throw Error(tr("Настройки до 2 КиБ","Settings up to 2 KiB"));
+    const raw=new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());
+    return {p:record.p,raw};
+  }
+  if(op==="officeConfigApply")return record;
+  if(op==="officeDecide"){
+    const {keys,...info}=record,choices={accepted:[],rejected:[],deferred:[]};
+    f.getAll("officeDecision").forEach((kind,i)=>choices[kind].push(keys[i]));
+    return {...info,...choices,confirmed:true};
   }
   if(op==="officeApply"){
     data.accepted=f.getAll("accepted");
@@ -2116,6 +2323,14 @@ document.addEventListener("submit",async e=>{
       return;
     }
     const res=["inspectTransfer","applyTransfer"].includes(op)?await uploadProject(op,data):await api(op,data);
+    if(op==="generationPreview"){
+      if(form.isConnected&&dialog.open&&T?.p===record.p&&T.t===record.t&&T.rev===record.rev)genPreview(res);
+      return;
+    }
+    if(op==="generationAllow"){
+      dialog.close();formState=null;await render();
+      return toast(tr("Проверка в очереди. На отмену 5 секунд.","Check queued. Cancel within 5 seconds."));
+    }
     if(["localAllow","localSettings"].includes(op)){
       dialog.close();formState=null;await render();
       return toast(op==="localAllow"?tr("Запрос в очереди. На отмену 5 секунд.","Queued. You have 5 seconds to cancel."):tr("Лимит сохранён","Limit saved"));
@@ -2143,6 +2358,7 @@ document.addEventListener("submit",async e=>{
       dialog.close();await render();return toast(tr("План обновлён","Schedule updated"));
     }
     if(op==="providerPlan")return showPlan(res);
+    if(op==="officeConfigPreview")return form.isConnected?officeConfigReview(data,res):undefined;
     if(op==="officePreview")return officeReview(data,res);
     if(op==="createBackup"){
       await systemStatus();
@@ -2156,6 +2372,8 @@ document.addEventListener("submit",async e=>{
     const dest=op==="newTask"||op==="firstProject"?"task/"+res.p+"/"+res.t:op==="newProject"?"project/"+res.p+"/tasks":"";
     if(dest)location.hash=dest;else await render();
     if(op==="makePacket")await downloadPacket(record.p,record.t,res.packetId);
+    if(op==="officeConfigApply")return toast(tr("Канал настроен. Получите первый снимок.","Channel ready. Fetch the first snapshot."));
+    if(op==="officeDecide")return toast(res.state==="duplicate"?tr("Новых решений нет","No new choices"):res.state==="deferred"?tr("Отложенные строки сохранены","Deferred rows saved"):tr("Сверка завершена","Review complete"));
     if(op==="officeApply")return toast(res.state==="rejected"?tr("Отказ записан","Rejection recorded"):res.state==="duplicate"?tr("Пакет уже записан","Already recorded"):tr("Пакет Office принят","Office packet accepted"));
     if(res.state==="deferred")return toast(tr("Выбор сохранён. Продолжите в «Запросах».","Saved. Continue in Requests."));
     if(res.state==="duplicate")return toast(tr("Этот ответ уже записан","This reply was already saved"));
@@ -2177,6 +2395,7 @@ document.addEventListener("change",e=>{
   if(el.name==="pick")updatePick();
   if(el.name==="scope"&&formState?.op==="calendarPreview")return calendarForm(el.value);
   if(el.id==="priorityFilter"){priorityFilter=el.value;draw()}
+  if(el.id==="office-filter"||el.name==="officeDecision")officeQueueCount();
   if(el.name==="accepted")reviewCount();
   if(el.id==="filter"){filter=el.value;draw()}
   if(el.id==="profileFilter"){profileFilter=el.value;draw()}
@@ -2188,6 +2407,7 @@ document.addEventListener("change",e=>{
   }
 });
 document.addEventListener("input",e=>{
+  if(e.target.id==="gen-raw")$("#gen-report").textContent="";
   if(e.target.id==="search"){
     search=e.target.value;
     if(T||P&&!location.hash.endsWith("/tasks")||location.hash==="#map"){

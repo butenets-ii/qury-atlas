@@ -1,4 +1,4 @@
-# Qury Atlas 1.2.0 · Развёртывание / Deployment
+# Qury Atlas 1.3.0 · Развёртывание / Deployment
 
 ## Локальный запуск / Local use
 
@@ -29,6 +29,10 @@ python -B atlas.py --issue
 **RU** · Чтобы полностью заблокировать [локальную модель](LOCAL-MODEL.md), задайте `ATLAS_DISABLE_LOCAL=1` в окружении процесса Atlas до запуска. При отсутствии переменной или значении `0` сохраняются проверки лимита и разового разрешения владельца. Лимит нового проекта равен 0. Для контейнера проверьте значение именно внутри окружения службы. В режиме `--pilot` действует безусловный запрет.
 
 **EN** · To block the [local model](LOCAL-MODEL.md) completely, set `ATLAS_DISABLE_LOCAL=1` in the Atlas process environment before startup. With this variable unset or `0`, project limits and one-time owner approval still apply. The initial project limit is zero. For containers, verify the service environment inside the container. The `--pilot` service always blocks the adapter.
+
+**RU** · Проверка [контракта генерации](GENERATION.md) использует синтетический ответ без скачивания модели. Среда для живого вызова не задана. Оставьте ручной пилот и его системные лимиты без изменений.
+
+**EN** · The [generation contract check](GENERATION.md) uses a synthetic reply without downloading a model. No live runtime is configured. Keep the manual pilot and its system limits unchanged.
 
 ## Закрытый контейнер / Private container
 
@@ -68,11 +72,11 @@ docker compose -f deploy/compose.yaml port atlas 8080
 docker compose -f deploy/compose.yaml exec -T atlas python -B atlas.py --issue
 ```
 
-## Обновление с 1.1.0 / Upgrading from 1.1.0
+## Обновление с 1.2.0 / Upgrading from 1.2.0
 
-**RU** · Перед сменой версии дождитесь завершения запусков и сверьте неопределённые результаты. Сохраните проверенную резервную копию и исходный комплект 1.1.0. Распакуйте `Qury-Atlas-1.2.0.zip` в отдельный каталог. Проверьте SHA-256 архива и его манифест до запуска. Остановите только прежний Atlas. Используйте прежний путь к данным с новым комплектом. Для Docker проверьте имя проекта Compose и образ `qury-atlas:1.2.0`. Примените команды сборки и запуска выше, сохранив тот же проект. Сверьте версию, ID задач, назначения и историю. Службу systemd обновляйте по [отдельной инструкции](PILOT.md).
+**RU** · Перед сменой версии дождитесь завершения запусков и сверьте неопределённые результаты. Сохраните проверенную резервную копию и исходный комплект 1.2.0. Распакуйте `Qury-Atlas-1.3.0.zip` в отдельный каталог. Проверьте SHA-256 архива и его манифест до запуска. Остановите только прежний Atlas. Используйте прежний путь к данным с новым комплектом. Для Docker проверьте имя проекта Compose и образ `qury-atlas:1.3.0`. Примените команды сборки и запуска выше, сохранив тот же проект. Сверьте версию, ID задач, назначения и историю. Службу systemd обновляйте по [отдельной инструкции](PILOT.md).
 
-**EN** · Before switching versions, let runs finish and reconcile uncertain outcomes. Retain the verified backup and full 1.1.0 distribution. Extract `Qury-Atlas-1.2.0.zip` to a separate directory. Verify the archive SHA-256 and manifest before starting. Stop only the old Atlas instance. Reuse its data path with the new release. For Docker, check the Compose project name and `qury-atlas:1.2.0` image. Run the build and start commands above under the same project. Check the version, task IDs, assignments and history. Follow the [separate systemd instructions](PILOT.md) for that deployment.
+**EN** · Before switching versions, let runs finish and reconcile uncertain outcomes. Retain the verified backup and full 1.2.0 distribution. Extract `Qury-Atlas-1.3.0.zip` to a separate directory. Verify the archive SHA-256 and manifest before starting. Stop only the old Atlas instance. Reuse its data path with the new release. For Docker, check the Compose project name and `qury-atlas:1.3.0` image. Run the build and start commands above under the same project. Check the version, task IDs, assignments and history. Follow the [separate systemd instructions](PILOT.md) for that deployment.
 
 ## Остановка и откат / Stop and rollback
 
@@ -80,8 +84,8 @@ docker compose -f deploy/compose.yaml exec -T atlas python -B atlas.py --issue
 docker compose -f deploy/compose.yaml stop atlas
 ```
 
-**RU** · До обновления сохраните комплект 1.1.0, ID образа, настройки и [полный проверенный резерв](BACKUP-RESTORE.md). Обе версии используют схему SQLite 3. Для отката остановите 1.2.0, сохраните её данные отдельно и восстановите резерв до обновления средствами 1.1.0 в новый пустой каталог. Укажите этот каталог в `ATLAS_HOST_DATA`, проверьте права и запустите прежний комплект с сохранённым образом. Сверьте ID задач, историю и вложения.
+**RU** · До обновления сохраните комплект 1.2.0, ID образа, настройки и [полный проверенный резерв](BACKUP-RESTORE.md). Обе версии используют схему SQLite 3. Для отката остановите 1.3.0, сохраните её данные отдельно и восстановите резерв до обновления средствами 1.2.0 в новый пустой каталог. Укажите этот каталог в `ATLAS_HOST_DATA`, проверьте права и запустите прежний комплект с сохранённым образом. Сверьте ID задач, историю и вложения.
 
-**EN** · Before upgrading, retain the 1.1.0 release, image ID, configuration and [verified full backup](BACKUP-RESTORE.md). Both releases use SQLite schema 3. To roll back, stop 1.2.0, preserve newer data separately and restore the pre-upgrade backup with 1.1.0 in a new empty directory. Set `ATLAS_HOST_DATA` to that directory, verify permissions and run the previous release with its saved image. Check task IDs, history and attachments.
+**EN** · Before upgrading, retain the 1.2.0 release, image ID, configuration and [verified full backup](BACKUP-RESTORE.md). Both releases use SQLite schema 3. To roll back, stop 1.3.0, preserve newer data separately and restore the pre-upgrade backup with 1.2.0 in a new empty directory. Set `ATLAS_HOST_DATA` to that directory, verify permissions and run the previous release with its saved image. Check task IDs, history and attachments.
 
 [Изолированный ручной пилот на Linux / Manual-only systemd pilot](PILOT.md)

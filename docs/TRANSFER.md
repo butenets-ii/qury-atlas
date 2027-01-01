@@ -1,4 +1,4 @@
-# Перенос одного проекта / Transfer one project · 1.2.0
+# Перенос одного проекта / Transfer one project · 1.3.0
 
 **RU** Выберите один основной экземпляр. Перенос не синхронизирует проекты. Изменённый пакет с уже существующим ID вызывает конфликт. Для обмена одной задачей используйте [пакет передачи](HANDOFF.md). Предел в 500 задач включает архив.
 
@@ -8,7 +8,7 @@
 
 ## RU
 
-**Задача** — добавить один проект в другой Atlas, сохранив его историю и оставив исходный экземпляр на месте. Используйте две установки 1.2.0 в разных каталогах данных. Для пробы подойдёт новый пустой получатель с `ATLAS_EMPTY=1` и другим свободным портом. Войдите как владелец. Для двух локальных установок используйте разные профили браузера, поскольку cookie одного хоста могут быть общими для разных портов.
+**Задача** — добавить один проект в другой Atlas, сохранив его историю и оставив исходный экземпляр на месте. Используйте две установки 1.3.0 в разных каталогах данных. Для пробы подойдёт новый пустой получатель с `ATLAS_EMPTY=1` и другим свободным портом. Войдите как владелец. Для двух локальных установок используйте разные профили браузера, поскольку cookie одного хоста могут быть общими для разных портов.
 
 До экспорта проверьте текст результата [локальной модели](LOCAL-MODEL.md) и снимок в истории. Лимит успешных запросов на проект не переносится. На принимающей стороне он начинается с нуля.
 
@@ -31,7 +31,7 @@
 
 ## EN
 
-**Goal** — add a single project to a second Atlas without removing the original. Use two 1.2.0 instances with independent data directories. For a trial, initialize the destination with `ATLAS_EMPTY=1` and a different free port. Sign in as owner. Use distinct browser profiles on the same host because ports can share cookies.
+**Goal** — add a single project to a second Atlas without removing the original. Use two 1.3.0 instances with independent data directories. For a trial, initialize the destination with `ATLAS_EMPTY=1` and a different free port. Sign in as owner. Use distinct browser profiles on the same host because ports can share cookies.
 
 Before exporting, review the [local model](LOCAL-MODEL.md) result text and snapshot in the history. The project limit for successful requests does not transfer. It starts at zero on the destination.
 

@@ -2,6 +2,7 @@
 import hashlib
 import json
 import re
+import secrets
 from datetime import datetime
 
 from storage import BUSY, STATES, Problem, create_task, event, get_task, job, require
@@ -128,6 +129,11 @@ def reference(db, p, t):
 
 def reports(db, p):
     """Counts only. For 0.4 imports reconstruct full acceptance from consecutive projections."""
+    active = channel(db, p)
+    if active:
+        # Count each field once when closed. Deferred fields are still pending.
+        return [dict(accepted=len(h["accepted"]), rejected=len(h["rejected"]),
+                     conflicts=len(set(h["conflicts"]) - set(h["deferred"]))) for h in active["history"]]
     results, prior = [], {}
     for row in db.execute("""SELECT kind,meta FROM events WHERE p=? AND t IS NULL
                           AND kind IN ('officeImport','officeRejected') ORDER BY id""", (p,)):
@@ -230,9 +236,9 @@ def project_changes(data, previous, accepted):
     return dict(projection, state="applied", items=list(items.values()))
 
 
-def save(db, project, data, previous, audit, label):
+def save(db, project, data, previous, audit, label, *, bound=False):
     p = project["p"]
-    if not previous:
+    if not previous and not bound:
         event(db, p, None, "officeBinding", f"Office · {data['source']} / {data['scope']}",
               dict(schema=SCHEMA, source=data["source"], scope=data["scope"]))
     for item in data["items"]:
@@ -257,8 +263,181 @@ def save(db, project, data, previous, audit, label):
     return summary(db, p)
 
 
+CHANNEL_SCHEMA = "atlas-office-read/1"
+CHANNELS = {"office-a": ("demo-scope-a", (1, 3, 5)), "office-b": ("demo-scope-b", (2, 4))}
+CHOICES = ("accepted", "rejected", "deferred")
+CHANNEL_SESSION = secrets.token_hex(16)  # A restart requires a fresh preview, not fresh decisions.
+BAD_CONFIG = "Нужны настройки примера для этого проекта / Use the sample settings for this project"
+QUEUE_ONLY = "Используйте очередь этого проекта / Use this project's review queue"
+
+
+def check_pair(m):
+    require(type(m) is dict and type(m.get("source")) is str and m["source"] in CHANNELS, BAD_CONFIG)
+    scope, slots = CHANNELS[m["source"]]
+    require(m.get("scope") == scope, BAD_CONFIG)
+    return slots
+
+
+def partition(d):
+    choices = {}
+    seen = set()
+    for key in CHOICES:
+        values = d.get(key)
+        require(type(values) is list and len(values) <= 12 and all(type(v) is str for v in values), INVALID)
+        require(not seen.intersection(values) and len(set(values)) == len(values), INVALID)
+        choices[key] = sorted(values)
+        seen.update(values)
+    require(seen, INVALID)
+    return choices, seen
+
+
+def validate_channel_event(kind, m, p):
+    """Strict metadata validation also used for a portable project or restored backup."""
+    slots = check_pair(m)
+    if kind == "officeConfig":
+        require(m == dict(schema=CHANNEL_SCHEMA, mode="read-only", project=p,
+                          source=m["source"], scope=m["scope"]), BAD_CONFIG)
+        return
+    require(kind == "officeQueue" and m.keys() == {"source", "scope", "revision", "sha256",
+            "preview", "conflicts", *CHOICES}, INVALID)
+    r = m["revision"]
+    require(type(r) is int and 1 <= r <= len(slots) and matches("[0-9a-f]{64}", m["preview"]), INVALID)
+    raw = sample(slots[r - 1])
+    require(m["sha256"] == digest(raw), INVALID)
+    _, keys = partition(m)
+    valid = set(HEADER_FIELDS)
+    for item in json.loads(raw)["items"]:
+        valid.update(item["id"] + "." + k for k in (*ITEM_FIELDS, "create"))
+    if r == 3:
+        valid.add("TASK-102.missing")
+    conflicts = m["conflicts"]
+    require(keys <= valid and "TASK-102.missing" not in m["accepted"]
+            and type(conflicts) is list and all(type(v) is str for v in conflicts)
+            and len(conflicts) == len(set(conflicts)) and set(conflicts) <= keys, INVALID)
+
+
+def channel(db, p):
+    """Rebuild the cursor from project events. Each decision closes only its own rows."""
+    config, history = None, []
+    for row in db.execute("""SELECT kind,at,meta FROM events WHERE p=? AND t IS NULL
+                         AND kind IN ('officeConfig','officeQueue') ORDER BY id""", (p,)):
+        m = json.loads(row["meta"])
+        if row["kind"] == "officeConfig":
+            config = m
+            continue
+        if not history or history[-1]["revision"] != m["revision"]:
+            history.append(dict(revision=m["revision"], accepted=[], rejected=[], conflicts=[]))
+        group = history[-1]
+        group.update(at=row["at"], deferred=m["deferred"])
+        for k in ("accepted", "rejected"):
+            group[k].extend(m[k])
+        group["conflicts"] = sorted(set(group["conflicts"]) | set(m["conflicts"]))
+    if config is None:
+        return None
+    total = len(check_pair(config))
+    rev = history[-1]["revision"] if history else 0
+    pending = history and history[-1]["deferred"]
+    return dict(config=config, history=history, total=total,
+                next=rev if pending else rev + 1 if rev < total else None)
+
+
+def configure(db, project, d, current):
+    p, raw = project["p"], d["raw"]
+    try:
+        require(type(raw) is str and 0 < len(raw.encode("utf8")) <= 2048, BAD_CONFIG)
+        config = json.loads(raw, object_pairs_hook=unique)
+    except (ValueError, RecursionError):
+        raise Problem(BAD_CONFIG) from None
+    validate_channel_event("officeConfig", config, p)
+    slots = check_pair(config)
+    if current:
+        require(current["config"] == config, CONFLICT, 409)
+        return dict(state="duplicate")
+    require(not db.execute("""SELECT 1 FROM events WHERE p=? AND t IS NULL AND kind IN
+            ('officeBinding','officeImport','officeRejected')""", (p,)).fetchone(),
+            "Нужен проект без прежних сверок Office / Use a project without earlier Office reviews", 409)
+    # Enforce global scope uniqueness without disclosing the owning project's identity.
+    last_review(db, p, config, {})
+    last = db.execute("SELECT max(id) FROM events WHERE p=?", (p,)).fetchone()[0]
+    preview = digest(json.dumps([CHANNEL_SESSION, p, project["rev"], last, raw]))
+    if d["op"] == "officeConfigPreview":
+        return dict(state="ready", config=config, total=len(slots), sha256=digest(raw), preview=preview)
+    require(d["preview"] == preview, STALE, 409)
+    label = f"Office · {config['source']} / {config['scope']}"
+    event(db, p, None, "officeBinding", label, dict(schema=SCHEMA, source=config["source"], scope=config["scope"]))
+    event(db, p, None, "officeConfig", label + " · read-only", config)
+    return dict(state="configured")
+
+
+def review_channel(db, project, d, current):
+    """Read a bounded built-in sequence. No raw snapshot or URL is accepted here."""
+    p, r = project["p"], d["revision"]
+    require(current and type(r) is int and 1 <= r <= current["total"], INVALID)
+    config, history = current["config"], current["history"]
+    raw = sample(check_pair(config)[r - 1])
+    data = parse(raw, digest(raw))
+    deciding = d["op"] == "officeDecide"
+    if deciding:
+        choice, keys = partition(d)
+        # Replaying an exact committed request is safe even after a restart.
+        for row in db.execute("SELECT meta FROM events WHERE p=? AND t IS NULL AND kind='officeQueue'", (p,)):
+            earlier = json.loads(row["meta"])
+            if earlier["preview"] == d["preview"]:
+                require(earlier["revision"] == r and all(earlier[k] == choice[k] for k in CHOICES), STALE, 409)
+                return dict(state="duplicate")
+    if any(h["revision"] == r and not h["deferred"] for h in history):
+        require(not deciding, STALE, 409)
+        return dict(state="duplicate")
+    require(r == current["next"], "Сначала завершите текущую сверку / Finish the current review first", 409)
+    previous = summary(db, p) or {}
+    planned = plan(db, project, data, previous)
+    pending = history[-1]["deferred"] if history and history[-1]["revision"] == r else []
+    if pending:
+        planned["changes"] = [c for c in planned["changes"] if c["key"] in pending]
+        require({c["key"] for c in planned["changes"]} == set(pending), STALE, 409)
+    planned["preview"] = digest(json.dumps([CHANNEL_SESSION, config, planned["preview"], pending]))
+    if not deciding:
+        return planned
+    require(d["preview"] == planned["preview"], STALE, 409)
+    changes = planned["changes"]
+    accepted = set(choice["accepted"])
+    require(keys == {c["key"] for c in changes}
+            and accepted <= {c["key"] for c in changes if c["selectable"]}, INVALID)
+    if pending and not accepted and not choice["rejected"]:
+        return dict(state="duplicate")  # Deferring the same remaining set changes nothing.
+    label = f"Office · {data['source']} / {data['scope']} · r{r}"
+    conflicts = [c["key"] for c in changes if c["conflict"]]
+    meta = {k: planned[k] for k in ("source", "scope", "revision", "sha256", "preview")}
+    meta.update(choice, conflicts=conflicts)
+    validate_channel_event("officeQueue", meta, p)
+    if accepted:
+        audit = dict(raw=raw, initial=False, conflicts=conflicts, **choice)
+        projection = project_changes(planned, previous, accepted)
+        save(db, project, projection, previous, audit, label, bound=True)
+    event(db, p, None, "officeQueue", label, meta)
+    return dict(state="deferred" if choice["deferred"] else "applied")
+
+
+def channel_request(db, project, d, current):
+    configuring = d["op"] in ("officeConfigPreview", "officeConfigApply")
+    fields = {"op", "p", "raw" if configuring else "revision"}
+    if d["op"] in ("officeConfigApply", "officeDecide"):
+        fields.update(("confirmed", "preview"))
+        require(db.in_transaction and d.get("confirmed") is True
+                and matches("[0-9a-f]{64}", d.get("preview")), STALE, 409)
+    if d["op"] == "officeDecide":
+        fields.update(CHOICES)
+    require(d.keys() == fields and d["p"] == project["p"], INVALID)
+    return (configure if configuring else review_channel)(db, project, d, current)
+
+
 def handle(db, project, d):
     """Called after owner + project ACL checks. Apply runs inside BEGIN IMMEDIATE."""
+    require(not project["archived"], "Проект в архиве / Archived project", 409)
+    current = channel(db, project["p"])
+    if d.get("op") in ("officeConfigPreview", "officeConfigApply", "officeRead", "officeDecide"):
+        return channel_request(db, project, d, current)
+    require(not current, QUEUE_ONLY, 409)
     apply = d.get("op") == "officeApply"
     fields = {"op", "p", "raw", "sha256"}
     selected = None
@@ -274,7 +453,6 @@ def handle(db, project, d):
             selected = set(keys)
     p = project["p"]
     require(d.get("op") in ("officePreview", "officeApply") and d.keys() == fields and d["p"] == p, INVALID)
-    require(not project["archived"], "Проект в архиве / Archived project", 409)
     data = parse(d["raw"], d["sha256"])
     previous = summary(db, p) or {}
     prior = last_review(db, p, data, previous)

@@ -1,4 +1,4 @@
-# Qury Atlas 1.2.0 · Тестовые исполнители / Test runners
+# Qury Atlas 1.3.0 · Тестовые исполнители / Test runners
 
 [Карточка / Task](runners.png) · [Предпросмотр / Preview](runners-mobile.png)
 

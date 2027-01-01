@@ -1,10 +1,10 @@
 <img src="web/mark.svg" width="52" alt="Qury Atlas mark">
 
-# Qury Atlas · 1.2.0
+# Qury Atlas · 1.3.0
 
 **One task, one history, different reviewers.** Keep the original card, decisions and evidence in one primary Atlas. A reviewer can open a single assignment in another Atlas and send back a reply for you to check.
 
-[Русский](README.ru.md) · [First steps](docs/START.md) · [Local model](docs/LOCAL-MODEL.md) · [Test runners](docs/RUNS.md) · [Recovery](docs/RECOVERY.md) · [Transfer a project](docs/TRANSFER.md) · [Security](SECURITY.md) · [Release notes](RELEASE_NOTES.md)
+[Русский](README.ru.md) · [First steps](docs/START.md) · [Generation](docs/GENERATION.md) · [Local model](docs/LOCAL-MODEL.md) · [Test runners](docs/RUNS.md) · [Recovery](docs/RECOVERY.md) · [Transfer a project](docs/TRANSFER.md) · [Security](SECURITY.md) · [Release notes](RELEASE_NOTES.md)
 
 ## Quick start
 
@@ -16,6 +16,12 @@ Extract the entire release ZIP to a new folder. You need Python 3.11+ with SQLit
 A new database opens empty. **Create project and task** saves both from one form. To explore first, choose **Load example** while the database is empty. It adds two fictional projects. If someone sent you a task, choose **Open assignment**.
 
 [Welcome screen](docs/welcome.png) · [Assignment on a narrow screen](docs/assignment-mobile.png) · [Example projects](tests/preview-en.png)
+
+## Check a generation adapter offline
+
+On a manual task, open **Generation → Check contract**. For the first check, leave all task fields unselected to use the built-in sample. Review the input and approve once. You have **5 seconds** to cancel. Look for a **synthetic** reply in the task history. The working result stays unchanged.
+
+**Not connected** is the expected state. The [generation contract](docs/GENERATION.md) validates a capability description offline. It uses no model, downloads no weights and costs $0. A live call requires a separately approved runtime. The limits for a future runtime are 600 MiB of downloads and 2,048 MiB of RAM. The built-in action finder operates independently.
 
 ## Find an upcoming action in a task
 
@@ -128,6 +134,8 @@ Atlas saves a local file. Import it manually in a calendar client. Changing a de
 
 ## Try a selective Office review
 
+Import a [read-only Office configuration](docs/OFFICE.md) without addresses or secrets. Filter the proposed changes in the queue, compare them with the current task and confirm the selection. Atlas updates local records only. It never writes back to the source. To try the file workflow with fictional data, use the samples below.
+
 1. In a disposable project choose **Office → Sample A**. Accept all four rows. The first acceptance binds the source to this project. Use a different test project for Sample B.
 2. Open **Verify backup** (source ID `TASK-101`). Change its title and set **Due date** to tomorrow. Save. Find it under tomorrow in the weekly view. Follow the source link back to **Office**.
 3. Choose **Compare sample A · r2**. Select only health, the title of `TASK-101` and the status of `TASK-102`. Confirm with **Accept selection**. The source title changes in the Office summary. The card keeps your own title and deadline. The previous build and proof digest remain in the summary.
@@ -184,21 +192,22 @@ Retain the same environment for subsequent commands. The sample `.env.example` i
 | Mode | Access | Scope and limits |
 | --- | --- | --- |
 | Manual | Always available offline | Browser handoff, restart, import and export |
+| [Generation](docs/GENERATION.md) | One approved contract check | Offline JSON validation and a synthetic journal entry. No live runtime configured |
 | [Local model](docs/LOCAL-MODEL.md) | One owner approval on a manual task | Quotes an existing line or abstains. Up to 1,000 successful requests per project, separate from practice units and money |
 | [Test runners](docs/RUNS.md) | Owner approval for one manual assignment | Two local checks with a shared project limit from 0 to 10,000 practice units |
 | Loopback test | Explicit per-project test profile | Tested against a synthetic local HTTP server |
 | OpenAI Responses API | Explicit server configuration, separate key per project, allowed profile, budget and one confirmed request | Live generation and billing require separate authorization and testing |
-| Other assistants and Office | Manual brief and result, user-configured links | No native session transfer, account reuse, ACP/CLI execution or Office synchronization |
+| Other assistants and Office | Manual exchange and reviewed read-only Office imports | No native session transfer, account reuse, ACP/CLI execution or Office synchronization |
 
 There is no autonomous scheduler. An execution job can use an assignment only once. Cancelling a queued test or stopping Atlas before it completes releases its practice units. The assignment stays used even after a new sign-in. For external providers a stop request interrupts local waiting. It cannot guarantee remote cancellation. Ambiguous results require reconciliation. Review the exact text before sending. See [provider setup and limitations](docs/PROVIDERS.md).
 
 ## Back up, upgrade, recover
 
-**1.2.0 keeps SQLite schema 3.** Use the complete release. Leave space for the backup, temporary restore and optional rollback copy, including attachments.
+**1.3.0 keeps SQLite schema 3.** Use the complete release. Leave space for the backup, temporary restore and optional rollback copy, including attachments.
 
-1. Stop Atlas 1.1.0. Keep its code and settings. With its original data environment, run `python3 -B storage.py backup new-copy.sqlite3` on Linux or `python -B storage.py backup new-copy.sqlite3` on Windows. Choose a new private file and keep a verified copy separately.
-2. Extract 1.2.0 into a separate directory. Set `ATLAS_DATA` to the existing data directory, including the old `state/` if you used the default. A 1.1.0 database needs no schema change. Atlas saves a verified copy before migrating schema 1 or 2.
-3. For rollback, stop 1.2.0 and preserve its database. Use the original 1.1.0 release to [restore the pre-upgrade backup](docs/BACKUP-RESTORE.md) into a separate empty directory. Verify the records before switching. Later edits and model results remain in the 1.2.0 database.
+1. Stop Atlas 1.2.0. Keep its code and settings. With its original data environment, run `python3 -B storage.py backup new-copy.sqlite3` on Linux or `python -B storage.py backup new-copy.sqlite3` on Windows. Choose a new private file and keep a verified copy separately.
+2. Extract 1.3.0 into a separate directory. Set `ATLAS_DATA` to the existing data directory, including the old `state/` if you used the default. A 1.2.0 database needs no schema change. Atlas saves a verified copy before migrating schema 1 or 2.
+3. For rollback, stop 1.3.0 and preserve its database. Use the original 1.2.0 release to [restore the pre-upgrade backup](docs/BACKUP-RESTORE.md) into a separate empty directory. Verify the records before switching. Later edits and model results remain in the 1.3.0 database.
 
 [Recovery procedure](docs/BACKUP-RESTORE.md) · [Private deployment and Docker](docs/DEPLOYMENT.md) · [Contributing and tests](CONTRIBUTING.md)
 

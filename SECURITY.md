@@ -1,4 +1,4 @@
-# Security model · 1.2.0
+# Security model · 1.3.0
 
 **Private handoffs.** An owner can submit a task ZIP up to 10 MiB to a trusted Atlas for in-memory review. No archive extraction or project creation occurs. The selected server can read the contents. Treat attachments as untrusted. A manifest detects corruption but cannot identify the sender. Verify a separate trusted digest and confirm the author of each returned JSON file. Closing the dialog discards the draft. Clear private downloads when finished. Do not upload database files as assignment packets.
 
@@ -19,6 +19,12 @@ Use the repository's private vulnerability reporting form when enabled. Otherwis
 
 [Deployment](docs/DEPLOYMENT.md) · [Backups](docs/BACKUP-RESTORE.md) · [Provider policy](docs/PROVIDERS.md)
 
+## Generation contract
+
+[Check contract](docs/GENERATION.md) validates a capabilities JSON document offline. Treat imported descriptions as untrusted data. No runtime is authorized by a description, a profile name or a synthetic reply. A one-time approval covers only the check. Leave all fields unselected for the built-in sample. A compatible JSON document cannot establish runtime isolation. Cancel within five seconds. A completed check adds a marked synthetic reply to history and leaves the working result unchanged. Protect that record like the rest of the task.
+
+Do not put endpoints, credentials or private identifiers in a read-only [Office configuration](docs/OFFICE.md). Review the selected changes before confirming them. The queue changes only local Atlas records and grants no write access to the source.
+
 ## Built-in local model
 
 Only the owner can set the [local model](docs/LOCAL-MODEL.md) limit and approve one request on a manual task. The default project limit is zero. The five-second cancellation window applies to this model. Its successful request count is separate from practice units and provider charges. Set `ATLAS_DISABLE_LOCAL=1` before starting Atlas to block the adapter completely. An unset value or `0` allows it subject to project limits and approval. The manual `--pilot` always blocks it.
@@ -31,7 +37,7 @@ Only the owner can configure [test runners](docs/RUNS.md), review input and auth
 
 A preview expires after 90 seconds. One approval starts a 20-second cancellation window. Cancellation or a server stop before completion releases the practice reservation and leaves the original assignment used. Sign-in cannot reset that decision. Project transfer resets permissions while preserving the accounting history. Restored execution stays paused.
 
-For a [future general-purpose local language model](docs/PROVIDERS.md), require an isolated project identity, a verified peer on an approved local channel, denied outbound network access and explicit resource and permission limits. A backup runtime requires new consent. If submission may have occurred, retain the reservation and reconcile before any new attempt. No automatic failover.
+For a [future live language model runtime](docs/PROVIDERS.md), require an isolated project identity, a verified peer on an approved local channel, denied outbound network access and explicit resource and permission limits. A backup runtime requires new consent. If submission may have occurred, retain the reservation and reconcile before any new attempt. No automatic failover.
 
 ## Handoff and server boundaries
 

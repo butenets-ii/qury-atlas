@@ -2,6 +2,8 @@
 
 [Интерфейс](local.png) · [Preview](local-mobile.png) · [MIT](../LICENSE) · [Model and training set](../local_model.py) · [Adapter](../adapters.py)
 
+[Генерация](GENERATION.md) проверяет контракт отдельного адаптера. Она не меняет работу `atlas-action-v1`. The [generation check](GENERATION.md) is independent of this action finder and uses no model.
+
 ## Какой шаг ещё предстоит?
 
 В карточке с ручным назначением добавьте по одному действию на строку. Например, в учебном проекте заполните три поля.

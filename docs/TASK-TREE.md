@@ -1,4 +1,4 @@
-# Release tree · 1.2.0
+# Release tree · 1.3.0
 
 - [Start here](START.md) · standalone release for local use
   - An empty database by default, one **Create project and task** form, **Load example** only while empty
@@ -69,8 +69,10 @@
   - Context check (1 unit) and Handoff check (2 units) in server memory without networking
   - Exact preview for 90 seconds, explicit one-time approval, 20 seconds to cancel
   - A used assignment requires a handoff even after cancellation or restart
+- [Generation](GENERATION.md) · offline capabilities JSON, one-time contract check and five seconds to cancel
+  - Not connected to a live runtime. A synthetic history entry preserves the working result
 - Execution
-  - [1.2 scope and future work](ROADMAP.md) · live providers and real Office connections require separate validation.
+  - [1.3 scope and future work](ROADMAP.md) · live providers and real Office connections require separate validation.
   - Offline-first manual assignment and private provider readiness calculator
   - Loopback test and opt-in HTTPS adapter
   - Reservation, single submission, pause, cancellation and settlement
@@ -80,6 +82,7 @@
   - [Office comparison](../tests/preview-diff.png) with independent choices, stable IDs and proof digests
   - Retained missing cards, explicit rejection, private input audit and counts-only receipt
   - [Synthetic Office review](../tests/check_office_read.py) · two projects, A r1 → r2 → r3 and B r1 → r2. Check preview, manual edits and replay
+  - Read-only configuration without addresses or secrets. Filter the [Office queue](OFFICE.md) and confirm local changes without writing back
   - Windows and Linux desktop launch, [headless Linux](START.md) with `--serve` and `--issue` on the same machine
   - [Private manual pilot](PILOT.md), Docker deployment template, recovery and clean release packaging
 

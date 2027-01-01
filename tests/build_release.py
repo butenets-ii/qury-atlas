@@ -8,13 +8,15 @@ ROOT=Path(__file__).resolve().parent.parent
 FILES="""
 .dockerignore .env.example .gitignore LICENSE Start-Atlas.cmd README.md README.ru.md
 CHANGELOG.md RELEASE_NOTES.md SECURITY.md CONTRIBUTING.md
-atlas.py storage.py execution.py adapters.py handoff.py office.py operations.py calendar_export.py project_changes.py owner_requests.py reply_merge.py project_transfer.py transfer_validation.py recovery.py received.py model_routes.py permits.py local_model.py
+atlas.py storage.py execution.py adapters.py handoff.py office.py operations.py calendar_export.py project_changes.py owner_requests.py reply_merge.py project_transfer.py transfer_validation.py recovery.py received.py model_routes.py permits.py local_model.py generation.py
 deploy/Dockerfile deploy/compose.yaml deploy/qury-atlas-pilot.service deploy/pilot-admin.sh deploy/atlasctl.py
+docs/GENERATION.md docs/contract.png docs/contract-mobile.png
 docs/LOCAL-MODEL.md docs/local.png docs/local-mobile.png
 docs/RUNS.md docs/runners.png docs/runners-mobile.png docs/START.md docs/welcome.png docs/assignment-mobile.png docs/RECOVERY.md docs/recovery.png docs/recovery-mobile.png docs/TRANSFER.md docs/transfer.png docs/transfer-mobile.png docs/MERGE.md docs/merge.png docs/merge-mobile.png docs/REQUESTS.md docs/requests.png docs/requests-mobile.png docs/PILOT.md docs/HANDOFF.md docs/OFFICE.md docs/CALENDAR.md docs/CHANGES.md docs/ADAPTERS.md docs/ARCHITECTURE.md docs/BACKUP-RESTORE.md docs/DECISIONS.md
 docs/DEPLOYMENT.md docs/PROVIDERS.md docs/ROADMAP.md docs/SOURCES-2.md docs/TASK-TREE.md docs/THIRD_PARTY_NOTICES.md
 web/app.css web/app.js web/index.html web/mark.svg
-tests/build_release.py tests/check_local_model.py tests/local_model.js tests/check_office_read.py
+tests/build_release.py tests/check_generation.py tests/generation.js
+tests/check_local_model.py tests/local_model.js tests/check_office_read.py
 tests/permits.js tests/roundtrip.js tests/check_recovery.py tests/recovery.js tests/check_transfer.py tests/transfer.js tests/check_merge.py tests/merge.js tests/check_requests.py tests/requests.js tests/check_handoff.py tests/check_office.py tests/check_operations.py tests/ops.js tests/check_calendar.py tests/week.js tests/check_changes.py tests/changes.js tests/preview-changes.png tests/preview-changes-mobile.png tests/preview-focus.png tests/preview-week.png tests/preview-narrow-week.png tests/preview-calendar.png tests/preview-office.png tests/preview-plan.png tests/preview-diff.png tests/check_browser.py tests/check_storage.py tests/check_adapter.py
 tests/check_backup.py tests/scenario.js tests/preview-card.png tests/preview-desktop.png tests/preview-phone.png tests/preview-en.png
 """.split()
@@ -23,7 +25,7 @@ tests/check_backup.py tests/scenario.js tests/preview-card.png tests/preview-des
 def build():
     if not __debug__:
         raise SystemExit("Run without optimization to enable verification")
-    target=ROOT/"Qury-Atlas-1.2.0.zip"
+    target=ROOT/"Qury-Atlas-1.3.0.zip"
     assert len(FILES)==len({name.casefold() for name in FILES}),"Duplicate release file"
     content={}
     for name in FILES:

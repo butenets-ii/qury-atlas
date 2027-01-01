@@ -1,29 +1,25 @@
-# Qury Atlas 1.2.0
+# Qury Atlas 1.3.0
 
-## RU · Какое действие ещё предстоит?
+## RU · Проверка генерации и очередь Office
 
-Когда сводка смешивает сделанное и запланированное, [локальная модель](docs/LOCAL-MODEL.md) `atlas-action-v1` ищет одну строку о предстоящей работе. Она возвращает дословную цитату и поле источника или воздерживается от ответа. Сверяйте цитату с текущим планом. Решения и следующий шаг по-прежнему меняет владелец.
+В карточке с ручным назначением откройте **Генерация → Проверить контракт**. Оставьте поля задачи невыбранными для учебного примера, проверьте текст и разрешите один запуск. На отмену есть **5 секунд**. В журнале появится явно помеченный синтетический ответ. Рабочий результат останется прежним.
 
-1. В новой карточке с ручным назначением поместите каждое действие на отдельную строку. Для анализа доступны только `facts`, `summary` и `next`.
-2. Выберите **Локальная модель → Лимит** и задайте **1**. Лимит успешных запросов на проект по умолчанию равен 0, максимум — 1 000.
-3. Нажмите **Предпросмотр**, проверьте текст и выберите **Разрешить один раз**. На отмену есть 5 секунд. Результат появится в исходной карточке.
+**«Не подключён»** — ожидаемое состояние. Описание возможностей адаптера в JSON можно сверить отдельно. Обе проверки идут без сети и модели, расход API — $0. Для генерации текста нужно отдельно согласовать среду выполнения с пределами до 600 МиБ загрузки и 2 048 МиБ оперативной памяти. Встроенная модель `atlas-action-v1` продолжает искать действия независимо.
 
-Модель обучена на авторских синтетических примерах RU/EN. Она работает в процессе Atlas на CPU без сети и дополнительных пакетов. Расход API — $0. В режиме `--pilot` функция закрыта. Генерация текста универсальной языковой моделью потребует отдельной разрешённой среды и проверки.
+**Office** принимает конфигурацию только для чтения без адресов и секретов. Отфильтруйте очередь, сверьте предложенные изменения и подтвердите выбор. Atlas не записывает данные в источник.
 
-[Сценарий чтения Office](tests/check_office_read.py) охватывает вымышленные снимки А r1 → r2 → r3 и Б r1 → r2. Цель — сверить предпросмотр, сохранность ручных изменений и повтор без дублей в двух отдельных проектах. Рабочие Office не подключаются.
+Распакуйте ZIP целиком. Нужен Python 3.11+ с SQLite. Запустите `Start-Atlas.cmd` в Windows или `python3 -B atlas.py --open` в Linux. Схема SQLite 3 сохранена. Для отката используйте комплект 1.2.0 и полный резерв до обновления.
 
-Распакуйте ZIP целиком. Нужен Python 3.11+ с SQLite. Для Windows запустите `Start-Atlas.cmd`, для Linux — `python3 -B atlas.py --open`. До перехода сохраните комплект и резервную копию 1.1.0. [Установка и откат](README.ru.md) · [История версий](CHANGELOG.md)
+[Руководство](README.ru.md) · [Контракт](docs/GENERATION.md) · [Office](docs/OFFICE.md) · [Откат](docs/BACKUP-RESTORE.md)
 
-## EN · Which action is still ahead?
+## EN · Generation check and Office queue
 
-When a summary mixes completed work with plans, the built-in [local model](docs/LOCAL-MODEL.md) `atlas-action-v1` looks for one line describing an upcoming action. It returns a verbatim quote and its source field or abstains. Check the quote against the current plan. Atlas leaves decisions and the next step unchanged.
+On a manual task, choose **Generation → Check contract**. Leave all task fields unselected to use the sample, review the input and approve once. You have **5 seconds** to cancel. A clearly marked synthetic reply appears in the journal. The working result stays intact.
 
-1. On a new manual task, put each action on a separate line. The model reads only `facts`, `summary` and `next`.
-2. Choose **Local model → Limit** and enter **1**. The limit counts successful requests per project. It defaults to 0 and goes up to 1,000.
-3. Select **Preview**, check the text and choose **Allow once**. You have 5 seconds to cancel. The result appears on the original card.
+**Not connected** is expected. You can also validate capability JSON separately. Both checks run offline without a model. API cost is $0. Live generation needs separate runtime approval, with limits of 600 MiB for downloads and 2,048 MiB of RAM. The built-in `atlas-action-v1` action finder operates independently.
 
-Trained on original synthetic examples in English and Russian, the model runs on the CPU inside Atlas with no network or extra packages. API cost is $0. It is disabled in `--pilot`. Generating text with a general-purpose language model requires a separately authorized and tested runtime.
+**Office** accepts a read-only configuration without addresses or secrets. Filter the queue, review proposed changes and confirm your selection. Atlas does not write to the source.
 
-The [Office read scenario](tests/check_office_read.py) covers fictional snapshots A r1 → r2 → r3 and B r1 → r2 in separate projects. Use it to check previews, preservation of manual edits and replay without duplicates. No live Office connection is involved.
+Extract the full ZIP. Use Python 3.11+ with SQLite. Run `Start-Atlas.cmd` on Windows or `python3 -B atlas.py --open` on Linux. SQLite schema 3 is unchanged. To roll back, use the 1.2.0 release with its full pre-upgrade backup.
 
-Extract the full ZIP. Use Python 3.11+ with SQLite. Run `Start-Atlas.cmd` on Windows or `python3 -B atlas.py --open` on Linux. Keep the previous 1.1.0 release and its backup before upgrading. [Setup and rollback](README.md) · [Version history](CHANGELOG.md)
+[Guide](README.md) · [Contract](docs/GENERATION.md) · [Office](docs/OFFICE.md) · [Rollback](docs/BACKUP-RESTORE.md) · [History](CHANGELOG.md)

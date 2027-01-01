@@ -44,7 +44,7 @@ def start():
         stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf-8",
         creationflags=subprocess.CREATE_NO_WINDOW)
     line=proc.stdout.readline()
-    assert line.startswith("Qury Atlas 1.2.0 http://127.0.0.1:"),line
+    assert line.startswith("Qury Atlas 1.3.0 http://127.0.0.1:"),line
     address=line.split()[-1]
     try:
         yield
@@ -127,10 +127,28 @@ if __name__=="__main__":
         sys.path.insert(0,str(ROOT))
         import atlas
         assert atlas.DATA==work/"state"
-        for f in ["atlas.py","storage.py","adapters.py","execution.py","handoff.py","office.py","operations.py","calendar_export.py","project_changes.py","owner_requests.py","reply_merge.py","project_transfer.py","transfer_validation.py","recovery.py","received.py","permits.py","model_routes.py","local_model.py","Start-Atlas.cmd"]:
+        for f in ["atlas.py","storage.py","adapters.py","execution.py","handoff.py","office.py","operations.py","calendar_export.py","project_changes.py","owner_requests.py","reply_merge.py","project_transfer.py","transfer_validation.py","recovery.py","received.py","permits.py","model_routes.py","local_model.py","generation.py","Start-Atlas.cmd"]:
             shutil.copy2(ROOT/f,work/f)
         shutil.copytree(ROOT/"web",work/"web")
-        if "--local-model" in sys.argv:
+        if "--generation" in sys.argv:
+            os.environ["ATLAS_EMPTY"]="1"
+            app=work/"web/app.js"
+            source=app.read_bytes()
+            fixture=(TESTS/"generation.js").read_bytes()
+            def step(phase,width,expected=None):
+                app.write_bytes(source+b"\nconst phase="+json.dumps(phase).encode()+b";\n"+fixture)
+                browser(width,"gen-"+phase,expected)
+            with start():
+                cookie=send("login",code=ticket())
+                send("firstProject",cookie=cookie,name="Световая мастерская",title="План выставки",
+                     goal="Подготовить краткий план проверки света.",role="Редактор",profile="Astra",
+                     next="Только для владельца")
+                if "--preview" in sys.argv:
+                    step("capabilities",1440)
+                    step("preview",500)
+                step("cancel",500,"contract-ok")
+                step("office",1140,"queue-ok")
+        elif "--local-model" in sys.argv:
             import time
             os.environ["ATLAS_EMPTY"]="1"
             app=work/"web/app.js"
