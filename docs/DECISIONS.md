@@ -47,3 +47,17 @@ Keep the maintenance ledger local to the installation. Publish backup filenames 
 The [ICS export](CALENDAR.md) is a local download. It needs no account, subscription URL or background service. The complete release includes `calendar_export.py` and keeps SQLite schema 2. To return to 0.5.0, restore the pre-upgrade backup into an empty data directory and use the matching old code.
 
 По умолчанию календарь показывает только срок и нейтральный заголовок. В журнале сохраняются UID, номер версии и отметка времени UTC. Перенос срока в Atlas требует новой выгрузки. Результат повторного импорта зависит от календарного приложения.
+
+## 0.7.0 · read markers and today's focus
+
+| Choice | Consequence |
+| --- | --- |
+| Derive the [changes feed](CHANGES.md) from the existing journal | Reading and filtering require no new event. Tasks retain their full audit history. |
+| Show counts across permitted projects and open one project at a time | The feed returns structured changes only for the selection. Attachment names, message bodies and decision text stay in the source records. |
+| Require an unfiltered batch before marking it read | The user can review up to 50 oldest unread events. Later arrivals remain unread even if they precede the confirmation click. |
+| Store the last acknowledged event per actor and project in schema 3 | The owner and a reader with a grant have independent markers. A restart preserves committed markers and invalidates pending receipts. |
+| Show suggestions based on known tasks and dependencies | The owner chooses the next action. Opening today's focus never schedules or sends work. |
+
+`UPGRADE3` adds the `reviews` table. Startup saves a verified copy of schema 1 or 2 before upgrading. Keep the previous release with that copy for rollback.
+
+Отметка о прочтении принадлежит пользователю и проекту. Она не меняет решений, не подтверждает выполнение и не удаляет историю. Сводка на сегодня помогает выбрать следующее действие. Запуск остаётся за владельцем.

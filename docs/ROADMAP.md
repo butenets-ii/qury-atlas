@@ -1,21 +1,21 @@
-# Roadmap · after 0.6.0
+# Roadmap · after 0.7.0
 
-## Next proposal · changes since the last weekly review
+## Next proposal · request an owner's decision on a card
 
-Let the owner open a local summary of changes since their last explicit acknowledgement. Group new tasks, deadline moves, priority changes, assignments, blockers and decisions by project. Link each entry to the relevant card and history.
+Give a task a distinct request for the owner to accept or reject. Show the proposal, supporting evidence and the task version it was prepared against. Opening the card or marking its changes as read would leave the request pending.
 
 ### Acceptance criteria
 
-- The first review explains the starting point. Opening or closing it leaves the acknowledgement unchanged.
-- Confirmation records only the changes the owner could review. Changes saved while the view was open remain visible next time.
-- After a restart, acknowledged entries stay out of the next summary. New changes to the same task appear once and link to the original task ID.
-- The review respects project access. It runs on demand with no email, delivery service, background jobs or model calls.
+- Only the authorized owner can accept or reject a request. Each outcome is recorded on the same card and linked to the original request.
+- If the task version has changed, show both versions and require explicit confirmation that the owner reviewed the mismatch before applying the proposal.
+- A rejection preserves the previous decision. An acceptance records the new decision exactly once.
+- A repeated submission, a second tab and a retry after restart must produce no second decision or side effect. A conflicting response must show the already recorded outcome.
 
 ### По-русски
 
-Следующий предложенный этап — локальная сводка за неделю с изменениями после последнего подтверждения владельца. Она покажет новые задачи, переносы сроков, смену приоритетов и исполнителей, блокеры и решения по проектам. Из каждой строки можно будет открыть карточку и историю.
+Следующий предложенный этап — запрос решения владельца в карточке. В запросе будут видны предложение, основания и исходная версия задачи. Открытие карточки и отметка о прочтении оставят запрос без ответа.
 
-Сам просмотр не сдвигает точку отсчёта. Подтверждение учитывает только увиденные изменения. Записи, появившиеся во время просмотра, попадут в следующую сводку. После перезапуска подтверждённые события не повторяются. Рассылки, фоновые запуски и обращения к моделям не планируются.
+Владелец сможет отдельно принять или отклонить предложение. При несовпадении версий перед принятием нужно будет явно подтвердить сверку. Отказ сохранит прежнее решение. Принятие добавит одну запись со ссылкой на запрос. Повторное нажатие, другая вкладка или повтор после перезапуска не должны применять решение ещё раз.
 
 ## Later
 

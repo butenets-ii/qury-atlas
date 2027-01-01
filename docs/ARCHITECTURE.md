@@ -1,4 +1,4 @@
-# Qury Atlas 0.6.0 · architecture / карта
+# Qury Atlas 0.7.0 · architecture / карта
 
 ```text
 Browser   web/           hash routes, forms, project map, two UI languages
@@ -6,7 +6,8 @@ Browser   web/           hash routes, forms, project map, two UI languages
 atlas.py                 HTTP, access boundary, CLI, instance lock
     │
 storage.py ─── SQLite    projects + grants → tasks → runs, history, snapshots
-    │                    attachments (BLOB), jobs, global pause
+    │                    attachments (BLOB), jobs, global pause, reviews
+    ├── project_changes.py   scoped feed from task and Office events
     ├── office.py        review → selected projection + immutable source audit
     ├── handoff.py       frozen packet + checked reply
     └── calendar_export.py   single-project preview → confirmed ICS file
@@ -17,17 +18,25 @@ adapters.py              disabled / local test / optional OpenAI Responses
 
 ## Invariants
 
-1. One owner and one writing server per state directory. Each request resolves its actor from the session. Every project read checks grants. Every task and attachment lookup includes the project. A test-only restricted reader demonstrates isolation. There is no public account creation or permission editor.
-2. The server owns IDs and revision numbers. Card edits include both revision and assignment number. A stale writer gets a conflict. Parent and dependency references cannot cross projects or form cycles. Archived work remains readable. Changes are blocked until unarchived.
+1. One owner and one writing server per state directory. Each request resolves its actor from the session. Every project read checks grants. Every task and attachment lookup includes the project. An existing reader grant also permits the reader to mark their own project changes as read. There is no public account creation or permission editor.
+2. The server owns IDs and revision numbers. Card edits include both revision and assignment number. A stale writer gets a conflict. Parent and dependency references cannot cross projects or form cycles. Archived cards remain readable. Editing a card requires unarchiving it first.
 3. A handoff stores the outgoing snapshot including the new brief, closes the current assignment, creates the next assignment and records the change inside a single SQLite transaction. A partial unique index permits one open assignment per task. Triggers reject edits or deletion of history and snapshots. These are application safeguards. A file administrator could still modify the database.
 4. A job is unique by project, task and assignment. Before the worker starts, the server checks the model and profile, project and global pauses, dependencies and conservative reservation. Each job needs a fresh explicit approval. A second request cannot resubmit it. Workers do not have shell or file tools. The web server and adapters are trusted code in one process.
 5. Cancellations interrupt local waiting. An ambiguous charge holds the reservation until the owner reconciles it. On restart, interrupted jobs become unknown and execution pauses. A failed persistence attempt never repeats a model call. No new calls are automatically scheduled.
 6. Files remain in the scoped database. Brief ZIPs contain an assignment and JSON. The owner-only [packet workflow](HANDOFF.md) in handoff.py freezes a snapshot, decision states, selected attachment references and the expected reply revision in a single transaction. Its separate ZIP includes a reply template and selected file contents. Project ZIPs contain project records, event history and binary artifacts keyed by generated IDs. The mapping to original names and hashes is in each card. Database backups include file contents but exclude connection keys, browser sessions and deployment configuration.
-7. Schema 1 receives a validated backup before migration to schema 2. Restoring a trusted backup requires an empty directory. SQLite schema, integrity, foreign keys and attachment hashes are checked. External execution is paused after restore.
+7. New databases start at schema 3. On startup `storage.initialize()` validates an existing schema 1 or 2 database and saves a verified copy in its data directory before migration. Schema 1 first runs `UPGRADE`. Both paths run `UPGRADE3` to add the read markers. Restore checks schema, integrity, foreign keys, attachment hashes and the project of each marker. It requires an empty target and leaves external execution paused. Returning to 0.6.0 requires that release's restore tool and a pre-migration copy.
+
+## Project changes and read markers
+
+1. The `changes` operation uses the session identity and its project grants. It returns project-level counts and the last read time. Only the selected project includes event rows. The browser shows them in [What's changed](CHANGES.md) at `#changes`.
+2. `project_changes.feed()` walks relevant events by increasing ID. Earlier rows supply context for previous dates, assignments and priorities. A decision may be current, earlier, superseded or out of date for the task version. The feed includes structured fields and attachment or Office activity. Message bodies, decision text, file names and raw Office input stay out of the feed.
+3. The response contains at most the first 50 unread rows and a receipt for their range. Opening the view does not write to SQLite. Filtering is local. The interface requires the full unfiltered batch for **Mark as read**.
+4. `markChanges` rechecks the project grant and the confirmation. The receipt binds the session actor, project, previous marker and last event displayed. The server checks the receipt against a process-local key and verifies the event belongs to that project. It advances the marker in a write transaction. A repeat of an already applied receipt within the same process returns `duplicate`. A stale starting position requires a refresh. Entries above the displayed range remain unread.
+5. SQLite stores one `reviews(actor, p, through, at)` row per user and project after the first acknowledgement. A foreign key ties it to the grant. Removing that grant removes its marker. The task, event log and other users' markers are unchanged. Committed markers survive restarts and database backups. After a restart, reopen unfinished batches for a fresh receipt.
 
 ## Weekly view and scheduling
 
-The browser builds [the weekly view](../tests/preview-week.png) at `#plan` from authorized, unarchived projects and tasks. A deadline is a calendar date (`YYYY-MM-DD`) on the task. The initial seven-day window uses today on the device plus six days. Moving the window, selecting a day and filtering change the displayed set. Results are grouped by project. These operations create no scheduled jobs.
+The browser builds [the weekly view](../tests/preview-week.png) at `#plan` from authorized, unarchived projects and tasks. A deadline is a calendar date (`YYYY-MM-DD`) on the task. The initial seven-day window uses today on the device plus six days. Moving the window, selecting a day and filtering change the displayed set. Results are grouped by project. Today's focus highlights decisions, deadlines, tasks without known blockers and dependencies that prevent progress. A task due today and an unfinished dependency can appear in both attention and waiting groups. These local suggestions create no scheduled jobs.
 
 Blocked work includes tasks with unfinished prerequisites. A parent controls hierarchy. An **Under review** status belongs to a task. The **For review** filter includes active tasks in that state as well as active tasks flagged for a version check. A version warning compares the latest decision's nonempty version with the current card version. It leaves the decision in force until the owner acts.
 
@@ -45,7 +54,7 @@ Quick edits submit the date and priority (`high`, `normal`, `low`) under the sam
 | `SEQUENCE` | Starts at zero. A changed exported date or rendered summary increments it. |
 | `DTSTAMP` | UTC stamp for that exported revision. An unchanged repeat reuses the previous stamp and sequence. |
 
-The append-only `calendar` event holds export state in SQLite schema 2. It follows the database through backup and restore. A rollback also rewinds this state. An imported calendar remains outside Atlas. Clients handle repeated imports differently. See [calendar details](CALENDAR.md).
+The append-only `calendar` event holds export state in the SQLite journal. It follows the database through backup and restore. A rollback also rewinds this state. An imported calendar remains outside Atlas. Clients handle repeated imports differently. See [calendar details](CALENDAR.md).
 
 ## Office review
 
@@ -62,6 +71,8 @@ The [manual pilot](PILOT.md) uses the same code with loopback binding, an origin
 Python и SQLite позволяют начать с одного процесса без установки пакетов. Транзакция связывает смену исполнителя, контрольный снимок и журнал. Браузер можно закрыть после записи. Привязка задачи к проекту проверяется сервером. Каждому проекту соответствует своя политика подключения и свой ключ. Физически это одна база доверенного владельца. Для недоверенных пользователей и кодовых исполнителей нужна отдельная изоляция.
 
 Приложение не читает файлы по ссылкам. Материал добавляется явной загрузкой и выдаётся как данные. Система хранит поля решений и последнее заключение. Старые сведения остаются в истории. При смене провайдера переносится только проверенная сводка.
+
+Во вкладке «Что изменилось» видны счётчики доступных проектов и события выбранного проекта. Для каждого пользователя и проекта схема 3 хранит отдельную отметку. Чтение её не меняет. Явное подтверждение охватывает не более 50 показанных событий. Новые события остаются непрочитанными, а история сохраняется.
 
 В недельном обзоре срок сравнивается с календарной датой устройства. Для ICS сервер повторно сверяет выбранные задачи одного проекта. Постоянный UID и номер версии события сохраняются в журнале, автоматического обмена с календарём нет. Несовпадение версий решения и карточки требует проверки владельцем. Выборочная сверка Office сохраняет исходный пакет в закрытом журнале. Скачать для обзора можно отдельный отчёт с одними счётчиками.
 

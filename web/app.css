@@ -368,3 +368,63 @@ dialog:has(.deltas){width:min(760px,96vw)}
 .group-title{padding:13px 16px;gap:7px}
 .group-title button{padding:6px 4px}
 }
+
+.daily{padding:17px 22px;margin-bottom:16px}
+.daily h2{font-size:19px}
+.triage{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:13px 0 10px}
+.triage button{display:flex;align-items:center;justify-content:flex-start;gap:11px;padding:13px;text-align:left;white-space:normal;background:#f8fafb;min-width:0}
+.triage button[aria-pressed=true]{border-color:#166b5e;box-shadow:inset 0 0 0 1px #166b5e;background:#eff9f5}
+.triage b,.unread{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:34px;min-height:34px;color:#105b4d;background:#dcf3eb;padding:5px 9px;border-radius:11px;font-size:16px;font-variant-numeric:tabular-nums}
+.triage button:first-child b{color:#8a3d0e;background:#ffecdc}
+.triage button:nth-child(2) b{background:#e8edf9;color:#355598}
+.triage small,.change-project small{display:block;font-weight:400;margin-top:3px}
+.focus-reason{font-size:14px;color:#834217;margin:6px 0}
+.picked-event{background:#ecf9f3;box-shadow:inset 4px 0 var(--accent)}
+.change-project{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:18px;align-items:center;padding:18px 23px;border-bottom:1px solid var(--line);color:var(--ink);overflow-wrap:anywhere}
+.change-project:last-child,.change-row:last-child{border-bottom:none}
+.change-project:hover{background:#f5fbf9;text-decoration:none}
+.change-project b{font-size:17px}
+.unread.clear{background:#edf1f4;color:var(--muted)}
+.change-project svg{color:var(--muted)}
+.batch-line,.read-footer,.change-heading{display:flex;gap:8px 16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.batch-line{padding:10px 22px}
+.batch-line button{font-size:13px;padding:5px}
+.day-heading{margin:0;padding:9px 22px;background:#f4f7f8;color:#496172;font-size:13px;font-weight:650;border-block:1px solid var(--line)}
+.change-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:8px 14px;padding:17px 22px;border-bottom:1px solid #edf2f3;overflow-wrap:anywhere}
+.change-symbol{display:flex;align-items:center;justify-content:center;width:35px;height:35px;color:#116557;background:#e9f6f1;border-radius:11px}
+.change-row[data-kind=decision] .change-symbol{color:#64519e;background:#f0ecff}
+.change-row[data-kind=attachment] .change-symbol,.change-row[data-kind=handoff] .change-symbol{color:#37588a;background:#ecf1fb}
+.change-heading{justify-content:flex-start;gap:6px 11px}
+.change-link{display:inline-flex;flex-direction:row-reverse;align-items:center;gap:6px;font-size:15px;color:#086458;font-weight:600;margin:4px 0}
+.change-link svg{flex:none}
+.change-link:hover{text-decoration:underline}
+.change-notes{font-size:14px;color:var(--sub);margin-bottom:3px}
+.change-tag{border-radius:7px;padding:3px 9px;font-size:12px;font-weight:600}
+.change-tag.ok{color:#17634f;background:#e4f5ed}
+.change-tag.prior{color:#526475;background:#edf1f4}
+.change-tag.alert,.change-tag.prior[data-state=stale]{color:#903a15;background:#ffeadc}
+.change-row time{font-size:13px;font-variant-numeric:tabular-nums;color:var(--sub);padding-top:3px}
+.read-footer{padding:17px 22px;background:#f7faf9;border-top:1px solid var(--line)}
+.read-footer small{flex:1;min-width:180px}
+@media(max-width:1080px){
+nav{overflow-x:auto;min-width:0}.brand,.nav{flex:none}header .tools{flex-shrink:0}
+}
+@media(max-width:885px){
+.triage{grid-template-columns:1fr;gap:6px}
+.triage button{padding:8px 12px}.triage small{display:inline-block;margin:0 0 0 9px}
+}
+@media(max-width:620px){
+.daily{padding:15px 13px}.daily .between{flex-wrap:wrap;gap:6px}
+.triage small{display:block;margin:0;font-size:12px}
+.change-project{gap:9px;padding:14px 12px}
+.change-project .monogram{width:36px;height:36px;font-size:17px}
+.change-project b{font-size:15px}
+.change-row{padding:14px 12px;gap:5px 8px}
+.change-row .change-symbol{width:28px;height:28px;border-radius:8px}
+.change-row time{font-size:12px}
+.change-row small{font-size:12px}
+.change-feed .panelhead .filters{display:grid;width:100%;grid-template-columns:1fr 1fr}
+.change-feed .filters select{max-width:100%;min-width:0;width:100%;padding:8px 5px}
+.batch-line,.day-heading,.read-footer{padding:12px}
+.read-footer button{width:100%}
+}

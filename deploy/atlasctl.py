@@ -22,8 +22,15 @@ ROOT = None if globals().get("__file__", "<stdin>") == "<stdin>" else Path(__fil
 BASE = ("atlas.py", "storage.py", "execution.py", "adapters.py", "handoff.py",
         "web/index.html", "web/app.css", "web/app.js", "web/mark.svg")
 WITH_OFFICE = BASE + ("office.py", "operations.py")
-RUNTIME = WITH_OFFICE + ("calendar_export.py",)
-RELEASE_FILES = {"0.3.0": BASE, "0.4.0": WITH_OFFICE, "0.5.0": WITH_OFFICE, "0.6.0": RUNTIME}
+WITH_CALENDAR = WITH_OFFICE + ("calendar_export.py",)
+RUNTIME = WITH_CALENDAR + ("project_changes.py",)
+RELEASE_FILES = {
+    "0.3.0": BASE,
+    "0.4.0": WITH_OFFICE,
+    "0.5.0": WITH_OFFICE,
+    "0.6.0": WITH_CALENDAR,
+    "0.7.0": RUNTIME,
+}
 FILES = RUNTIME + ("deploy/" + UNIT, "deploy/pilot-admin.sh", "deploy/atlasctl.py")
 MIB = 1024 * 1024
 

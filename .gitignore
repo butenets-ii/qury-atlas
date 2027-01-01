@@ -27,6 +27,7 @@
 !/docs/ARCHITECTURE.md
 !/docs/BACKUP-RESTORE.md
 !/docs/CALENDAR.md
+!/docs/CHANGES.md
 !/docs/DECISIONS.md
 !/docs/DEPLOYMENT.md
 !/docs/HANDOFF.md
@@ -41,12 +42,15 @@
 !/handoff.py
 !/office.py
 !/operations.py
+!/project_changes.py
 !/storage.py
 !/tests/build_release.py
+!/tests/changes.js
 !/tests/check_adapter.py
 !/tests/check_backup.py
 !/tests/check_browser.py
 !/tests/check_calendar.py
+!/tests/check_changes.py
 !/tests/check_handoff.py
 !/tests/check_office.py
 !/tests/check_operations.py
@@ -54,9 +58,12 @@
 !/tests/ops.js
 !/tests/preview-calendar.png
 !/tests/preview-card.png
+!/tests/preview-changes-mobile.png
+!/tests/preview-changes.png
 !/tests/preview-desktop.png
 !/tests/preview-diff.png
 !/tests/preview-en.png
+!/tests/preview-focus.png
 !/tests/preview-narrow-week.png
 !/tests/preview-office.png
 !/tests/preview-phone.png

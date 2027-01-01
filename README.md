@@ -1,6 +1,6 @@
 <img src="web/mark.svg" width="52" alt="Qury Atlas mark">
 
-# Qury Atlas · 0.6.0
+# Qury Atlas · 0.7.0
 
 **Keep one task across different assistants.** Record a decision, freeze a brief and hand it to the next reviewer. Keep the same ID, artifacts, costs and conversation when you come back.
 
@@ -26,9 +26,21 @@ The default listener is `http://127.0.0.1:18861/`. The launcher opens a single-u
 
 If the port is taken, set `ATLAS_PORT` to a free port between 1024 and 65535 before both commands. Atlas never terminates another application. Close Atlas from the server menu in the local UI or press Ctrl+C in its own terminal. Closing the tab alone does not stop the service.
 
+## Catch up on one project
+
+1. Open **What's changed** (`#changes`). The project list shows unread counts for projects you can access. Select one project to see its oldest unread changes, up to 50 at a time. Opening or closing the view leaves the count unchanged.
+2. Check deadline and priority changes, blockers, assignments, statuses and decisions that may need review. The feed also notes attachments and Office activity. It omits message bodies, file names and decision text. Open the relevant card for details.
+3. If you searched or filtered by type or source, choose **Clear filters**. Select **Mark as read**. Only the displayed batch counts as read. Later arrivals and the rest of the queue stay unread. For example, with 53 unread entries and one new arrival during review, confirming the first 50 leaves four.
+
+Atlas remembers the last acknowledged event separately for each user and project across restarts. An owner or reader with project access can mark only their own batch. This leaves the task and its audit history intact.
+
+[View the feed](tests/preview-changes.png) · [How read markers work](docs/CHANGES.md)
+
 ## Plan the week and save a calendar file
 
-1. Open **Task map** (`#plan`). **Weekly overview** starts today on your device and covers seven calendar days. Move a week at a time or select a single day. Results are grouped by project. Filter by project, profile, status or priority.
+Start with **Today's focus** in **Task map** (`#plan`). **Need attention** highlights decisions, deadlines and open questions. **Waiting on tasks** shows unfinished dependencies. **Ready to continue** lists tasks with no known blockers. A task may need attention and be waiting on another task. These local suggestions never launch an agent.
+
+1. **Weekly overview** starts today on your device and covers seven calendar days. Move a week at a time or select a single day. Results are grouped by project. Filter by project, profile, status or priority.
 2. Check overdue work, undated tasks and blockers. A task can be blocked by an unfinished dependency even if its own status is **In progress**. **For review** includes active tasks with the status **Under review** and those whose latest decision records a different version from the card.
 3. Choose **Date & history** on an active task. Set the deadline to tomorrow and choose high, normal or low priority. The same panel shows earlier dates and assignments.
 4. Select tomorrow in the overview, then choose **Export ICS**. Pick **1–100 active tasks with due dates from one project** in the filtered results. Choose **Preview**, check dates and titles, then select **Download ICS**. If the underlying cards change, refresh and preview again.
@@ -103,11 +115,11 @@ There is no autonomous scheduler. A job cannot be submitted twice under the same
 
 ## Back up, upgrade, recover
 
-Version 0.6.0 keeps SQLite schema 2. Existing cards without a priority use normal. The new export and weekly view require the **complete 0.6.0 release**, including `calendar_export.py` and the matching web files.
+**0.7.0 uses SQLite schema 3.** Install the complete release, including `project_changes.py` and the matching web files. Keep enough free space for a full copy of the database with attachments.
 
-1. Stop Atlas and keep the 0.5.0 code. Run `python -B storage.py backup /path/to/new-copy.sqlite3` from the old release, using the same data environment and a new destination. This copy includes attachments. A chat ZIP or calendar file cannot restore the database.
-2. Extract 0.6.0 into a separate directory. Start it with the same `ATLAS_DATA`. If you used the default `state/` directory, point `ATLAS_DATA` to that existing directory. Schema 1 is backed up before migration.
-3. To roll back, stop 0.6.0. Use the [recovery procedure](docs/BACKUP-RESTORE.md) to restore the **pre-upgrade copy** into an empty data directory. Run the retained 0.5.0 release against that restored copy. Keep the newer database separate.
+1. Stop the existing service. Keep the 0.6.0 release and use its `python -B storage.py backup /path/to/new-copy.sqlite3` command with the existing data environment and a new destination. Keep an independent copy off the application disk.
+2. Extract 0.7.0 into a separate directory. Start with the existing `ATLAS_DATA`. If you used the default `state/`, point `ATLAS_DATA` to that original directory. Before upgrading a schema 1 or 2 database, Atlas validates it and saves a verified `schema1-*.sqlite3` or `schema2-*.sqlite3` copy in the data directory. Fresh databases start at schema 3.
+3. To roll back to 0.6.0, stop 0.7.0 and use **the 0.6.0 restore command** with the pre-migration backup and an empty data directory. Start 0.6.0 against the restored copy. Keep the schema 3 database separate. Restoring an old backup with 0.7.0 upgrades the restored data to schema 3.
 
 [Recovery procedure](docs/BACKUP-RESTORE.md) · [Private deployment and Docker](docs/DEPLOYMENT.md) · [Contributing and tests](CONTRIBUTING.md)
 

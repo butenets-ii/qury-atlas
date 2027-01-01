@@ -101,7 +101,7 @@ function shell(page){
   const pin=favorites.length?favorites:activeProjects.slice(0,6);
   return `<aside>
     <a class="brand" href="#home"><img src="/mark.svg" alt="" width="37">Qury Atlas</a>
-    <nav aria-label="${tr("Навигация","Navigation")}">${nav("home",home(),"grid")}${nav("plan",tr("Карта задач","Task map"),"layers")}${nav("all",tr("Все задачи","All tasks"),"list")}${nav("queue",tr("Очередь","Queue"),"layers")}${nav("archive",tr("Архив","Archive"),"box")}${nav("map",tr("Справка","Guide"),"book")}</nav>
+    <nav aria-label="${tr("Навигация","Navigation")}">${nav("home",home(),"grid")}${nav("plan",tr("Карта задач","Task map"),"layers")}${nav("changes",inboxTitle(),"clock")}${nav("all",tr("Все задачи","All tasks"),"list")}${nav("queue",tr("Очередь","Queue"),"layers")}${nav("archive",tr("Архив","Archive"),"box")}${nav("map",tr("Справка","Guide"),"book")}</nav>
     ${pin.length?`<section class="sideprojects"><h4>${favorites.length?tr("Избранное","Favorites"):tr("Мои проекты","My projects")}</h4>${pin.map(p=>`<a class="nav ${P?.p===p.p?"active":""}" href="#${projectURL(p)}">${letter(p,true)}<span>${esc(p.name)}</span></a>`).join("")}</section>`:""}
     <div class="foot">${btn("system",B.local?tr("На компьютере","Local"):tr("На сервере","Server"),"server","plain")}<small>Qury Atlas · ${esc(B.version)}</small></div>
   </aside><div class="body">
@@ -183,6 +183,32 @@ const weekday=d=>d.toLocaleDateString(language==="ru"?"ru-RU":"en-GB",{weekday:"
 const waiting=(p,t)=>active(t)&&t.deps.some(id=>!p.tasks.some(x=>x.t===id&&closed(x)));
 const risk=(p,t)=>active(t)&&(blocked(t)||waiting(p,t));
 const review=t=>active(t)&&(t.status===B.states[3]||decisionNeedsReview(t));
+// Readiness is a view of the current cards. It never schedules work.
+function focusReason(p,t,today){
+  if(!active(t))return "";
+  if(t.job?.state==="unknown")return tr("Сверить итог запуска","Check the run outcome");
+  if(decisionNeedsReview(t))return tr("Сверить решение с текущей версией","Review the decision against this version");
+  if(t.status===B.states[3])return tr("Проверить результат","Review the result");
+  if(blocked(t))return tr("Разобрать блокер","Review the blocker");
+  if(t.due&&t.due<=today)return t.due===today?tr("Срок сегодня","Due today"):tr("Срок прошёл","Past due");
+  if(t.questions?.trim())return tr("Разобрать открытый вопрос","Review an open question");
+  return "";
+}
+function ownerFocus(today){
+  return [
+    ["act",tr("Требуют внимания","Need attention"),tr("Сроки, вопросы, решения","Dates, questions, decisions"),(t,p)=>!!focusReason(p,t,today)],
+    ["waiting",tr("Ждут зависимостей","Waiting on tasks"),tr("Открытые условия","Unfinished prerequisites"),(t,p)=>waiting(p,t)],
+    ["ready",tr("Можно продолжать","Ready to continue"),tr("Без известных препятствий","No known blockers"),(t,p)=>active(t)&&!locked(t)&&!waiting(p,t)&&!focusReason(p,t,today)]
+  ];
+}
+function focusView(today,count){
+  return `<section class="panel daily"><div class="between"><h2>${tr("Фокус на сегодня","Today's focus")}</h2>
+    <small>${esc(shortDate(today))}</small></div>
+    <div class="triage">${ownerFocus(today).map(([id,name,hint,pick])=>`<button data-a="horizon" data-k="${id}" aria-pressed="${horizon===id}">
+    <b>${count(pick)}</b><span>${name}<small>${hint}</small></span></button>`).join("")}</div>
+    <small>${tr("Оценка по текущим карточкам. Группы могут пересекаться. Выбор не запускает ИИ.","Based on current cards. Groups may overlap. Selecting a group never starts an agent.")}</small></section>`;
+}
+
 function planState(){
   const today=dateKey(weekDay()),days=Array.from({length:7},(_,i)=>weekDay(weekOffset+i));
   const start=dateKey(days[0]),end=dateKey(days[6]);
@@ -195,7 +221,7 @@ function planState(){
     ["check",tr("К проверке","For review"),review],
     ["open",tr("Без срока","Undated"),t=>active(t)&&!t.due]
   ];
-  const pick=choices.find(([id])=>id===horizon)?.[2]||((t)=>dueActive(t)&&t.due===horizon);
+  const pick=choices.find(([id])=>id===horizon)?.[2]||ownerFocus(today).find(([id])=>id===horizon)?.[3]||((t)=>dueActive(t)&&t.due===horizon);
   const items=entries.filter(([p,t])=>pick(t,p)).sort(([,a],[,b])=>Number(closed(a))-Number(closed(b))||
     (a.due||"9999-12-31").localeCompare(b.due||"9999-12-31")||priorities.indexOf(a.priority)-priorities.indexOf(b.priority)||a.t.localeCompare(b.t));
   return {today,days,start,end,entries,choices,items};
@@ -208,16 +234,18 @@ function commitment(p,t,today){
     <b>${esc(shortDate(t.due))}</b><small>${late?tr("Просрочено","Overdue"):t.due===today&&active(t)?tr("Сегодня","Today"):closed(t)?tr("Завершено","Completed"):""}</small>
     ${btn("schedule",B.owner&&active(t)&&!locked(t)?tr("Срок и история","Date & history"):tr("История","History"),"clock","plain",p.p+"/"+t.t)}</div>
     <div class="assignment"><div class="actions">${dot(t.status)}<span class="level ${esc(t.priority)}">${tr("Приоритет","Priority")} · ${priorityName(t.priority)}</span><small>${esc(t.t)}</small></div>
-    ${link(taskURL(p,t),t.title,"task-link")}
-    ${risk(p,t)?`<div class="attention">${blocked(t)?esc(t.questions||tr("Задача заблокирована","Task blocked")):tr("Зависимости ещё открыты","Waiting on dependencies")}</div>`:""}
-    ${t.next?`<div class="line-next">${esc(t.next)}</div>`:""}
+    ${link(taskURL(p,t),["act","waiting","ready"].includes(horizon)?changeLabel(t):t.title,"task-link")}
+    ${horizon==="act"?`<div class="focus-reason">${esc(focusReason(p,t,today))}</div>`:""}
+    ${horizon==="waiting"?`<div class="focus-reason">${tr("Не завершены","Not complete")} · ${t.deps.filter(id=>!p.tasks.some(x=>x.t===id&&closed(x))).map(esc).join(", ")}</div>`:""}
+    ${risk(p,t)?`<div class="attention">${blocked(t)?esc((!["act","waiting","ready"].includes(horizon)&&t.questions)||tr("Задача заблокирована","Task blocked")):tr("Зависимости ещё открыты","Waiting on dependencies")}</div>`:""}
+    ${!["act","waiting","ready"].includes(horizon)&&t.next?`<div class="line-next">${esc(t.next)}</div>`:""}
     <div class="relations">${ref?link(projectURL(p,"office"),ref.source+" / "+ref.id+" · r"+ref.revision,"link","book"):""}
     ${dep.map(id=>{
       const other=p.tasks.find(x=>x.t===id);
       const prefix=(t.parent===id?tr("Родитель","Parent"):"")+(t.parent===id&&t.deps.includes(id)?" · ":"")+(t.deps.includes(id)?tr("Зависит от","Depends on"):"");
       return other?link(taskURL(p,other),prefix+" "+id+" · "+stateName(other.status),"link"):"";
     }).join("")}</div>
-    ${t.decision?`<details class="${needs?"attention":""}"><summary>${decisionNeedsReview(t)?tr("Сверить решение с версией","Check decision version"):tr("Решение","Decision")} #${esc(t.decisionRef?.id||"—")}</summary>
+    ${!["act","waiting","ready"].includes(horizon)&&t.decision?`<details class="${needs?"attention":""}"><summary>${decisionNeedsReview(t)?tr("Сверить решение с версией","Check decision version"):tr("Решение","Decision")} #${esc(t.decisionRef?.id||"—")}</summary>
      <p>${esc(t.decision)}</p>${link(projectURL(p,"decisions"),tr("История решений","Decision history"),"link")}</details>`:""}</div>
     <div class="assignee">${person(t.profile)}<small>${esc(t.role)}</small></div></article>`;
 }
@@ -240,6 +268,7 @@ function taskMap(){
   return `<div class="title"><div><h1>${tr("Карта задач","Task map")}</h1>
     <p>${tr("Обязательства по проектам · календарь устройства","Commitments by project · device calendar")}</p></div>
     <div class="actions">${B.owner&&projects().length?btn("calendar",tr("Экспорт ICS","Export ICS"),"calendar"):""}${projects().length?createTask():""}</div></div>
+    ${focusView(today,count)}
     <section class="panel weekly">
     <div class="week-top"><div><b>${tr("Обзор недели","Weekly overview")}</b><small>${esc(shortDate(start))} – ${esc(shortDate(end))}</small></div>
     <div class="actions"><button data-a="pageWeek" data-k="-7" aria-label="${tr("Предыдущие 7 дней","Previous 7 days")}" ${weekOffset<=-3640?"disabled":""}>‹</button>
@@ -325,7 +354,115 @@ function calendarReview(data,res){
     tr("Скачать ICS","Download ICS"),{...data,confirmed:true,preview:res.preview});
 }
 
+let changeFilter="",sourceFilter="";
+const inboxTitle=()=>tr("Что изменилось","What's changed");
+const kinds=()=>({
+ blocker:tr("Блокеры","Blockers"),due:tr("Сроки","Due dates"),assignment:tr("Назначения","Assignments"),
+ status:tr("Статусы","Statuses"),decision:tr("Решения","Decisions"),attachment:tr("Вложения","Attachments"),
+ office:"Office",priority:tr("Приоритеты","Priorities"),dependency:tr("Зависимости","Dependencies"),task:tr("Карточки","Cards")
+});
+const origins=()=>({
+ owner:tr("Владелец","Owner"),demo:tr("Учебный пример","Demo"),office:tr("Снимок Office","Office snapshot"),
+ system:tr("Система","System"),manual:tr("Ручная запись","Manual entry"),agent:tr("Результат запуска","Run result")
+});
+const changeTitles=()=>({
+ create:tr("Создана задача","Task created"),edit:tr("Карточка изменена","Card updated"),
+ handoff:tr("Смена исполнителя","Assignment changed"),confirm:tr("Завершение подтверждено","Completion confirmed"),
+ reopen:tr("Возврат в очередь","Reopened"),archive:tr("В архив","Archived"),
+ import:tr("Результат добавлен вручную","Result added manually"),jobResult:tr("Записан итог запуска","Run outcome recorded"),
+ jobUnknown:tr("Нужна сверка запуска","Run needs review"),decision:tr("Решение","Decision"),
+ attachment:tr("Добавлено вложение","Attachment added"),officeImport:tr("Снимок принят","Snapshot accepted"),
+ officeRejected:tr("Снимок отклонён","Snapshot declined"),officeStatus:tr("Данные Office","Office details")
+});
+// Show only the public label of a linked card. Never display activity payloads here.
+function changeLabel(t){
+  const text=t.title||"";
+  return /(?:[a-z]:[\\/]|https?:|www\.|[\\/]{2}|@|[A-Za-z0-9_-]{28,}|(?:secret|token|password|пароль|токен|ключ)\s*[:=])/i.test(text)?t.t:text;
+}
+function changeRow(p,r){
+  const t=p.tasks.find(x=>x.t===r.t),notes=[];
+  const heading=r.kind==="archive"&&!r.archived?tr("Возвращено из архива","Restored from archive"):changeTitles()[r.kind]||eventName(r.kind);
+  const pair=(current,previous,name,fmt)=>{
+    if(current!==undefined)notes.push(name+" · "+(previous!==undefined?fmt(previous)+" → ":"")+fmt(current));
+  };
+  pair(r.due,r.previousDue,tr("Срок","Due"),shortDate);
+  pair(r.priority,r.previousPriority,tr("Приоритет","Priority"),priorityName);
+  if(r.profile!==r.previousProfile)pair(r.profile,r.previousProfile,tr("Профиль","Profile"),profileName);
+  pair(r.status,r.previousStatus,tr("Статус","Status"),stateName);
+  if(r.roleChanged)notes.push(tr("Роль изменена","Role changed"));
+  if(r.modelChanged)notes.push(tr("Модель изменена","Model changed"));
+  if(r.questionsChanged)notes.push(tr("Вопросы обновлены","Questions updated"));
+  if(r.dependencyCount!=null)notes.push(tr("Зависимостей","Dependencies")+" · "+r.dependencyCount);
+  if(r.revision!=null)notes.push("Office · r"+r.revision);
+  if(r.officeStatus)notes.push(officeLabel(r.officeStatus));
+  if(r.accepted!=null)notes.push(tr("Принято ","Accepted ")+r.accepted+tr(" · отклонено "," · declined ")+r.rejected+tr(" · конфликты "," · conflicts ")+r.conflicts);
+  if(r.supersedes)notes.push(tr("Заменяет #","Replaces #")+r.supersedes);
+  const verdict=({
+    current:tr("Актуальное","Current"),earlier:tr("Предыдущее","Earlier"),
+    stale:tr("Другая версия","Different version"),cancelled:tr("Отменено","Cancelled")+(r.cancelledBy?" · #"+r.cancelledBy:"")
+  })[r.decisionState];
+  const obstacle=({opened:tr("Новый блокер","New blocker"),changed:tr("Блокер изменён","Blocker changed"),resolved:tr("Блокер снят","Blocker resolved")})[r.blockerState];
+  const href=t?taskURL(p,t)+"/"+r.id:projectURL(p,r.categories.includes("office")?"office":"log");
+  const label=t?changeLabel(t):tr("Открыть источник","Open source");
+  const glyph=r.categories.includes("office")?"book":r.kind==="decision"?"check":r.blockerState?"flag":r.kind==="attachment"?"attach":r.kind==="handoff"?"swap":r.categories.includes("due")?"clock":"list";
+  return `<article class="change-row" data-kind="${esc(r.kind)}">
+    <span class="change-symbol">${icon(glyph,18)}</span>
+    <div><div class="change-heading"><b>${esc(heading)}${r.kind==="decision"?" #"+r.id:""}</b>
+      ${verdict?`<span data-state="${esc(r.decisionState)}" class="change-tag ${r.decisionState==="current"?"ok":"prior"}">${esc(verdict)}</span>`:""}
+      ${obstacle?`<span class="change-tag ${r.blockerState==="resolved"?"ok":"alert"}">${esc(obstacle)}</span>`:""}</div>
+      ${link(href,label,"change-link","arrow")}
+      ${notes.length?`<div class="change-notes">${notes.map(esc).join(" · ")}</div>`:""}
+      <small>${esc(origins()[r.source]||"Atlas")}${t?" · "+esc(t.t):""}</small></div>
+    <time datetime="${esc(r.at)}">${esc(new Date(r.at).toLocaleTimeString(language==="ru"?"ru-RU":"en-GB",{hour:"2-digit",minute:"2-digit"}))}</time>
+    </article>`;
+}
+function reviewedAt(x){
+  return x.seenAt?tr("Отмечено","Marked read")+" · "+stamp(x.seenAt):tr("Ещё не отмечали","No previous review");
+}
+function changesView(){
+  const view=D?.selected,groups=(D?.projects||[]).filter(x=>byId(x.p));
+  const title=inboxTitle(),refresh=btn("refreshChanges",tr("Обновить","Refresh"),"clock");
+  const total=groups.reduce((n,x)=>n+x.count,0);
+  if(!view){
+    const show=groups.filter(x=>byId(x.p).name.toLowerCase().includes(search.trim().toLowerCase())||x.p.toLowerCase().includes(search.trim().toLowerCase()))
+      .sort((a,b)=>b.count-a.count);
+    return `<div class="title"><div><h1>${title}</h1><p>${tr("Непрочитанные события по проектам","Unread changes by project")} · ${total}</p></div>${refresh}</div>
+      <section class="panel changes-index"><div class="panelhead"><h2>${tr("Выберите проект","Choose a project")}</h2>
+      <small>${tr("Просмотр не меняет отметку","Opening a project does not mark it as read")}</small></div>
+      ${show.map(x=>{
+        const p=byId(x.p);
+        return `<a class="change-project" href="#changes/${esc(x.p)}">${letter(p)}
+          <div><b>${esc(p.name)}${p.archived?" · "+tr("Архив","Archived"):""}</b><small>${esc(reviewedAt(x))}</small></div>
+          <span class="unread ${x.count?"":"clear"}">${x.count||"✓"}</span>${icon("arrow",18)}</a>`;
+      }).join("")||empty(tr("Нет доступных проектов по запросу","No matching projects available"))}</section>`;
+  }
+  const p=byId(view.p),query=search.trim().toLowerCase(),filtered=!!(changeFilter||sourceFilter||query);
+  const rows=view.rows.filter(r=>{
+    const task=p.tasks.find(t=>t.t===r.t);
+    const searchable=[task?changeLabel(task):"",r.t,r.id,changeTitles()[r.kind],origins()[r.source],r.due,...r.categories.map(c=>kinds()[c])];
+    return (!changeFilter||r.categories.includes(changeFilter))&&(!sourceFilter||r.source===sourceFilter)&&searchable.join(" ").toLowerCase().includes(query);
+  });
+  const selector=(id,label,value,labels)=>`<select id="${id}" aria-label="${label}">${options(["",...Object.keys(labels)],value,label,key=>labels[key])}</select>`;
+  let day="";
+  const list=rows.map(r=>{
+    const date=dateKey(new Date(r.at));
+    const group=day===date?"":`<h3 class="day-heading">${esc(shortDate(date))}</h3>`;
+    day=date;
+    return group+changeRow(p,r);
+  }).join("");
+  return `<div class="crumb">${link("changes",title)} / ${esc(p.p)}</div><div class="title"><div><h1>${esc(p.name)}</h1>
+    <p>${esc(reviewedAt(view))}</p></div><div class="actions">${refresh}${link(projectURL(p,"log"),tr("Весь журнал","Full history"),"link","book")}</div></div>
+    <section class="panel change-feed"><div class="panelhead"><h2>${tr("Не прочитано","Unread")} · ${view.count}</h2>
+    <div class="filters">${selector("changeType",tr("Все изменения","All changes"),changeFilter,kinds())}${selector("changeSource",tr("Все источники","All sources"),sourceFilter,origins())}</div></div>
+    ${view.rows.length?`<div class="batch-line"><small role="status">${tr("Показано ","Showing ")}${rows.length}${tr(" из "," of ")}${view.rows.length}${view.count>view.rows.length?tr(" · сначала самые ранние 50"," · oldest 50 first"):""}</small>
+    ${filtered?btn("clearChanges",tr("Сбросить фильтры","Clear filters"),"close","plain"):""}</div>`:""}
+    ${list||empty(view.count?tr("В этой подборке нет совпадений","No matches in this batch"):tr("Всё прочитано. История сохранена.","All caught up. History is preserved."))}
+    ${view.receipt?`<div class="read-footer"><small>${filtered?tr("Сбросьте фильтры, чтобы отметить всю показанную группу.","Clear filters to mark the complete batch."):tr("Только показанные события этого проекта. Новые останутся непрочитанными.","Only the events displayed for this project. Later arrivals stay unread.")}</small>
+    ${filtered?"":btn("readChanges",tr("Отметить прочитанным","Mark as read")+" · "+view.rows.length,"check","primary",view.p)}</div>`:""}</section>`;
+}
+
 function overview(page){
+  if(page==="changes")return changesView();
   if(page==="plan")return taskMap();
   if(page==="archive"){
     const archived=B.projects.filter(p=>p.archived&&findProjects(p));
@@ -411,7 +548,7 @@ function timeline(items){
     const name=e.kind==="jobResult"&&m.kind==="test"?tr("Проверка адаптера · без модели","Adapter test · no model"):eventName(e.kind);
     const run=D.runs?.find(r=>r.n===m.run);
     const info=[m.run?"№"+m.run:"",m.profile||run?.profile,m.role||run?.role,m.model||run?modelName(m.model||runModel(run)):"",m.version,m.cost!=null?usd(m.cost):""].filter(Boolean).join(" · ");
-    return `<div class="entry ${esc(e.kind)}"><div class="meta"><b>${esc(e.author)}</b><span>${e.kind==="handoff"?icon("swap",16):""} ${esc(name)}</span><time datetime="${esc(e.at)}">${stamp(e.at)}</time></div>
+    return `<div id="event-${esc(e.id)}" class="entry ${esc(e.kind)}"><div class="meta"><b>${esc(e.author)}</b><span>${e.kind==="handoff"?icon("swap",16):""} ${esc(name)}</span><time datetime="${esc(e.at)}">${stamp(e.at)}</time></div>
       <div class="text">${esc(eventBody(e))}</div>${m.newRun&&e.kind==="handoff"?`<div class="transfer">${icon("arrow",16)} ${esc(["№"+m.newRun,modelName(m.newModel)].join(" · "))}</div>`:""}<small>${esc(info)}</small>${m.evidence?evidenceLink(m.evidence,task):""}${details}</div>`;
   }).join("")||empty(tr("Пока нет записей","No entries yet"));
 }
@@ -623,7 +760,7 @@ function project(tab){
   }else content=timeline(D.events.filter(e=>tab==="log"||e.kind==="decision").reverse());
   return `<div class="crumb">${link("home",home())} / ${esc(P.p)}</div>
     <div class="title"><div><div class="actions"><h1>${esc(P.name)}</h1>${star(P)}</div><p>${esc(P.summary)}</p></div>
-      <div class="actions">${P.office?ext(P.office,"Office"):""}${B.owner?btn("projectZip",tr("ZIP проекта","Project ZIP"),"zip"):""}
+      <div class="actions">${link("changes/"+P.p,inboxTitle(),"link","clock")}${P.office?ext(P.office,"Office"):""}${B.owner?btn("projectZip",tr("ZIP проекта","Project ZIP"),"zip"):""}
       ${B.owner?P.archived?btn("archiveProject",tr("Восстановить проект","Restore project"),"box"):btn("editProject",tr("Настройки","Settings"),"edit"):""}
       ${P.archived?"":createTask()}</div></div>
     ${P.archived||P.paused?`<div class="notice">${P.archived?tr("Проект в архиве","Project archived"):tr("Запуски проекта приостановлены","Project runs paused")}</div>`:""}
@@ -771,14 +908,21 @@ function draw(){
   const page=location.hash.slice(1).split("/")[0]||"home";
   if(!$("#view"))return;
   $("#view").innerHTML=T?task():P?project(location.hash.split("/")[2]||"tasks"):page==="map"?mapView():overview(page);
-  if(T)$("#timeline").scrollTop=$("#timeline").scrollHeight;
+  if(T){
+    const target=location.hash.split("/")[3];
+    const item=/^\d+$/.test(target)?document.getElementById("event-"+target):null;
+    const list=$("#timeline");
+    if(item&&list.contains(item)){
+      item.classList.add("picked-event");list.scrollTop+=item.getBoundingClientRect().top-list.getBoundingClientRect().top;
+    }else list.scrollTop=list.scrollHeight;
+  }
 }
 // Keep the draft in the current tab only. Restore it only for the same task.
 function paint(){
   const old=$("#note textarea"),timeline=$("#timeline"),cursor=old&&[old.selectionStart,old.selectionEnd];
   const focus=old&&document.activeElement===old;
   const scroll=timeline&&timeline.scrollTop+timeline.clientHeight<timeline.scrollHeight-20?timeline.scrollTop:null;
-  document.title=(T?.title||P?.name||(location.hash==="#plan"?tr("Карта задач","Task map"):home()))+" · Qury Atlas";
+  document.title=(T?.title||P?.name||(location.hash.startsWith("#changes")?inboxTitle():location.hash==="#plan"?tr("Карта задач","Task map"):home()))+" · Qury Atlas";
   root.innerHTML=shell(location.hash.slice(1).split("/")[0]||"home");draw();
   const note=$("#note textarea");
   if(note&&old&&old.dataset.task===taskURL(P,T)){
@@ -790,6 +934,7 @@ function paint(){
 }
 function schedule(){
   clearTimeout(pollTimer);
+  if(location.hash.startsWith("#changes"))return;
   if(!B||!all().some(([,t])=>["running","cancelling"].includes(t.job?.state))&&!["running","cancelling"].includes(T?.job?.state))return;
   pollTimer=setTimeout(async()=>{
     if(dialog.open||busy||document.hidden||$("#search")===document.activeElement)return schedule();
@@ -805,7 +950,7 @@ async function render(poll=false){
   document.documentElement.lang=language;
   const selected=["project","task"].includes(page)?b.projects.find(x=>x.p===p):null;
   if(!selected&&["project","task"].includes(page))throw Error(tr("Проект недоступен","Project unavailable"));
-  const detail=selected?await api(page,{p,t}):null;
+  const detail=selected?await api(page,{p,t}):page==="changes"?await api("changes",{p:p||""}):null;
   if(seq!==sequence)return;
   if(poll&&(dialog.open||busy||$("#search")===document.activeElement||JSON.stringify([b,detail])===JSON.stringify([B,D])))return schedule();
   B=b;P=selected;D=detail;T=detail?.task;
@@ -1010,6 +1155,18 @@ async function click(a,k){
     }
     case "planOpenAI":return planForm();
     case "planLocal":return showPlan(await api("providerPlan",{p:P.p,kind:"local"}));
+    case "refreshChanges":return render();
+    case "clearChanges":changeFilter=sourceFilter=search="";$("#search").value="";draw();return;
+    case "readChanges":{
+      const view=D?.selected;
+      if(!view?.receipt||k!==view.p||location.hash!=="#changes/"+k||changeFilter||sourceFilter||search.trim())return;
+      const receipt=view.receipt;
+      await api("markChanges",{p:k,...receipt,confirmed:true});
+      if(location.hash==="#changes/"+k){
+        await render();toast(tr("Просмотр отмечен. Журнал сохранён.","Marked as read. History retained."));
+      }
+      return;
+    }
     case "horizon":horizon=k||"";draw();return;
     case "pageWeek":weekOffset=k==="0"?0:weekOffset+Number(k);horizon="week";draw();return;
     case "schedule":return scheduleDialog(k);
@@ -1173,6 +1330,8 @@ document.addEventListener("submit",async e=>{
 });
 document.addEventListener("change",e=>{
   const el=e.target;
+  if(el.id==="changeType"){changeFilter=el.value;draw()}
+  if(el.id==="changeSource"){sourceFilter=el.value;draw()}
   if(el.name==="pick")updatePick();
   if(el.name==="scope"&&formState?.op==="calendarPreview")return calendarForm(el.value);
   if(el.id==="priorityFilter"){priorityFilter=el.value;draw()}
@@ -1199,7 +1358,7 @@ document.addEventListener("keydown",e=>{
   if(e.key==="/"&&!dialog.open&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&$("#search")){e.preventDefault();$("#search").focus()}
 });
 window.addEventListener("hashchange",async()=>{
-  dialog.close();weekOffset=0;priorityFilter=horizon=filter=profileFilter=projectFilter="";
+  dialog.close();changeFilter=sourceFilter="";weekOffset=0;priorityFilter=horizon=filter=profileFilter=projectFilter="";
   if(location.hash!=="#all")search="";
   window.scrollTo(0,0);
   try{await render();if(search&&$("#search")){$("#search").focus();$("#search").setSelectionRange(search.length,search.length)}}

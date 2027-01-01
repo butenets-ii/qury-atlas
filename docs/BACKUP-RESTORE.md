@@ -1,4 +1,10 @@
-# Qury Atlas 0.6.0 · Копия и восстановление / Backup and restore
+# Qury Atlas 0.7.0 · Копия и восстановление / Backup and restore
+
+## 0.7.0 · Переход на схему 3 / Upgrade to schema 3
+
+**RU**. Остановите прежний экземпляр и сделайте резерв его средствами. Для первого запуска на базе схемы 1 или 2 нужно место под дополнительную копию в каталоге данных. Запуск проверяет и копирует исходную базу до миграции. Команда restore 0.7.0 преобразует прежнюю копию в схему 3 в отдельном пустом каталоге, не меняя саму копию. База схемы 3 сохраняет личные отметки чтения. Для отката используйте старую версию команды restore и резерв до миграции. Не открывайте базу схемы 3 выпуском 0.6.0.
+
+**EN**. Stop the old instance and back up with its own tools. Startup on schema 1 or 2 needs space for an additional checked copy in the data directory before migration. The 0.7.0 restore command upgrades the restored database to schema 3 in a separate empty directory. The input backup remains unchanged. Schema 3 preserves personal read cursors. Roll back using the previous restore command with a pre-upgrade backup. Never open a schema 3 database with 0.6.0.
 
 **RU** · Одна копия SQLite охватывает все проекты, права, задачи, журнал, снимки и сами вложения. Файлы за внешними ссылками, служебные сеансы, код приложения и отдельный каталог `ATLAS_CONNECTIONS` в неё не входят. Храните копию, её контрольную сумму и номер релиза отдельно от репозитория. База не шифруется приложением. Краткий ZIP хранит контекст. Пакет передачи включает отмеченные файлы. Полный резерв выполняйте отдельно.
 
@@ -82,7 +88,7 @@ mkdir -m 700 "$trial" && ATLAS_DATA="$trial" python3 -B storage.py restore "$cop
 
 **EN** Use the server icon as owner to check SQLite and save a verified copy under `ATLAS_DATA/backups`. No automatic pruning. At five copies move an independently verified one off the application disk. A present flag checks file location and size only. Backup completion checks SQLite integrity, foreign keys and attachment hashes. The operations ledger and sessions stay on the original host. Use a local filesystem with atomic rename on Windows or hard-link support on Linux. An interrupted copy can leave a hidden partial file. Do not use it for recovery.
 
-**Pilot rehearsal on 0.6.0** · Use the original approved dedicated origin, an empty private destination, no provider configuration and a matching trusted backup. The origin marker is created before publishing the recovered database. Verify the paused state. Follow [the service procedure](PILOT.md) for the actual cutover.
+**Pilot rehearsal on 0.7.0** · Use the original approved dedicated origin, an empty private destination, no provider configuration and a matching trusted backup. The origin marker is created before publishing the recovered database. Verify the paused state. Follow [the service procedure](PILOT.md) for the actual cutover.
 
 ```sh
 export ATLAS_DATA="$HOME/atlas-pilot-rehearsal"

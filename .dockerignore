@@ -6,6 +6,7 @@
 !office.py
 !operations.py
 !calendar_export.py
+!project_changes.py
 !adapters.py
 !execution.py
 !web/

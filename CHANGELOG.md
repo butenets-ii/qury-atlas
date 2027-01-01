@@ -1,5 +1,12 @@
 # Changes
 
+## 0.7.0
+
+- Added per-user project review, source and category filters, decision labels and exact event links. Confirmation advances only the displayed batch.
+- Added local attention, dependency and readiness filters to the task map. No background dispatch or external notifications.
+- Added SQLite schema 3 with automatic backups for upgrades from 1 and 2. Use pre-upgrade code and data together for rollback.
+- Calendar preview now uses a read transaction.
+
 ## 0.6.0
 
 - Seven-day review with active deadlines, blockers, unmet dependencies, project grouping, priorities and assignment history.

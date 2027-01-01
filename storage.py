@@ -47,7 +47,7 @@ for table in ("events","snapshots"):
                    " BEGIN SELECT RAISE(ABORT,'append only'); END;\n")
 
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 UPGRADE = """
 CREATE TABLE controls(id INTEGER PRIMARY KEY CHECK(id=1),paused INTEGER NOT NULL);
 INSERT INTO controls VALUES(1,0);
@@ -60,6 +60,11 @@ CREATE TABLE jobs(id TEXT PRIMARY KEY,p TEXT,t TEXT,n INTEGER,state TEXT NOT NUL
  cost INTEGER NOT NULL DEFAULT 0 CHECK(cost>=0), error TEXT DEFAULT '', UNIQUE(p,t,n),
  FOREIGN KEY(p,t,n) REFERENCES runs(p,t,n));
 PRAGMA user_version=2;
+"""
+UPGRADE3 = """
+CREATE TABLE reviews(actor TEXT NOT NULL,p TEXT NOT NULL,through INTEGER NOT NULL REFERENCES events(id),
+ at TEXT NOT NULL,PRIMARY KEY(actor,p),FOREIGN KEY(actor,p) REFERENCES grants(actor,p) ON DELETE CASCADE);
+PRAGMA user_version=3;
 """
 BUSY=("running","cancelling","unknown")
 
@@ -552,11 +557,75 @@ def suspend(db,p=None):
         db.execute(statement+" AND p=?",(p,))
 
 
+# An acknowledgement belongs to one actor and one batch that this process served.
+# A restart invalidates unfinished reviews. Committed cursors survive backup/restore.
+_REVIEW_KEY=secrets.token_bytes(32)
+_REVIEW_LIMIT=50
+
+
+def review_proof(actor,p,base,through):
+    import hmac
+    return hmac.digest(_REVIEW_KEY,dump([actor,p,base,through]).encode(),"sha256").hex()
+
+
+def review_state(db,actor,p):
+    row=db.execute("SELECT through,at FROM reviews WHERE actor=? AND p=?",(actor,p)).fetchone()
+    return (row["through"],row["at"]) if row else (0,None)
+
+
+def change_list(db,actor,d):
+    from project_changes import feed, unread_count
+    selected=clean(d,"p",32)
+    if selected:
+        get_project(db,actor,selected)
+    result={"projects":[],"selected":None}
+    for grant in db.execute("SELECT p FROM grants WHERE actor=? ORDER BY rowid",(actor,)):
+        p=grant["p"]
+        base,at=review_state(db,actor,p)
+        entries=feed(db,p,base) if selected==p else None
+        count=len(entries) if entries is not None else unread_count(db,p,base)
+        result["projects"].append(dict(p=p,count=count,seenAt=at))
+        if selected==p:
+            batch=entries[:_REVIEW_LIMIT]
+            receipt=None
+            if batch:
+                until=batch[-1]["id"]
+                receipt=dict(base=base,through=until,proof=review_proof(actor,p,base,until))
+            result["selected"]=dict(p=p,rows=batch,count=len(entries),receipt=receipt,seenAt=at)
+    return result
+
+
+def acknowledge(db,actor,d):
+    import hmac
+    p=clean(d,"p",32,True)
+    get_project(db,actor,p)
+    base,until=d.get("base"),d.get("through")
+    proof=clean(d,"proof",64,True)
+    require(d.get("confirmed") is True and type(base) is int and type(until) is int and
+            0<=base<until<2**63 and re.fullmatch(r"[0-9a-f]{64}",proof) and
+            hmac.compare_digest(proof,review_proof(actor,p,base,until)),
+            "Откройте изменения проекта заново / Reopen project changes",409)
+    current,_=review_state(db,actor,p)
+    if current>=until:
+        return dict(state="duplicate")
+    require(current==base and db.execute("SELECT 1 FROM events WHERE p=? AND id=?",(p,until)).fetchone(),
+            "Список изменился / Refresh this list",409)
+    db.execute("""INSERT INTO reviews(actor,p,through,at) VALUES(?,?,?,?)
+                  ON CONFLICT(actor,p) DO UPDATE SET through=excluded.through,at=excluded.at
+                  WHERE reviews.through<excluded.through""",
+               (actor,p,until,now()))
+    return dict(state="saved")
+
+
 def api(db,actor,d):
     op=clean(d,"op",24,True)
     require(op==d["op"])
     if op=="board":
         return board(db,actor)
+    if op=="changes":
+        return change_list(db,actor,d)
+    if op=="markChanges":
+        return acknowledge(db,actor,d)
     if op not in ("project","task","zip","readSnapshot","download"):
         require(actor=="owner","Только владелец",403)
     if op=="newProject":
@@ -707,20 +776,22 @@ def initialize():
     DATA.mkdir(parents=True,exist_ok=True,mode=0o700)
     with closing(connect()) as db, db:
         if not db.execute("SELECT 1 FROM sqlite_master").fetchone():
-            db.executescript("BEGIN IMMEDIATE;\n"+SCHEMA+UPGRADE)
+            db.executescript("BEGIN IMMEDIATE;\n"+SCHEMA+UPGRADE+UPGRADE3)
             marker=AUTHOR.set("Atlas · demo")
             try:
                 if os.environ.get("ATLAS_EMPTY")!="1":
                     seed(db)
             finally:
                 AUTHOR.reset(marker)
-        elif db.execute("PRAGMA user_version").fetchone()[0]==1:
-            validate(db)
-            copy_database(DB,DATA/(uid("schema1")+".sqlite3"))
-            db.executescript("BEGIN IMMEDIATE;\n"+UPGRADE)
-            for row in db.execute("SELECT p FROM projects"):
-                event(db,row["p"],None,"upgrade","Atlas 0.2.0",author="Atlas")
-        require(db.execute("PRAGMA user_version").fetchone()[0]==2,"Неизвестная версия базы")
+        else:
+            version=db.execute("PRAGMA user_version").fetchone()[0]
+            if version in (1,2):
+                validate(db)
+                copy_database(DB,DATA/(uid("schema"+str(version))+".sqlite3"))
+                db.executescript("BEGIN IMMEDIATE;\n"+(UPGRADE if version==1 else "")+UPGRADE3)
+                for row in db.execute("SELECT p FROM projects"):
+                    event(db,row["p"],None,"upgrade","Atlas 0.7.0",author="Atlas")
+        require(db.execute("PRAGMA user_version").fetchone()[0]==3,"Неизвестная версия базы")
         if not db.in_transaction:
             db.execute("BEGIN IMMEDIATE")
         recover(db)
@@ -737,14 +808,17 @@ def recover(db):
 
 def validate(db):
     v=db.execute("PRAGMA user_version").fetchone()[0]
-    require(v in (1,2),"Неподходящая копия")
+    require(v in (1,2,3),"Неподходящая копия")
     with closing(connect(":memory:")) as reference:
-        reference.executescript(SCHEMA+(UPGRADE if v==2 else ""))
+        reference.executescript(SCHEMA+(UPGRADE if v>=2 else "")+(UPGRADE3 if v==3 else ""))
         sql="SELECT name,sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name"
         require(reference.execute(sql).fetchall()==db.execute(sql).fetchall(),"Неверная схема")
     require(db.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
             and not db.execute("PRAGMA foreign_key_check").fetchone(),"Неподходящая копия")
-    if v==2:
+    if v==3:
+        require(not db.execute("SELECT 1 FROM reviews r JOIN events e ON e.id=r.through WHERE e.p<>r.p").fetchone(),
+                "Несовпадение проекта / Invalid review project")
+    if v>=2:
         for row in db.execute("SELECT sha256,content FROM attachments"):
             require(hashlib.sha256(row["content"]).hexdigest()==row["sha256"],"Повреждённый материал")
         require(db.execute("SELECT count(*) FROM controls").fetchone()[0]==1)
@@ -795,8 +869,9 @@ def maintenance(action,path,pilot_origin=None):
         stage=DATA/uid("restore")
         copy_database(path,stage)
         with closing(connect(stage)) as db, db:
-            if db.execute("PRAGMA user_version").fetchone()[0]==1:
-                db.executescript("BEGIN IMMEDIATE;\n"+UPGRADE)
+            version=db.execute("PRAGMA user_version").fetchone()[0]
+            if version in (1,2):
+                db.executescript("BEGIN IMMEDIATE;\n"+(UPGRADE if version==1 else "")+UPGRADE3)
             else:
                 db.execute("BEGIN IMMEDIATE")
             db.execute("UPDATE controls SET paused=1")

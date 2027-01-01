@@ -44,7 +44,7 @@ def start():
         stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf-8",
         creationflags=subprocess.CREATE_NO_WINDOW)
     line=proc.stdout.readline()
-    assert line.startswith("Qury Atlas 0.6.0 http://127.0.0.1:"),line
+    assert line.startswith("Qury Atlas 0.7.0 http://127.0.0.1:"),line
     address=line.split()[-1]
     try:
         yield
@@ -125,10 +125,35 @@ if __name__=="__main__":
         sys.path.insert(0,str(ROOT))
         import atlas
         assert atlas.DATA==work/"state"
-        for f in ["atlas.py","storage.py","adapters.py","execution.py","handoff.py","office.py","operations.py","calendar_export.py","Start-Atlas.cmd"]:
+        for f in ["atlas.py","storage.py","adapters.py","execution.py","handoff.py","office.py","operations.py","calendar_export.py","project_changes.py","Start-Atlas.cmd"]:
             shutil.copy2(ROOT/f,work/f)
         shutil.copytree(ROOT/"web",work/"web")
-        if "--week" in sys.argv:
+        if "--changes" in sys.argv:
+            app=work/"web/app.js"
+            source=app.read_bytes()
+            with start():
+                old=access()
+                p,t="P-STUDIO","T-101"
+                def revise(op,**kwargs):
+                    task=send("task",cookie=old,p=p,t=t)["task"]
+                    send(op,cookie=old,p=p,t=t,rev=task["rev"],run=task["run"],**kwargs)
+                revise("decision",text="First plan",version="v1")
+                previous=send("task",cookie=old,p=p,t=t)["events"][-1]["id"]
+                revise("decision",text="Second plan",version="v2",supersedes=previous)
+                revise("handoff",profile="Claude",role="Review",model="manual",confirmed=True)
+                revise("attach",name="private-name.txt",content="YWJj")
+                if "--preview" in sys.argv:
+                    app.write_bytes(source+b'\nsetTimeout(()=>location.hash="changes/P-STUDIO",800);\n')
+                    browser(1440,"changes")
+                    browser(500,"changes-mobile")
+                    app.write_bytes(source+b'\nsetTimeout(()=>location.hash="plan",800);\n')
+                    browser(1440,"focus")
+                app.write_bytes(source+(TESTS/"changes.js").read_bytes())
+                browser(1440,"changes-wide","changes-ok")
+            with start():
+                send("board",401,cookie=old)
+                browser(500,"changes-narrow","changes-restart-ok")
+        elif "--week" in sys.argv:
             app=work/"web/app.js"
             source=app.read_bytes()
             app.write_bytes(source+(TESTS/"week.js").read_bytes())
