@@ -8,12 +8,12 @@ ROOT=Path(__file__).resolve().parent.parent
 FILES="""
 .dockerignore .env.example .gitignore LICENSE Start-Atlas.cmd README.md README.ru.md
 CHANGELOG.md RELEASE_NOTES.md SECURITY.md CONTRIBUTING.md
-atlas.py storage.py execution.py adapters.py handoff.py office.py operations.py
+atlas.py storage.py execution.py adapters.py handoff.py office.py operations.py calendar_export.py
 deploy/Dockerfile deploy/compose.yaml deploy/qury-atlas-pilot.service deploy/pilot-admin.sh deploy/atlasctl.py
-docs/PILOT.md docs/HANDOFF.md docs/OFFICE.md docs/ADAPTERS.md docs/ARCHITECTURE.md docs/BACKUP-RESTORE.md docs/DECISIONS.md
+docs/PILOT.md docs/HANDOFF.md docs/OFFICE.md docs/CALENDAR.md docs/ADAPTERS.md docs/ARCHITECTURE.md docs/BACKUP-RESTORE.md docs/DECISIONS.md
 docs/DEPLOYMENT.md docs/PROVIDERS.md docs/ROADMAP.md docs/SOURCES-2.md docs/TASK-TREE.md docs/THIRD_PARTY_NOTICES.md
 web/app.css web/app.js web/index.html web/mark.svg
-tests/build_release.py tests/check_handoff.py tests/check_office.py tests/check_operations.py tests/ops.js tests/preview-office.png tests/preview-plan.png tests/preview-diff.png tests/check_browser.py tests/check_storage.py tests/check_adapter.py
+tests/build_release.py tests/check_handoff.py tests/check_office.py tests/check_operations.py tests/ops.js tests/check_calendar.py tests/week.js tests/preview-week.png tests/preview-narrow-week.png tests/preview-calendar.png tests/preview-office.png tests/preview-plan.png tests/preview-diff.png tests/check_browser.py tests/check_storage.py tests/check_adapter.py
 tests/check_backup.py tests/scenario.js tests/preview-card.png tests/preview-desktop.png tests/preview-phone.png tests/preview-en.png
 """.split()
 
@@ -21,7 +21,7 @@ tests/check_backup.py tests/scenario.js tests/preview-card.png tests/preview-des
 def build():
     if not __debug__:
         raise SystemExit("Run without optimization to enable verification")
-    target=ROOT/"Qury-Atlas-0.5.0.zip"
+    target=ROOT/"Qury-Atlas-0.6.0.zip"
     content={}
     for name in FILES:
         path=ROOT/name
@@ -59,4 +59,3 @@ def build():
 
 if __name__=="__main__":
     build()
-

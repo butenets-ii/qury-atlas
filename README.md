@@ -1,6 +1,6 @@
 <img src="web/mark.svg" width="52" alt="Qury Atlas mark">
 
-# Qury Atlas · 0.5.0
+# Qury Atlas · 0.6.0
 
 **Keep one task across different assistants.** Record a decision, freeze a brief and hand it to the next reviewer. Keep the same ID, artifacts, costs and conversation when you come back.
 
@@ -26,16 +26,27 @@ The default listener is `http://127.0.0.1:18861/`. The launcher opens a single-u
 
 If the port is taken, set `ATLAS_PORT` to a free port between 1024 and 65535 before both commands. Atlas never terminates another application. Close Atlas from the server menu in the local UI or press Ctrl+C in its own terminal. Closing the tab alone does not stop the service.
 
+## Plan the week and save a calendar file
+
+1. Open **Task map** (`#plan`). **Weekly overview** starts today on your device and covers seven calendar days. Move a week at a time or select a single day. Results are grouped by project. Filter by project, profile, status or priority.
+2. Check overdue work, undated tasks and blockers. A task can be blocked by an unfinished dependency even if its own status is **In progress**. **For review** includes active tasks with the status **Under review** and those whose latest decision records a different version from the card.
+3. Choose **Date & history** on an active task. Set the deadline to tomorrow and choose high, normal or low priority. The same panel shows earlier dates and assignments.
+4. Select tomorrow in the overview, then choose **Export ICS**. Pick **1–100 active tasks with due dates from one project** in the filtered results. Choose **Preview**, check dates and titles, then select **Download ICS**. If the underlying cards change, refresh and preview again.
+
+[Weekly view](tests/preview-week.png) · [Export preview](tests/preview-calendar.png) · [Narrow layout](tests/preview-narrow-week.png) · [Calendar guide](docs/CALENDAR.md)
+
+By default, each all-day event displays **Task due** and its date. You can opt in to the task title, project name, profile and priority. These details may appear on shared calendars and lock screens. Each event has a stable identifier. Keep it private even with neutral titles.
+
+Atlas saves a local file. Import it manually in a calendar client. Changing a deadline in Atlas does not update an imported event automatically. Some clients create duplicates on repeat imports.
+
 ## Try a selective Office review
 
 1. In a disposable project choose **Office → Sample A**. Accept all four rows. The first acceptance binds the source to this project. Use a different test project for Sample B.
-2. Open **Verify backup** (source ID `TASK-101`). Change its title and set **Due date** to tomorrow. Save. Open **Task map** (`#plan`) and select **Next 7 days**. Follow the source link back to **Office**.
+2. Open **Verify backup** (source ID `TASK-101`). Change its title and set **Due date** to tomorrow. Save. Find it under tomorrow in the weekly view (`#plan`). Follow the source link back to **Office**.
 3. Choose **Compare sample A · r2**. Select only health, the title of `TASK-101` and the status of `TASK-102`. Confirm with **Accept selection**. The source title changes in the Office summary. The card keeps your own title and deadline. The previous build and proof digest remain in the summary.
 4. Choose **Download receipt**. For this example in a new project the JSON shows 2 reviews, 7 accepted rows, 2 rejected rows and 1 conflict. Conflicts overlap the other counts. The receipt omits names, IDs, dates and source details. Keep the full project export private, including declined input.
 
 [Task map preview](tests/preview-plan.png) · [Field comparison](tests/preview-diff.png) · [Office format and safeguards](docs/OFFICE.md)
-
-The map uses the device's local calendar. **Next 7 days** includes today and the following six days. Combine **Overdue**, **Undated** or **Check decision** with project, profile and status filters. Open a parent, dependency, Office source or decision history directly from the map. A warning flags a recorded decision version that differs from the current task version. Review the decision before relying on it.
 
 ## Operations
 
@@ -92,9 +103,11 @@ There is no autonomous scheduler. A job cannot be submitted twice under the same
 
 ## Back up, upgrade, recover
 
-Version 0.5.0 retains SQLite schema 2 from versions 0.2.0 through 0.4.0. New event types and reply checks require the updated code. Roll back using both the old release and its pre-update database copy.
+Version 0.6.0 keeps SQLite schema 2. Existing cards without a priority use normal. The new export and weekly view require the **complete 0.6.0 release**, including `calendar_export.py` and the matching web files.
 
-Use `python -B storage.py backup /path/to/new-copy.sqlite3` with a new destination. This covers the database and file contents. The archive for a chat is not a backup. Before upgrading, stop Atlas, preserve the previous code and make a backup. Start the new release with the same `ATLAS_DATA`. Schema 1 is migrated on first start and a pre-migration copy retained. Restore only into a fresh, empty directory. Never downgrade a live database in place.
+1. Stop Atlas and keep the 0.5.0 code. Run `python -B storage.py backup /path/to/new-copy.sqlite3` from the old release, using the same data environment and a new destination. This copy includes attachments. A chat ZIP or calendar file cannot restore the database.
+2. Extract 0.6.0 into a separate directory. Start it with the same `ATLAS_DATA`. If you used the default `state/` directory, point `ATLAS_DATA` to that existing directory. Schema 1 is backed up before migration.
+3. To roll back, stop 0.6.0. Use the [recovery procedure](docs/BACKUP-RESTORE.md) to restore the **pre-upgrade copy** into an empty data directory. Run the retained 0.5.0 release against that restored copy. Keep the newer database separate.
 
 [Recovery procedure](docs/BACKUP-RESTORE.md) · [Private deployment and Docker](docs/DEPLOYMENT.md) · [Contributing and tests](CONTRIBUTING.md)
 

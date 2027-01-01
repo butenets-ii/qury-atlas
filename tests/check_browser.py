@@ -44,7 +44,7 @@ def start():
         stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf-8",
         creationflags=subprocess.CREATE_NO_WINDOW)
     line=proc.stdout.readline()
-    assert line.startswith("Qury Atlas 0.5.0 http://127.0.0.1:"),line
+    assert line.startswith("Qury Atlas 0.6.0 http://127.0.0.1:"),line
     address=line.split()[-1]
     try:
         yield
@@ -93,7 +93,7 @@ def access():
     send("task",403,cookie=viewer,p="P-STUDIO",t="T-101")
     send("zip",403,cookie=viewer,p="P-STUDIO",t="T-101",rev=1)
     send("note",403,cookie=viewer,p="P-FIELD",t="T-201",rev=1,run=1,text="x")
-    for op in ("operations","createBackup","checkDatabase","officeReport","officeSample","officePreview","officeApply","providerPlan"):
+    for op in ("operations","createBackup","checkDatabase","calendarPreview","calendarExport","officeReport","officeSample","officePreview","officeApply","providerPlan"):
         send(op,403,cookie=viewer,p="P-FIELD")
     send("task",404,cookie=owner,p="P-FIELD",t="T-101")
     send("newTask",400,cookie=owner,p="P-FIELD",title="test",profile="Astra",role="QA",
@@ -125,10 +125,28 @@ if __name__=="__main__":
         sys.path.insert(0,str(ROOT))
         import atlas
         assert atlas.DATA==work/"state"
-        for f in ["atlas.py","storage.py","adapters.py","execution.py","handoff.py","office.py","operations.py","Start-Atlas.cmd"]:
+        for f in ["atlas.py","storage.py","adapters.py","execution.py","handoff.py","office.py","operations.py","calendar_export.py","Start-Atlas.cmd"]:
             shutil.copy2(ROOT/f,work/f)
         shutil.copytree(ROOT/"web",work/"web")
-        if "--operations" in sys.argv:
+        if "--week" in sys.argv:
+            app=work/"web/app.js"
+            source=app.read_bytes()
+            app.write_bytes(source+(TESTS/"week.js").read_bytes())
+            with start():
+                old=access()
+                browser(1440,"week-test","week-ok")
+            with start():
+                send("board",401,cookie=old)
+                browser(500,"week-phone","week-restart-ok")
+                if "--preview" in sys.argv:
+                    schedule=b'\nsetTimeout(()=>location.hash="plan",700);\n'
+                    app.write_bytes(source+schedule)
+                    browser(1440,"week")
+                    browser(500,"narrow-week")
+                    app.write_bytes(source+schedule+b'\nsetTimeout(()=>calendarForm("P-STUDIO"),1400);\n'
+                                    b'setTimeout(()=>{click("pickDates");$("#editor").requestSubmit()},2000);\n')
+                    browser(1320,"calendar")
+        elif "--operations" in sys.argv:
             with (work/"web/app.js").open("ab") as f:
                 f.write((TESTS/"ops.js").read_bytes())
             with start():
@@ -184,4 +202,3 @@ if __name__=="__main__":
                 send("board",401,cookie=old)
                 browser(500,"phone","restart-ok")
                 check_zip()
-

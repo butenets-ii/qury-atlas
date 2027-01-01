@@ -1,13 +1,19 @@
-# Release tree · 0.5.0
+# Release tree · 0.6.0
 
 - Workspace
   - Favorites, archive, search, filters, dependency queue and cross-project overview
   - Per-project profile policy, cost limits and pause controls
-- [Task map](../tests/preview-plan.png) · `#plan`
-  - Device calendar, overdue, today through day six and undated work
-  - Project, profile and status filters, version checks and related-card links
+- [Weekly view](../tests/preview-week.png) · `#plan`
+  - Today and the next six days, week navigation, individual days and grouping by project
+  - Overdue and undated tasks, blockers including unfinished prerequisites
+  - Project, profile, priority and status filters, tasks under review and separate decision-version checks
+  - Quick edits for deadline and priority, with schedule history and assignment history in the same panel
+- [Local calendar export](CALENDAR.md)
+  - Select 1–100 active dated tasks from the filtered results in a single project
+  - [Preview](../tests/preview-calendar.png), inspect optional fields and confirm the ICS download
+  - All-day dates and neutral labels by default, stable UUIDs and event sequences
 - Task
-  - Optional due date, history, decisions with evidence, file metadata, manual result import
+  - Optional date, high/normal/low priority, decisions with evidence, file metadata, manual result import
   - Snapshot, handoff, stale-write protection and explicit acceptance
   - Brief ZIP, [evidence packet and verified re-import](HANDOFF.md), full project export
 - Execution
@@ -32,4 +38,4 @@ Field Notes         P-FIELD
   T-202  Weekly planner, depends on T-201
 ```
 
-A parent controls nesting. A dependency controls readiness. The map links to both and flags a decision recorded against a different version.
+A parent controls nesting. A dependency controls readiness. The weekly view links to both. Move the deadline of T-101 to tomorrow to find it under that day. Until T-101 is complete, its dependent T-102 has an unfinished prerequisite.

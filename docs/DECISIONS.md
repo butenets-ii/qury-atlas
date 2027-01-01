@@ -32,3 +32,18 @@ Keep the maintenance ledger local to the installation. Publish backup filenames 
 | Export aggregate counts separately | A conflict also counts as accepted or rejected. The private archive retains the underlying input. |
 
 Схема SQLite 2 сохранена. Срок принадлежит владельцу карточки. Подтверждение выбирает поля внешней сводки, а отказ сохраняет прежние значения.
+
+## 0.6.0 · weekly view and calendar export
+
+| Choice | Consequence |
+| --- | --- |
+| Use a rolling seven-day window from the device's calendar | The window starts today. A selected day and project grouping share the same task data. |
+| Keep priority on the task and retain schedule changes in edit events | Older tasks default to `normal`. A quick edit preserves the assignment and records previous values. |
+| Keep blockers, task review status and decision-version warnings separate | An unfinished prerequisite can explain a delay even when the card has a different status. |
+| Require a preview and confirmation of 1–100 active dated tasks in one project | The server rechecks revisions and scope. The owner can inspect each exported summary before downloading. |
+| Use neutral labels by default | Titles, project names, profiles and priority can expose private information when enabled. |
+| Store a UUID and sequence in task events | Repeated exports retain identity. The receiving client decides how to handle the same UID. |
+
+The [ICS export](CALENDAR.md) is a local download. It needs no account, subscription URL or background service. The complete release includes `calendar_export.py` and keeps SQLite schema 2. To return to 0.5.0, restore the pre-upgrade backup into an empty data directory and use the matching old code.
+
+По умолчанию календарь показывает только срок и нейтральный заголовок. В журнале сохраняются UID, номер версии и отметка времени UTC. Перенос срока в Atlas требует новой выгрузки. Результат повторного импорта зависит от календарного приложения.

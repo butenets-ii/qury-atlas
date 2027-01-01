@@ -1,5 +1,11 @@
 # Changes
 
+## 0.6.0
+
+- Seven-day review with active deadlines, blockers, unmet dependencies, project grouping, priorities and assignment history.
+- Owner-only preview and private ICS downloads with stable per-task event identity and revision checks. No calendar connection.
+- SQLite schema 2 retained. Preserve the matching 0.5.0 code and pre-upgrade backup for rollback.
+
 ## 0.5.0
 
 - Added field selection, conflict markers and durable rejection history for Office snapshots. Older imports remain readable. Count-only review receipts are available to the owner.

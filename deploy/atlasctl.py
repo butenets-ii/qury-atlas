@@ -21,7 +21,9 @@ PRIVATE = STATE.parent / "private" / NAME
 ROOT = None if globals().get("__file__", "<stdin>") == "<stdin>" else Path(__file__).absolute().parent.parent
 BASE = ("atlas.py", "storage.py", "execution.py", "adapters.py", "handoff.py",
         "web/index.html", "web/app.css", "web/app.js", "web/mark.svg")
-RUNTIME = BASE + ("office.py", "operations.py")
+WITH_OFFICE = BASE + ("office.py", "operations.py")
+RUNTIME = WITH_OFFICE + ("calendar_export.py",)
+RELEASE_FILES = {"0.3.0": BASE, "0.4.0": WITH_OFFICE, "0.5.0": WITH_OFFICE, "0.6.0": RUNTIME}
 FILES = RUNTIME + ("deploy/" + UNIT, "deploy/pilot-admin.sh", "deploy/atlasctl.py")
 MIB = 1024 * 1024
 
@@ -190,12 +192,14 @@ def layout(report, content, free, known):
                     and SERVICE.read_bytes() == content["deploy/" + UNIT]
                     and all(trusted(APP / name) for name in BASE))
         if matching:
-            # Recognize the original pilot and the two extra modules in 0.4 and 0.5.
+            # Check the installed release before switching to a new runtime tree.
             with (APP / "storage.py").open("rb") as src:
-                version = re.search(rb'^VERSION\s*=\s*"(0\.[345]\.0)"\s*$', src.read(8192), re.MULTILINE)
-            report["installed_version"] = version[1].decode("ascii") if version else "unknown"
-            matching = version is not None and all(
-                trusted(APP / name) if version[1] in (b"0.4.0", b"0.5.0") else not present(APP / name)
+                version = re.search(rb'^VERSION\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"\s*$', src.read(8192), re.MULTILINE)
+            installed = version[1].decode("ascii") if version else ""
+            expected = RELEASE_FILES.get(installed)
+            report["installed_version"] = installed if expected else "unknown"
+            matching = expected is not None and all(
+                (present(APP / name) and trusted(APP / name)) if name in expected else not present(APP / name)
                 for name in RUNTIME[len(BASE):])
         if matching and report["operator"] == "root":
             matching = (trusted(CONF / "runtime.env") and trusted(CONF / "pilot-admin.sh")

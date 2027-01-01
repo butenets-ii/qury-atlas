@@ -1,4 +1,4 @@
-# Qury Atlas 0.5.0 · architecture / карта
+# Qury Atlas 0.6.0 · architecture / карта
 
 ```text
 Browser   web/           hash routes, forms, project map, two UI languages
@@ -9,6 +9,7 @@ storage.py ─── SQLite    projects + grants → tasks → runs, history, sn
     │                    attachments (BLOB), jobs, global pause
     ├── office.py        review → selected projection + immutable source audit
     ├── handoff.py       frozen packet + checked reply
+    └── calendar_export.py   single-project preview → confirmed ICS file
 execution.py             explicit approval → reservation → one submission
     │
 adapters.py              disabled / local test / optional OpenAI Responses
@@ -17,16 +18,36 @@ adapters.py              disabled / local test / optional OpenAI Responses
 ## Invariants
 
 1. One owner and one writing server per state directory. Each request resolves its actor from the session. Every project read checks grants. Every task and attachment lookup includes the project. A test-only restricted reader demonstrates isolation. There is no public account creation or permission editor.
-2. The server owns IDs and revision numbers. A mutation includes both revision and assignment number. A stale writer gets a conflict. Parent and dependency references cannot cross projects or form cycles. Archived work remains readable. Changes are blocked until unarchived.
+2. The server owns IDs and revision numbers. Card edits include both revision and assignment number. A stale writer gets a conflict. Parent and dependency references cannot cross projects or form cycles. Archived work remains readable. Changes are blocked until unarchived.
 3. A handoff stores the outgoing snapshot including the new brief, closes the current assignment, creates the next assignment and records the change inside a single SQLite transaction. A partial unique index permits one open assignment per task. Triggers reject edits or deletion of history and snapshots. These are application safeguards. A file administrator could still modify the database.
 4. A job is unique by project, task and assignment. Before the worker starts, the server checks the model and profile, project and global pauses, dependencies and conservative reservation. Each job needs a fresh explicit approval. A second request cannot resubmit it. Workers do not have shell or file tools. The web server and adapters are trusted code in one process.
 5. Cancellations interrupt local waiting. An ambiguous charge holds the reservation until the owner reconciles it. On restart, interrupted jobs become unknown and execution pauses. A failed persistence attempt never repeats a model call. No new calls are automatically scheduled.
 6. Files remain in the scoped database. Brief ZIPs contain an assignment and JSON. The owner-only [packet workflow](HANDOFF.md) in handoff.py freezes a snapshot, decision states, selected attachment references and the expected reply revision in a single transaction. Its separate ZIP includes a reply template and selected file contents. Project ZIPs contain project records, event history and binary artifacts keyed by generated IDs. The mapping to original names and hashes is in each card. Database backups include file contents but exclude connection keys, browser sessions and deployment configuration.
 7. Schema 1 receives a validated backup before migration to schema 2. Restoring a trusted backup requires an empty directory. SQLite schema, integrity, foreign keys and attachment hashes are checked. External execution is paused after restore.
 
-## Task map and review boundary
+## Weekly view and scheduling
 
-The browser builds **Task map** (`#plan`) from authorized, unarchived projects and cards. An optional `due` is a validated calendar date (`YYYY-MM-DD`). The client calculates today through day six in the device's local calendar. Empty dates remain unscheduled. No clock job is involved. Links resolve the parent, prerequisites, source and decision history. A nonempty latest decision version unequal to the card version raises a review prompt without invalidating the decision.
+The browser builds [the weekly view](../tests/preview-week.png) at `#plan` from authorized, unarchived projects and tasks. A deadline is a calendar date (`YYYY-MM-DD`) on the task. The initial seven-day window uses today on the device plus six days. Moving the window, selecting a day and filtering change the displayed set. Results are grouped by project. These operations create no scheduled jobs.
+
+Blocked work includes tasks with unfinished prerequisites. A parent controls hierarchy. An **Under review** status belongs to a task. The **For review** filter includes active tasks in that state as well as active tasks flagged for a version check. A version warning compares the latest decision's nonempty version with the current card version. It leaves the decision in force until the owner acts.
+
+Quick edits submit the date and priority (`high`, `normal`, `low`) under the same write checks as full card edits. An edit event stores previous and changed schedule values. Existing assignment records retain the profile and role for each run. Cards from previous releases default to normal priority.
+
+## Local calendar file
+
+`calendar_export.py` accepts a selection of 1–100 distinct active, dated tasks from one authorized project. The UI offers tasks in the filtered results. The server checks project access, task membership, dates and revisions. Preview binds the project revision, ordered task selection, language, fields and rendered events. A confirmed export repeats validation before creating the file. A stale preview requires a new review.
+
+| Property | Stored or derived value |
+| --- | --- |
+| `DTSTART` | An all-day `DATE` on the deadline. No time zone conversion. |
+| `SUMMARY` | A neutral label by default. Task title, project name, profile and priority are opt-in. |
+| `UID` | A random UUID generated for the task's first confirmed export and retained in the project's task events. |
+| `SEQUENCE` | Starts at zero. A changed exported date or rendered summary increments it. |
+| `DTSTAMP` | UTC stamp for that exported revision. An unchanged repeat reuses the previous stamp and sequence. |
+
+The append-only `calendar` event holds export state in SQLite schema 2. It follows the database through backup and restore. A rollback also rewinds this state. An imported calendar remains outside Atlas. Clients handle repeated imports differently. See [calendar details](CALENDAR.md).
+
+## Office review
 
 `office.py` compares validated input with the last accepted project summary. Apply rechecks the preview fingerprint and selected keys in a write transaction. The first accepted row binds the scope. A rejected first offer keeps it free. The exact input and selection remain in private history. Accepted values update only the Office projection. A missing item preserves its card. Changed technical references advance linked task revisions so an old reply cannot overwrite newer work.
 
@@ -42,6 +63,6 @@ Python и SQLite позволяют начать с одного процесс�
 
 Приложение не читает файлы по ссылкам. Материал добавляется явной загрузкой и выдаётся как данные. Система хранит поля решений и последнее заключение. Старые сведения остаются в истории. При смене провайдера переносится только проверенная сводка.
 
-На карте срок сравнивается с календарной датой устройства. Несовпадение версий решения и карточки требует проверки владельцем. Выборочная сверка Office сохраняет исходный пакет в закрытом журнале. Скачать для обзора можно отдельный отчёт с одними счётчиками.
+В недельном обзоре срок сравнивается с календарной датой устройства. Для ICS сервер повторно сверяет выбранные задачи одного проекта. Постоянный UID и номер версии события сохраняются в журнале, автоматического обмена с календарём нет. Несовпадение версий решения и карточки требует проверки владельцем. Выборочная сверка Office сохраняет исходный пакет в закрытом журнале. Скачать для обзора можно отдельный отчёт с одними счётчиками.
 
 [Contract](ADAPTERS.md) · [Operations](DEPLOYMENT.md) · [Recovery](BACKUP-RESTORE.md) · [Security boundary](../SECURITY.md)

@@ -297,3 +297,74 @@ dialog:has(.deltas){width:min(760px,96vw)}
 .delta-values{grid-template-columns:minmax(0,1fr)}
 .delta-values i{line-height:1}
 }
+
+.weekly{padding:20px 22px 16px}
+.week-top,.group-title,.plan-options,.week-legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.week-top{justify-content:space-between}
+.week-top b{display:block;font-size:19px}
+.week-top small{display:block;margin-top:3px}
+.week-top .actions{gap:5px}
+.week-top button{padding:6px 12px;min-height:36px;font-size:14px}
+.week-top button:not(:nth-child(2)){font-size:24px;line-height:1}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:9px;margin:16px 0 12px}
+.days button{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;gap:1px 4px;min-width:0;text-align:left;padding:10px 14px;background:#f7f9f9;border:1px solid #e3e9ea;border-radius:13px}
+.days small{text-transform:uppercase;letter-spacing:.08em;font-size:12px}
+.days strong{grid-column:1;font-size:22px;font-variant-numeric:tabular-nums}
+.days button.today{background:#e9f7f0;border-color:#a7d7c5;color:#0b5b4e}
+.days button:is(:hover,[aria-pressed=true]){border-color:#0d7560;box-shadow:inset 0 0 0 1px #0d7560}
+.day-count{grid-column:2;grid-row:2;min-width:24px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:9px;font-size:13px;color:var(--muted)}
+.day-count.has-due{background:#17685a;color:white}
+.day-count.has-risk{background:#a44120;color:white}
+.week-legend{gap:6px 17px;font-size:13px;color:var(--sub)}
+.week-legend span:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#17685a;margin-right:6px}
+.week-legend span+span:before{background:#a44120}
+.plan-options{gap:8px;max-width:100%}
+.plan-options select,.plan-options button{font-size:14px;width:auto;max-width:100%;padding:9px 12px}
+.plan-options .filters{display:contents}
+.plan-options select{max-width:min(240px,100%)}
+.plan-options button{margin-left:auto}
+.plan-count{margin:14px 0 8px;font-size:14px;color:var(--sub)}
+.plan-group{margin-bottom:18px}
+.group-title{padding:14px 22px;border-bottom:1px solid var(--line);background:#fdfefe;border-radius:inherit}
+.group-title h2{font-size:18px;max-width:100%;overflow-wrap:anywhere}
+.group-title>span:not(.monogram){background:#edf1f2;color:var(--sub);font-size:13px;padding:3px 8px;border-radius:8px}
+.group-title button{margin-left:auto;font-size:14px;color:var(--accent)}
+.level{font-size:12px;border-radius:7px;padding:3px 8px;color:#526872;background:#f1f4f6}
+.level.high{background:#fff0de;color:#87460d}
+.level.low{background:#edf2fd;color:#3a5191}
+.commitment{grid-template-columns:minmax(143px,17%) minmax(0,1fr) minmax(120px,16%)}
+.commitment .when button{font-size:13px;color:var(--accent);padding:3px 0;gap:5px;justify-content:flex-start;white-space:normal;text-align:left}
+.commitment .when small:empty{display:none}
+.commitment .when button svg{width:15px;height:15px}
+.attention{color:#983817;font-size:14px}
+.date-log{margin:12px 0 0;list-style:none;padding:0;overflow-wrap:anywhere}
+.date-log li{padding:11px 0;border-top:1px solid var(--line)}
+.date-log small,.ics-row small{display:block}
+.schedule-change{padding:6px 0;color:#155d51;font-weight:600}
+.ics-list,.ics-preview{border:1px solid var(--line);border-radius:12px;max-height:35vh;overflow:auto}
+.ics-row,.ics-preview article{padding:12px 14px;overflow-wrap:anywhere}
+.ics-row{display:grid;cursor:pointer;grid-template-columns:20px minmax(0,1fr);align-items:center;gap:10px}
+.ics-row+.ics-row,.ics-preview article+article{border-top:1px solid var(--line)}
+.ics-row input{width:18px;height:18px;margin:0;accent-color:var(--accent)}
+.ics-row:has(:checked){background:#eef9f4}
+.ics-preview article{display:grid;gap:4px;white-space:pre-wrap}
+@media(max-width:1050px){
+.days button{grid-template-columns:minmax(0,1fr);padding:8px 3px;text-align:center;justify-items:center}
+.day-count{grid-row:3;grid-column:1}
+.days small{font-size:11px}
+}
+@media(max-width:760px){
+.weekly{padding:15px 12px}
+.days{gap:4px}
+.days strong{font-size:18px}
+.days button{border-radius:9px}
+.week-legend{font-size:12px}
+.plan-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.plan-options select,.plan-options button{width:100%;font-size:13px;min-width:0;padding:9px 6px}
+.plan-options button{grid-column:1/-1;width:auto}
+.commitment{grid-template-columns:minmax(0,1fr) minmax(80px,40%)}
+.commitment .assignee{justify-items:end;text-align:right;min-width:0}
+.commitment .person{min-width:0;max-width:100%;white-space:normal;text-align:left}
+.group-title{padding:13px 16px;gap:7px}
+.group-title button{padding:6px 4px}
+}

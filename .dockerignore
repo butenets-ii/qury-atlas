@@ -5,6 +5,7 @@
 !handoff.py
 !office.py
 !operations.py
+!calendar_export.py
 !adapters.py
 !execution.py
 !web/

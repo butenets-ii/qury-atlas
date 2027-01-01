@@ -1,12 +1,21 @@
-# Roadmap · after 0.5.0
+# Roadmap · after 0.6.0
 
-## Next proposal · weekly review and local calendar export
+## Next proposal · changes since the last weekly review
 
-Review overdue work and the next seven days. Select dated tasks and save a local ICS file with one all-day event per selection. Keep the same UID for the same task after a rename or deadline change. Omit task text, project names, source details and links by default. Use no calendar account or network access.
+Let the owner open a local summary of changes since their last explicit acknowledgement. Group new tasks, deadline moves, priority changes, assignments, blockers and decisions by project. Link each entry to the relevant card and history.
 
-Acceptance requires a repeat export with stable UIDs, a changed date under the original UID, no unselected or undated tasks and a privacy check of the default file.
+### Acceptance criteria
 
-Следующий предложенный этап — недельный обзор и выгрузка выбранных сроков в локальный ICS. При повторной выгрузке и переносе даты UID сохраняется. По умолчанию файл не содержит названий, текста карточек, ссылок и сведений Office.
+- The first review explains the starting point. Opening or closing it leaves the acknowledgement unchanged.
+- Confirmation records only the changes the owner could review. Changes saved while the view was open remain visible next time.
+- After a restart, acknowledged entries stay out of the next summary. New changes to the same task appear once and link to the original task ID.
+- The review respects project access. It runs on demand with no email, delivery service, background jobs or model calls.
+
+### По-русски
+
+Следующий предложенный этап — локальная сводка за неделю с изменениями после последнего подтверждения владельца. Она покажет новые задачи, переносы сроков, смену приоритетов и исполнителей, блокеры и решения по проектам. Из каждой строки можно будет открыть карточку и историю.
+
+Сам просмотр не сдвигает точку отсчёта. Подтверждение учитывает только увиденные изменения. Записи, появившиеся во время просмотра, попадут в следующую сводку. После перезапуска подтверждённые события не повторяются. Рассылки, фоновые запуски и обращения к моделям не планируются.
 
 ## Later
 

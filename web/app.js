@@ -2,6 +2,7 @@
 const $=s=>document.querySelector(s), root=$("#root"), dialog=$("#dialog");
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const paths={
+ calendar:"M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4M8 14h1M12 14h1M8 17h1",
  star:"M12 3l3 6 7 1-5 4.7 1.2 6.7L12 18l-6.2 3.4L7 14.7 2 10l7-1z",
  box:"M3 4h18v5H3zM5 9v11h14V9M10 13h4", pause:"M8 4v16M16 4v16",play:"M6 4v16l14-8z",
  attach:"M8 13l7-7a3 3 0 1 1 4 4L10 19a5 5 0 0 1-7-7l9-9M7 15l8-8",
@@ -55,7 +56,7 @@ const modelName=m=>!m||m==="manual"?manual():m;
 const usd=n=>"$"+((Number(n)||0)/1e6).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:6});
 const spare=p=>(p.budget||0)-(p.spent||0)-(p.held||0);
 const eventName=k=>({
-  officeRejected:tr("Снимок отклонён","Snapshot declined"),officeBinding:tr("Источник Office","Office source"),officeImport:tr("Снимок Office","Office snapshot"),officeStatus:tr("Статус Office","Office status"),
+  calendar:tr("Файл календаря","Calendar file"),officeRejected:tr("Снимок отклонён","Snapshot declined"),officeBinding:tr("Источник Office","Office source"),officeImport:tr("Снимок Office","Office snapshot"),officeStatus:tr("Статус Office","Office status"),
   packet:tr("Пакет передачи","Handoff packet"),project:tr("Проект","Project"),create:tr("Назначение","Assignment"),handoff:tr("Передача","Handoff"),
   decision:tr("Решение","Decision"),snapshot:tr("Снимок","Snapshot"),note:tr("Сообщение","Message"),
   edit:tr("Правка","Edit"),import:tr("Ручной импорт","Manual import"),confirm:tr("Подтверждение","Confirmation"),
@@ -170,38 +171,158 @@ function shortDate(day){
 function decisionNeedsReview(t){
   return t.decisionRef?.version&&t.decisionRef.version!==t.version;
 }
+const priorities=["high","normal","low"];
+const priorityName=id=>({high:tr("Высокий","High"),normal:tr("Обычный","Normal"),low:tr("Низкий","Low")})[id]||"";
+let priorityFilter="",weekOffset=0;
+const dueActive=t=>active(t)&&!!t.due;
+const weekDay=(offset=0)=>{
+  const d=new Date();
+  return new Date(d.getFullYear(),d.getMonth(),d.getDate()+offset,12);
+};
+const weekday=d=>d.toLocaleDateString(language==="ru"?"ru-RU":"en-GB",{weekday:"short"});
+const waiting=(p,t)=>active(t)&&t.deps.some(id=>!p.tasks.some(x=>x.t===id&&closed(x)));
+const risk=(p,t)=>active(t)&&(blocked(t)||waiting(p,t));
+const review=t=>active(t)&&(t.status===B.states[3]||decisionNeedsReview(t));
+function planState(){
+  const today=dateKey(weekDay()),days=Array.from({length:7},(_,i)=>weekDay(weekOffset+i));
+  const start=dateKey(days[0]),end=dateKey(days[6]);
+  const entries=all().filter(([p,t])=>!p.archived&&!t.archived&&passes(p,t)&&(!priorityFilter||t.priority===priorityFilter));
+  const choices=[
+    ["",tr("Все","All"),()=>true],
+    ["week",weekOffset?tr("Эта неделя","Shown week"):tr("Ближайшие 7 дней","Next 7 days"),t=>dueActive(t)&&t.due>=start&&t.due<=end],
+    ["late",tr("Просрочены","Overdue"),t=>dueActive(t)&&t.due<today],
+    ["risk",tr("Блокеры","Blockers"),(t,p)=>risk(p,t)],
+    ["check",tr("К проверке","For review"),review],
+    ["open",tr("Без срока","Undated"),t=>active(t)&&!t.due]
+  ];
+  const pick=choices.find(([id])=>id===horizon)?.[2]||((t)=>dueActive(t)&&t.due===horizon);
+  const items=entries.filter(([p,t])=>pick(t,p)).sort(([,a],[,b])=>Number(closed(a))-Number(closed(b))||
+    (a.due||"9999-12-31").localeCompare(b.due||"9999-12-31")||priorities.indexOf(a.priority)-priorities.indexOf(b.priority)||a.t.localeCompare(b.t));
+  return {today,days,start,end,entries,choices,items};
+}
 function commitment(p,t,today){
-  const late=active(t)&&t.due&&t.due<today,ref=t.office;
+  const late=dueActive(t)&&t.due<today,ref=t.office;
   const dep=[...new Set([t.parent,...t.deps].filter(Boolean))];
+  const needs=t.status===B.states[3]||decisionNeedsReview(t);
   return `<article class="commitment"><div class="when ${late?"late":""}">
-    <b>${esc(shortDate(t.due))}</b><small>${late?tr("Просрочено","Overdue"):t.due===today&&active(t)?tr("Сегодня","Today"):esc(p.name)}</small></div>
-    <div class="assignment"><div class="actions">${dot(t.status)}<small>${esc(p.name)} · ${esc(t.t)}</small></div>
+    <b>${esc(shortDate(t.due))}</b><small>${late?tr("Просрочено","Overdue"):t.due===today&&active(t)?tr("Сегодня","Today"):closed(t)?tr("Завершено","Completed"):""}</small>
+    ${btn("schedule",B.owner&&active(t)&&!locked(t)?tr("Срок и история","Date & history"):tr("История","History"),"clock","plain",p.p+"/"+t.t)}</div>
+    <div class="assignment"><div class="actions">${dot(t.status)}<span class="level ${esc(t.priority)}">${tr("Приоритет","Priority")} · ${priorityName(t.priority)}</span><small>${esc(t.t)}</small></div>
     ${link(taskURL(p,t),t.title,"task-link")}
+    ${risk(p,t)?`<div class="attention">${blocked(t)?esc(t.questions||tr("Задача заблокирована","Task blocked")):tr("Зависимости ещё открыты","Waiting on dependencies")}</div>`:""}
     ${t.next?`<div class="line-next">${esc(t.next)}</div>`:""}
     <div class="relations">${ref?link(projectURL(p,"office"),ref.source+" / "+ref.id+" · r"+ref.revision,"link","book"):""}
-    ${dep.map(id=>link("task/"+p.p+"/"+id,(t.parent===id?tr("Родитель ","Parent "):tr("Зависит от ","Depends on "))+id,"link")).join("")}</div>
-    ${t.decision?`<details><summary>${decisionNeedsReview(t)?tr("Сверить решение с версией","Check decision version"):tr("Решение","Decision")} #${esc(t.decisionRef?.id||"—")}</summary>
+    ${dep.map(id=>{
+      const other=p.tasks.find(x=>x.t===id);
+      const prefix=(t.parent===id?tr("Родитель","Parent"):"")+(t.parent===id&&t.deps.includes(id)?" · ":"")+(t.deps.includes(id)?tr("Зависит от","Depends on"):"");
+      return other?link(taskURL(p,other),prefix+" "+id+" · "+stateName(other.status),"link"):"";
+    }).join("")}</div>
+    ${t.decision?`<details class="${needs?"attention":""}"><summary>${decisionNeedsReview(t)?tr("Сверить решение с версией","Check decision version"):tr("Решение","Decision")} #${esc(t.decisionRef?.id||"—")}</summary>
      <p>${esc(t.decision)}</p>${link(projectURL(p,"decisions"),tr("История решений","Decision history"),"link")}</details>`:""}</div>
     <div class="assignee">${person(t.profile)}<small>${esc(t.role)}</small></div></article>`;
 }
 function taskMap(){
-  const now=new Date(),today=dateKey(now),week=dateKey(new Date(now.getFullYear(),now.getMonth(),now.getDate()+6));
-  const entries=all().filter(([p,t])=>!p.archived&&!t.archived&&passes(p,t));
-  const choices=[
-    ["",tr("Все","All"),()=>true],
-    ["late",tr("Просрочены","Overdue"),t=>active(t)&&t.due&&t.due<today],
-    ["week",tr("Ближайшие 7 дней","Next 7 days"),t=>active(t)&&t.due>=today&&t.due<=week],
-    ["open",tr("Без срока","Undated"),t=>active(t)&&!t.due],
-    ["check",tr("Сверить решение","Check decision"),t=>decisionNeedsReview(t)]
-  ];
-  const test=choices.find(([id])=>id===horizon)[2];
-  const items=entries.filter(([,t])=>test(t)).sort(([,a],[,b])=>Number(closed(a))-Number(closed(b))||
-    (a.due||"9999-12-31").localeCompare(b.due||"9999-12-31")||a.t.localeCompare(b.t));
+  const {today,days,start,end,entries,choices,items}=planState();
+  const count=fn=>entries.filter(([p,t])=>fn(t,p)).length;
+  const cards=days.map(d=>{
+    const id=dateKey(d),n=count(t=>dueActive(t)&&t.due===id),blockedN=count((t,p)=>t.due===id&&risk(p,t));
+    const label=shortDate(id)+" · "+tr("Сроков","Due")+" "+n+" · "+tr("Блокеров","Blocked")+" "+blockedN;
+    return `<button data-a="horizon" data-k="${id}" aria-pressed="${horizon===id}" aria-label="${esc(label)}" title="${esc(label)}" class="${id===today?"today":""}">
+      <small>${esc(weekday(d))}</small><strong>${d.getDate()}</strong><span class="day-count ${blockedN?"has-risk":n?"has-due":""}">${n||"–"}</span></button>`;
+  }).join("");
+  const grouped=projects().map(p=>{
+    const list=items.filter(([x])=>x.p===p.p);
+    if(!list.length)return "";
+    return `<section class="panel plan-group"><div class="group-title">${letter(p,true)}<h2>${link(projectURL(p),p.name)}</h2><span>${list.length}</span>
+      ${B.owner&&list.some(([,t])=>dueActive(t))?btn("calendar",tr("В календарь","Calendar"),"calendar","plain",p.p):""}</div>
+      ${list.map(([,t])=>commitment(p,t,today)).join("")}</section>`;
+  }).join("");
   return `<div class="title"><div><h1>${tr("Карта задач","Task map")}</h1>
-    <p>${tr("Обязательства по срокам · календарь этого устройства","Commitments by due date · device calendar")} · ${shortDate(today)}</p></div>${projects().length?createTask():""}</div>
-    <div class="horizons">${choices.map(([id,label,pick])=>`<button data-a="horizon" data-k="${id}" aria-pressed="${horizon===id}">${label}<b>${entries.filter(([,t])=>pick(t)).length}</b></button>`).join("")}</div>
-    <section class="panel map-results"><div class="panelhead"><h2>${tr("Задачи","Tasks")} · ${items.length}</h2>${filters(true)}${btn("resetMap",tr("Сбросить","Reset"),"close","plain")}</div>
-    ${items.map(([p,t])=>commitment(p,t,today)).join("")||empty(noItems())}</section>`;
+    <p>${tr("Обязательства по проектам · календарь устройства","Commitments by project · device calendar")}</p></div>
+    <div class="actions">${B.owner&&projects().length?btn("calendar",tr("Экспорт ICS","Export ICS"),"calendar"):""}${projects().length?createTask():""}</div></div>
+    <section class="panel weekly">
+    <div class="week-top"><div><b>${tr("Обзор недели","Weekly overview")}</b><small>${esc(shortDate(start))} – ${esc(shortDate(end))}</small></div>
+    <div class="actions"><button data-a="pageWeek" data-k="-7" aria-label="${tr("Предыдущие 7 дней","Previous 7 days")}" ${weekOffset<=-3640?"disabled":""}>‹</button>
+    ${btn("pageWeek",tr("Сегодня","Today"),"","","0")}
+    <button data-a="pageWeek" data-k="7" aria-label="${tr("Следующие 7 дней","Next 7 days")}" ${weekOffset>=3640?"disabled":""}>›</button></div></div>
+    <div class="days">${cards}</div>
+    <div class="week-legend"><span>${tr("Открытые задачи со сроком","Open tasks due")}</span><span>${tr("Есть блокер","Includes a blocker")}</span></div></section>
+    <div class="horizons">${choices.map(([id,label,pick])=>`<button data-a="horizon" data-k="${id}" aria-pressed="${horizon===id}">${label}<b>${count(pick)}</b></button>`).join("")}</div>
+    <div class="map-results"><div class="plan-options">${filters(true)}<select id="priorityFilter" aria-label="${tr("Приоритет","Priority")}">${options(["",...priorities],priorityFilter,tr("Все приоритеты","All priorities"),priorityName)}</select>
+    ${btn("resetMap",tr("Сбросить","Reset"),"close","plain")}</div><div class="plan-count" role="status">${tr("Задачи","Tasks")} · ${items.length}${horizon.includes("-")?" · "+esc(shortDate(horizon)):""}</div>
+    ${grouped||`<div class="panel pad">${empty(noItems())}${tr("Измените период или сбросьте фильтры.","Change the date range or clear the filters.")}</div>`}</div>`;
+}
+
+function planFields(t){
+  return two(`<label class="field"><span>${tr("Срок · необязательно","Due date · optional")}</span><input type="date" name="due" value="${esc(t.due||"")}" min="0001-01-01" max="9999-12-31"></label>`,
+    choice("priority",tr("Приоритет","Priority"),priorities,t.priority||"normal",priorityName));
+}
+function planHistory(events){
+  let due="",level="normal";
+  const changes=[];
+  for(const e of events){
+    const m=e.meta||{},fields=e.kind==="create"?m:e.kind==="edit"?m.changes||{}:{},rows=[];
+    if(e.kind==="create")rows.push(profileName(m.profile)+" · "+m.role);
+    if(e.kind==="handoff")rows.push(profileName(m.profile)+" · "+m.role+" → "+profileName(m.to)+" · "+m.newRole);
+    if("due" in fields||e.kind==="create"){
+      const next=fields.due||"";
+      rows.push(tr("Срок","Due")+" · "+(e.kind==="create"?"":shortDate(m.previous?.due??due)+" → ")+shortDate(next));due=next;
+    }
+    if("priority" in fields&&fields.priority!==level){
+      rows.push(tr("Приоритет","Priority")+" · "+priorityName(m.previous?.priority??level)+" → "+priorityName(fields.priority));level=fields.priority;
+    }
+    if(rows.length)changes.push(`<li><small>${esc(stamp(e.at))} · ${esc(e.author)}</small>${rows.map(line=>`<div>${esc(line)}</div>`).join("")}</li>`);
+  }
+  return `<ol class="date-log">${changes.reverse().join("")}</ol>`;
+}
+async function scheduleDialog(key){
+  const [p,t]=key.split("/"),source=byId(p);
+  const data=await api("task",{p,t}),task=data.task;
+  if(task.p!==p||task.t!==t||!source||!byId(p))return;
+  const editable=B.owner&&active(task)&&!source.archived&&!locked(task);
+  present("schedule",tr("Срок и назначение","Due date and assignment"),
+    `<div><small>${esc(source.name)} · ${esc(t)}</small><h3>${esc(task.title)}</h3></div>`+
+    (editable?planFields(task):`<p>${esc(shortDate(task.due))} · ${priorityName(task.priority)}</p>`)+
+    `<div><b>${tr("История изменений","Change history")}</b>${planHistory(data.events)}</div>`,
+    editable?tr("Сохранить","Save"):"",{p,t,rev:task.rev,run:task.run});
+}
+const calendarFields=()=>({title:tr("Название задачи","Task title"),project:tr("Название проекта","Project name"),profile:tr("Профиль","Profile"),priority:tr("Приоритет","Priority")});
+function calendarForm(key="",draft=null){
+  const {items}=planState(),scope=projects().filter(p=>items.some(([x])=>x.p===p.p));
+  const project=scope.find(p=>p.p===key)||scope.find(p=>items.some(([x,t])=>x.p===p.p&&dueActive(t)))||scope[0];
+  if(!project)return present("",tr("Экспорт ICS","Export ICS"),empty(tr("По текущим фильтрам нет задач. Сбросьте фильтры.","No tasks in this view. Clear filters to continue.")),"");
+  const tasks=items.filter(([p])=>p.p===project.p).map(([,t])=>t),dated=tasks.filter(dueActive);
+  const rows=dated.map(t=>`<label class="ics-row"><input type="checkbox" name="pick" value="${esc(t.t)}" ${draft?.items.some(x=>x.t===t.t)?"checked":""}><span>${esc(t.title)}<small>${esc(shortDate(t.due))} · ${esc(t.t)}</small></span></label>`).join("");
+  const missing=tasks.filter(t=>active(t)&&!t.due).length;
+  present("calendarPreview",tr("Экспорт ICS","Export ICS"),
+    choice("scope",tr("Один проект · по текущим фильтрам","One project · current filters"),scope.map(p=>p.p),project.p,id=>byId(id).name)+
+    `<div><small>${tr("Открытые задачи без срока пропущены","Skipped open tasks without a date")} · ${missing}</small>
+    ${dated.length?`<div class="between"><b id="ics-count" role="status"></b>${btn("pickDates",tr("Выбрать все","Select all"),"check","plain")}</div><div class="ics-list">${rows}</div>`:
+    empty(tr("Нет открытых задач со сроком. Добавьте дату на карте или смените фильтры.","No open tasks with due dates. Add a date on the map or change filters."))}</div>`+
+    (dated.length?`<fieldset><legend>${tr("Добавить в заголовок события","Add to event summary")}</legend>
+      <div class="checks">${Object.entries(calendarFields()).map(([id,label])=>tick("fields",label,id,draft?.fields.includes(id))).join("")}</div></fieldset>
+      <small>${tr("По умолчанию заголовок «Срок задачи». Выбранные поля могут содержать частный текст. Файл создаётся локально.","The default title is “Task due”. Selected fields may contain private text. The file is created locally.")}</small>`:""),
+    dated.length?tr("Предпросмотр","Preview"):"",{p:project.p,candidates:dated.map(({t,rev})=>({t,rev}))});
+  updatePick();
+}
+function updatePick(){
+  const counter=$("#ics-count");
+  if(!counter)return;
+  const n=dialog.querySelectorAll("[name=pick]:checked").length;
+  counter.textContent=tr("Выбрано","Selected")+" · "+n+" / 100";
+  $("#editor [type=submit]").disabled=!n||n>100;
+  const b=$('[data-a="pickDates"]');
+  b.textContent=n?tr("Снять выбор","Clear"):tr("Выбрать до 100","Select up to 100");
+}
+function calendarReview(data,res){
+  const fieldList=data.fields.map(x=>calendarFields()[x]).join(", ");
+  present("calendarExport",tr("События в файле","Events in the file"),
+    `<div class="between"><b>${res.events.length} · ${tr("Весь день","All day")}</b>${btn("calendarBack",tr("Изменить выбор","Edit selection"),"edit","plain")}</div>
+    <small>${esc(fieldList||tr("Без названий, профилей и приоритетов","No names, profiles or priorities"))}</small>
+    <div class="ics-preview">${res.events.map(e=>`<article><small>${esc(shortDate(e.due))} · SEQUENCE ${esc(e.sequence)}</small><strong>${esc(e.summary)}</strong></article>`).join("")}</div>
+    <p>${tr("Даты сохраняются без времени. Вложения, решения и отдельные ссылки не передаются. Проверьте текст выше перед сохранением.","Dates have no time of day. Attachments, decisions and link fields are excluded. Check the displayed text before saving.")}</p>
+    <small>${tr("UID остаётся тем же при переносе. Некоторые календари создают копии при повторном импорте. Автосинхронизации нет.","Moving a date keeps its UID. Some calendars create duplicates on reimport. There is no automatic sync.")}</small>`,
+    tr("Скачать ICS","Download ICS"),{...data,confirmed:true,preview:res.preview});
 }
 
 function overview(page){
@@ -248,6 +369,7 @@ function eventBody(e){
   if(language!=="en")return e.body;
   const m=e.meta||{};
   switch(e.kind){
+    case "calendar":return "Calendar event prepared";
     case "packet":return "Handoff packet created";
     case "create":return "Task created · "+profileName(m.profile)+" / "+m.role;
     case "project":return e.body.startsWith("Создан проект")?"Project created · "+m.name:"Project settings updated";
@@ -279,6 +401,11 @@ function timeline(items){
     if(m.packetId)details=`<small>${esc(m.packetId)}</small>`;
     if(T&&m.snapshot&&["snapshot","handoff"].includes(e.kind))details=btn("readSnapshot",tr("Открыть снимок","View snapshot"),"book","plain",m.snapshot);
     if(e.kind==="edit")details=`<details><summary>${tr("Изменённые поля","Changed fields")}</summary><pre>${esc(JSON.stringify(m.changes,null,2))}</pre></details>`;
+    if(e.kind==="calendar")details=`<small>${esc(shortDate(m.due))} · SEQUENCE ${esc(m.sequence)}</small>`;
+    if(e.kind==="edit"&&m.previous){
+      if("due" in m.previous)details=`<div class="schedule-change">${esc(shortDate(m.previous.due))} → ${esc(shortDate(m.changes.due))}</div>`+details;
+      if("priority" in m.previous)details=`<div class="schedule-change">${priorityName(m.previous.priority)} → ${priorityName(m.changes.priority)}</div>`+details;
+    }
     if(!T&&e.t)details+=link(taskURL(P,e),e.t+" →","link");
     if(e.kind==="project"||e.kind==="create")details+=`<details><summary>${tr("При сохранении","Saved values")}</summary><pre>${esc(JSON.stringify(m,null,2))}</pre></details>`;
     const name=e.kind==="jobResult"&&m.kind==="test"?tr("Проверка адаптера · без модели","Adapter test · no model"):eventName(e.kind);
@@ -596,13 +723,13 @@ function task(){
     btn("edit",tr("Изменить","Edit"),"edit")+btn("handoff",tr("Передать другому ИИ","Hand off to another AI"),"swap","primary");
   const archive=B.owner&&!P.archived&&!locked(T)?btn("archive",T.archived?tr("Восстановить","Restore"):tr("В архив","Archive"),"box","plain"):"";
   const related=[T.parent,...T.deps].filter(Boolean);
-  const rows=[[tr("Срок","Due date"),shortDate(T.due)],[tr("Цель","Goal"),T.goal],[tr("Критерии результата","Success criteria"),T.criteria],[tr("Сводка","Summary"),T.summary],
+  const rows=[[tr("Срок","Due date"),shortDate(T.due)],[tr("Приоритет","Priority"),priorityName(T.priority)],[tr("Цель","Goal"),T.goal],[tr("Критерии результата","Success criteria"),T.criteria],[tr("Сводка","Summary"),T.summary],
     [tr("Факты","Facts"),T.facts],[tr("Ограничения","Constraints"),T.limits],[tr("Последнее решение","Last decision"),T.decision],
     [tr("Последний результат","Latest result"),[T.result,T.result_source].filter(Boolean).join("\n")],
     [tr("Открытые вопросы","Open questions"),T.questions],[tr("Следующий шаг","Next step"),T.next]];
   return `<div class="crumb">${link("home",home())} / ${link(projectURL(P),P.name)} / ${esc(P.p)} · ${esc(T.t)}</div>
     <div class="title"><div><h1>${esc(T.title)}</h1><div class="actions">${dot(T.status)}${person(T.profile)}<span>${esc(T.role)} · №${esc(T.run)} · ${esc(modelName(T.model))}</span></div></div>
-    <div class="actions">${archive}${actions}</div></div>
+    <div class="actions">${btn("schedule",tr("Срок и история","Date & history"),"clock","",P.p+"/"+T.t)}${archive}${actions}</div></div>
     ${archived?`<div class="notice">${P.archived?tr("Проект в архиве","Project archived"):tr("Задача в архиве","Task archived")}</div>`:""}${jobPanel()}
     ${handoffPanel(editable)}
     <div class="detail">
@@ -651,7 +778,7 @@ function paint(){
   const old=$("#note textarea"),timeline=$("#timeline"),cursor=old&&[old.selectionStart,old.selectionEnd];
   const focus=old&&document.activeElement===old;
   const scroll=timeline&&timeline.scrollTop+timeline.clientHeight<timeline.scrollHeight-20?timeline.scrollTop:null;
-  document.title=(T?.title||P?.name||home())+" · Qury Atlas";
+  document.title=(T?.title||P?.name||(location.hash==="#plan"?tr("Карта задач","Task map"):home()))+" · Qury Atlas";
   root.innerHTML=shell(location.hash.slice(1).split("/")[0]||"home");draw();
   const note=$("#note textarea");
   if(note&&old&&old.dataset.task===taskURL(P,T)){
@@ -743,7 +870,7 @@ function taskForm(t){
     (t?`<p>${esc(profileName(t.profile)+" · "+t.role)}. ${tr("Роль и профиль меняются при передаче.","Change the profile or role during handoff.")}</p>`:
       `<div id="profiles">${profiles(p)}</div>`+field("role",tr("Роль","Role"),tr("Аналитик","Analyst"),"input",65,true))+
     two(choice("status",tr("Статус","Status"),B.states.slice(0,4),a.status,stateName),field("version",tr("Версия кода или хэш","Version or hash"),a.version,"input",100))+
-    `<label class="field"><span>${tr("Срок · необязательно","Due date · optional")}</span><input type="date" name="due" value="${esc(a.due||"")}" min="0001-01-01" max="9999-12-31"></label>`+
+    planFields(a)+
     field("goal",tr("Цель","Goal"),a.goal,"area")+field("criteria",tr("Критерии результата","Success criteria"),a.criteria,"area")+
     field("summary",tr("Сводка","Summary"),a.summary,"area")+field("facts",tr("Подтверждённые факты","Verified facts"),a.facts,"area")+
     field("limits",tr("Ограничения","Constraints"),a.limits,"area")+field("questions",tr("Открытые вопросы или блокер","Open questions or blocker"),a.questions,"area")+
@@ -884,7 +1011,16 @@ async function click(a,k){
     case "planOpenAI":return planForm();
     case "planLocal":return showPlan(await api("providerPlan",{p:P.p,kind:"local"}));
     case "horizon":horizon=k||"";draw();return;
-    case "resetMap":horizon=filter=search=profileFilter=projectFilter="";$("#search").value="";draw();return;
+    case "pageWeek":weekOffset=k==="0"?0:weekOffset+Number(k);horizon="week";draw();return;
+    case "schedule":return scheduleDialog(k);
+    case "calendar":return calendarForm(k);
+    case "calendarBack":return calendarForm(formState.record.p,formState.record);
+    case "pickDates":{
+      const clear=!!dialog.querySelector("[name=pick]:checked");
+      dialog.querySelectorAll("[name=pick]").forEach((el,i)=>el.checked=!clear&&i<100);
+      return updatePick();
+    }
+    case "resetMap":weekOffset=0;priorityFilter=horizon=filter=search=profileFilter=projectFilter="";$("#search").value="";draw();return;
     case "pickClean":case "pickNone":
       for(const el of dialog.querySelectorAll("[name=accepted]"))el.checked=a==="pickClean"&&!el.disabled&&!el.closest(".conflicted");
       reviewCount();return;
@@ -929,6 +1065,13 @@ function micros(s){
   return value;
 }
 async function dataFor(op,record,f){
+  if(op==="calendarPreview"){
+    const picked=new Set(f.getAll("pick"));
+    const items=record.candidates.filter(v=>picked.has(v.t));
+    if(!items.length||items.length>100||record.p!==f.get("scope"))throw Error(tr("Выберите от 1 до 100 задач","Select 1–100 tasks"));
+    return {p:record.p,items,fields:f.getAll("fields"),lang:language};
+  }
+  if(op==="calendarExport")return record;
   const data={...record,...Object.fromEntries(f)};
   if(["newTask","handoff"].includes(op)&&!data.profile)throw Error(tr("Включите профиль в настройках проекта.","Enable a profile in project settings."));
   if(["edit","newTask"].includes(op))data.deps=f.getAll("deps");
@@ -996,6 +1139,14 @@ document.addEventListener("submit",async e=>{
   try{
     const data=await dataFor(op,record,f);
     const res=await api(op,data);
+    if(op==="calendarPreview")return calendarReview(data,res);
+    if(op==="calendarExport"){
+      saveBlob(new Blob([res.ics],{type:"text/calendar;charset=utf-8"}),"atlas.ics");
+      dialog.close();return toast(tr("Файл подготовлен · событий ","Calendar ready · events ")+res.count);
+    }
+    if(op==="schedule"){
+      dialog.close();await render();return toast(tr("План обновлён","Schedule updated"));
+    }
     if(op==="providerPlan")return showPlan(res);
     if(op==="officePreview")return officeReview(data,res);
     if(op==="createBackup"){
@@ -1022,6 +1173,9 @@ document.addEventListener("submit",async e=>{
 });
 document.addEventListener("change",e=>{
   const el=e.target;
+  if(el.name==="pick")updatePick();
+  if(el.name==="scope"&&formState?.op==="calendarPreview")return calendarForm(el.value);
+  if(el.id==="priorityFilter"){priorityFilter=el.value;draw()}
   if(el.name==="accepted")reviewCount();
   if(el.id==="filter"){filter=el.value;draw()}
   if(el.id==="profileFilter"){profileFilter=el.value;draw()}
@@ -1045,7 +1199,7 @@ document.addEventListener("keydown",e=>{
   if(e.key==="/"&&!dialog.open&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&$("#search")){e.preventDefault();$("#search").focus()}
 });
 window.addEventListener("hashchange",async()=>{
-  dialog.close();horizon=filter=profileFilter=projectFilter="";
+  dialog.close();weekOffset=0;priorityFilter=horizon=filter=profileFilter=projectFilter="";
   if(location.hash!=="#all")search="";
   window.scrollTo(0,0);
   try{await render();if(search&&$("#search")){$("#search").focus();$("#search").setSelectionRange(search.length,search.length)}}

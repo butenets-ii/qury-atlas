@@ -6,7 +6,7 @@ if /i "%~1"=="--check" (
   python -B atlas.py --check
   exit /b
 )
-echo Qury Atlas 0.5.0 - default http://127.0.0.1:18861/
+echo Qury Atlas 0.6.0 - default http://127.0.0.1:18861/
 python -B atlas.py --open
 if errorlevel 1 (
   echo Atlas needs Python 3.11+ and a free local port. See README.md.
